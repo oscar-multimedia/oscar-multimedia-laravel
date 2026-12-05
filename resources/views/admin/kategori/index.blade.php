@@ -42,7 +42,13 @@
                                 <i class="bi bi-pencil-square"></i>
                                 <span>Edit</span>
                             </button>
-                            <form action="{{ route('admin.kategori.destroy', $item) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus kategori ini?')">
+                            <form action="{{ route('admin.kategori.destroy', $item) }}" method="POST" class="d-inline"
+                                  data-confirm
+                                  data-confirm-title="Hapus Kategori"
+                                  data-confirm-message="Yakin ingin menghapus kategori &quot;{{ $item->nama_kategori }}&quot;?"
+                                  data-confirm-label="Ya, Hapus"
+                                  data-confirm-icon="bi-trash"
+                                  data-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn-admin-danger btn-admin-sm">

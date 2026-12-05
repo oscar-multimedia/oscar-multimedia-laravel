@@ -43,6 +43,37 @@
         </main>
     </div>
 
+    {{-- Custom Confirmation Modal (Pengganti confirm() bawaan browser) --}}
+    <div class="modal fade" id="adminConfirmModal" tabindex="-1" aria-labelledby="adminConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 430px;">
+            <div class="modal-content admin-modal-content">
+                <div class="modal-body admin-modal-body d-flex align-items-start gap-3">
+                    <div id="adminConfirmIconWrap" class="admin-confirm-icon-wrap admin-confirm-icon-danger">
+                        <i id="adminConfirmIcon" class="bi bi-exclamation-triangle"></i>
+                    </div>
+                    <div class="min-w-0 flex-grow-1">
+                        <h5 class="modal-title fw-semibold mb-1" id="adminConfirmTitle" style="font-size: 0.95rem; color: var(--admin-text);">
+                            Konfirmasi Aksi
+                        </h5>
+                        <p class="mb-0 small" id="adminConfirmMessage" style="color: var(--admin-muted); line-height: 1.5;">
+                            Apakah Anda yakin ingin melanjutkan?
+                        </p>
+                    </div>
+                </div>
+                <div class="modal-footer admin-modal-footer d-flex justify-content-end gap-2">
+                    <button type="button" class="btn-admin-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg"></i>
+                        <span>Batal</span>
+                    </button>
+                    <button type="button" id="adminConfirmSubmit" class="btn-admin-danger-solid">
+                        <i id="adminConfirmSubmitIcon" class="bi bi-check2"></i>
+                        <span id="adminConfirmSubmitLabel">Ya, Lanjutkan</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -468,6 +499,81 @@
                     });
                 }
             });
+
+            // Custom Confirmation Modal Handler (untuk hapus data, finalisasi, pembatalan, dan logout)
+            const confirmModalEl = document.getElementById('adminConfirmModal');
+            if (confirmModalEl && typeof bootstrap !== 'undefined') {
+                const confirmModal = new bootstrap.Modal(confirmModalEl);
+                const iconWrap = document.getElementById('adminConfirmIconWrap');
+                const iconEl = document.getElementById('adminConfirmIcon');
+                const titleEl = document.getElementById('adminConfirmTitle');
+                const msgEl = document.getElementById('adminConfirmMessage');
+                const submitBtn = document.getElementById('adminConfirmSubmit');
+                const submitIcon = document.getElementById('adminConfirmSubmitIcon');
+                const submitLabel = document.getElementById('adminConfirmSubmitLabel');
+                let pendingConfirmForm = null;
+
+                function openConfirmForForm(form, triggerEl) {
+                    const src = triggerEl && triggerEl.hasAttribute('data-confirm-message') ? triggerEl : form;
+                    const tone = src.getAttribute('data-confirm-tone') || form.getAttribute('data-confirm-tone') || 'danger';
+                    const title = src.getAttribute('data-confirm-title') || form.getAttribute('data-confirm-title') || 'Konfirmasi Aksi';
+                    const message = src.getAttribute('data-confirm-message') || form.getAttribute('data-confirm-message') || 'Apakah Anda yakin ingin melanjutkan?';
+                    const label = src.getAttribute('data-confirm-label') || form.getAttribute('data-confirm-label') || 'Ya, Lanjutkan';
+                    const icon = src.getAttribute('data-confirm-icon') || form.getAttribute('data-confirm-icon') || (tone === 'warning' ? 'bi-check2-circle' : 'bi-trash');
+
+                    titleEl.textContent = title;
+                    msgEl.textContent = message;
+                    submitLabel.textContent = label;
+                    iconEl.className = 'bi ' + icon;
+                    submitIcon.className = 'bi ' + icon;
+
+                    if (tone === 'warning') {
+                        iconWrap.className = 'admin-confirm-icon-wrap admin-confirm-icon-warning';
+                        submitBtn.className = 'btn-admin-primary';
+                    } else {
+                        iconWrap.className = 'admin-confirm-icon-wrap admin-confirm-icon-danger';
+                        submitBtn.className = 'btn-admin-danger-solid';
+                    }
+
+                    pendingConfirmForm = form;
+                    confirmModal.show();
+                }
+
+                document.addEventListener('submit', function (e) {
+                    const form = e.target;
+                    if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm')) return;
+                    if (form.dataset.confirmed === '1') {
+                        delete form.dataset.confirmed;
+                        return;
+                    }
+                    e.preventDefault();
+                    openConfirmForForm(form, e.submitter || form);
+                });
+
+                document.addEventListener('click', function (e) {
+                    const trigger = e.target.closest('[data-confirm-form]');
+                    if (!trigger) return;
+                    e.preventDefault();
+                    const formId = trigger.getAttribute('data-confirm-form');
+                    const targetForm = formId ? document.getElementById(formId) : null;
+                    if (targetForm) {
+                        openConfirmForForm(targetForm, trigger);
+                    }
+                });
+
+                submitBtn.addEventListener('click', function () {
+                    if (!pendingConfirmForm) return;
+                    const formToSubmit = pendingConfirmForm;
+                    pendingConfirmForm = null;
+                    formToSubmit.dataset.confirmed = '1';
+                    confirmModal.hide();
+                    formToSubmit.submit();
+                });
+
+                confirmModalEl.addEventListener('hidden.bs.modal', function () {
+                    pendingConfirmForm = null;
+                });
+            }
         });
 
         @if (session('success'))

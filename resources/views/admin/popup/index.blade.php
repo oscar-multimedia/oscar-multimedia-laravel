@@ -75,7 +75,13 @@
                                 </form>
                             @endif
 
-                            <form action="{{ route('admin.popup.destroy', $popup->id) }}" method="POST" onsubmit="return confirm('Anda yakin ingin menghapus gambar ini secara permanen?');">
+                            <form action="{{ route('admin.popup.destroy', $popup->id) }}" method="POST"
+                                  data-confirm
+                                  data-confirm-title="Hapus Gambar Pop-up"
+                                  data-confirm-message="Anda yakin ingin menghapus gambar pop-up ini secara permanen?"
+                                  data-confirm-label="Ya, Hapus"
+                                  data-confirm-icon="bi-trash"
+                                  data-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn-admin-danger btn-admin-sm" title="Hapus">

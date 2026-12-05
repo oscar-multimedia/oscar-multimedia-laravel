@@ -240,7 +240,13 @@
                             </form>
                         @endif
 
-                        <form action="{{ route('admin.orders.cancel', $order) }}" method="POST" class="pt-2 border-top mt-1" style="border-color: var(--admin-divider) !important;" onsubmit="return confirm('Batalkan pesanan dan kembalikan stok barang fisik?')">
+                        <form action="{{ route('admin.orders.cancel', $order) }}" method="POST" class="pt-2 border-top mt-1" style="border-color: var(--admin-divider) !important;"
+                              data-confirm
+                              data-confirm-title="Batalkan Pesanan"
+                              data-confirm-message="Batalkan pesanan {{ $order->order_number }} dan kembalikan stok barang fisik?"
+                              data-confirm-label="Ya, Batalkan"
+                              data-confirm-icon="bi-x-circle"
+                              data-confirm-tone="danger">
                             @csrf
                             <input type="text" name="reason" class="admin-input w-100 mb-2" placeholder="Alasan pembatalan..." required>
                             <button type="submit" class="btn-admin-danger w-100 justify-content-center border" style="border-color: var(--admin-danger-bg) !important;">

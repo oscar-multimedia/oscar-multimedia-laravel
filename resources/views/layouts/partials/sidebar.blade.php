@@ -109,7 +109,14 @@
             </div>
         </div>
 
-        <a href="#" title="Logout" aria-label="Logout" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="sidebar-logout-btn">
+        <a href="#" title="Logout" aria-label="Logout"
+           data-confirm-form="logout-form"
+           data-confirm-title="Konfirmasi Logout"
+           data-confirm-message="Apakah Anda yakin ingin keluar dari panel admin?"
+           data-confirm-label="Ya, Logout"
+           data-confirm-icon="bi-box-arrow-right"
+           data-confirm-tone="danger"
+           class="sidebar-logout-btn">
             <i class="bi bi-box-arrow-right fs-6"></i>
         </a>
         <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">

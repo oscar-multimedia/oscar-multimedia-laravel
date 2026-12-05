@@ -105,7 +105,13 @@
     </form>
 
     @if($opname->isDraft())
-        <form action="{{ route('admin.stock-opnames.finalize', $opname) }}" method="POST" class="mt-2" onsubmit="return confirm('Finalisasi akan menyesuaikan stok barang secara permanen. Lanjutkan?')">
+        <form action="{{ route('admin.stock-opnames.finalize', $opname) }}" method="POST" class="mt-2"
+              data-confirm
+              data-confirm-title="Finalisasi Stock Opname"
+              data-confirm-message="Finalisasi {{ $opname->opname_number }} akan menyesuaikan stok barang secara permanen. Lanjutkan?"
+              data-confirm-label="Ya, Finalisasi"
+              data-confirm-icon="bi-check2-circle"
+              data-confirm-tone="warning">
             @csrf
             <button type="submit" class="btn-admin-secondary">
                 <i class="bi bi-check2-circle"></i>

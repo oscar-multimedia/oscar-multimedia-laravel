@@ -83,7 +83,12 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
     foreach ($routesToCheck as $url) {
         $resp = $this->actingAs($admin)->get($url)->assertStatus(200);
         $html = $resp->getContent();
-        $resp->assertDontSee('&amp;amp;', false);
+        $resp->assertDontSee('&amp;amp;', false)
+            ->assertDontSee('return confirm(', false);
+        if ($url !== route('admin.orders.receipt', $order)) {
+            $resp->assertSee('id="adminConfirmModal"', false)
+                ->assertSee('data-confirm-form="logout-form"', false);
+        }
         expect($html)->not->toMatch('/<tbody>\s*<thead>/i')
             ->and($html)->not->toMatch('/\bclass="[^"]*\bfont-mono\b(?!space)/i');
 
@@ -95,9 +100,9 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         }
 
         // Pastikan seluruh tombol aksi .btn-admin-* konsisten memiliki ikon Bootstrap Icons
-        if (preg_match_all('/<(button|a)\b[^>]*class="[^"]*\bbtn-admin-(?:primary|secondary|danger)\b[^"]*"[^>]*>(.*?)<\/\1>/is', $html, $btnMatches)) {
+        if (preg_match_all('/<(button|a)\b[^>]*class="[^"]*\bbtn-admin-(?:primary|secondary|danger(?:-solid)?)\b[^"]*"[^>]*>(.*?)<\/\1>/is', $html, $btnMatches)) {
             foreach ($btnMatches[2] as $innerHtml) {
-                expect($innerHtml)->toContain('<i class="bi ');
+                expect($innerHtml)->toMatch('/<i\b[^>]*class="[^"]*\bbi-/i');
             }
         }
     }
