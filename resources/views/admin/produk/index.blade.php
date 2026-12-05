@@ -30,7 +30,7 @@
                 <div class="col-12 col-lg">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" name="search" data-debounce="450" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
+                        <input type="text" name="search" data-debounce="350" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
                     </div>
                 </div>
                 <div class="col-6 col-lg-3">
@@ -144,6 +144,7 @@
     </x-admin.table>
 
     {{-- Modal Edit per Produk (di luar table agar HTML valid) --}}
+    <div data-filter-modals>
     @foreach($produks as $produk)
         <x-admin.modal :id="'editModal' . $produk->id" :title="'Edit Item: ' . $produk->nama_produk" :formId="'editForm' . $produk->id" submitLabel="Simpan Perubahan">
             <form id="editForm{{ $produk->id }}" method="POST" action="{{ route('admin.produk.update', $produk) }}" enctype="multipart/form-data">
@@ -227,6 +228,7 @@
             </form>
         </x-admin.modal>
     @endforeach
+    </div>
 
     {{-- Modal Tambah Item --}}
     <x-admin.modal id="createModal" title="Tambah Produk / Jasa Baru" formId="createForm" submitLabel="Simpan Item">
@@ -327,30 +329,36 @@
     }
 
     // Sembunyikan kolom stok & min_stock saat tipe item adalah Jasa (service)
-    document.querySelectorAll('.js-item-type-select').forEach(function (select) {
-        const form = select.closest('form');
-        if (!form) return;
+    window.initAdminProductTypeFields = function (root) {
+        (root || document).querySelectorAll('.js-item-type-select').forEach(function (select) {
+            if (select.dataset.typeBound) return;
+            select.dataset.typeBound = '1';
+            const form = select.closest('form');
+            if (!form) return;
 
-        function syncTypeFields() {
-            const isService = select.value === 'service';
-            form.querySelectorAll('.js-stock-field').forEach(el => {
-                el.classList.toggle('d-none', isService);
-            });
-            form.querySelectorAll('.js-stock-input').forEach(input => {
-                input.disabled = isService;
-                if (isService) input.value = '0';
-            });
-            const skuField = form.querySelector('.js-sku-field');
-            if (skuField) skuField.classList.toggle('d-none', isService);
-            const note = form.querySelector('.js-service-stock-note');
-            if (note) {
-                note.classList.toggle('d-none', !isService);
-                note.classList.toggle('d-flex', isService);
+            function syncTypeFields() {
+                const isService = select.value === 'service';
+                form.querySelectorAll('.js-stock-field').forEach(el => {
+                    el.classList.toggle('d-none', isService);
+                });
+                form.querySelectorAll('.js-stock-input').forEach(input => {
+                    input.disabled = isService;
+                    if (isService) input.value = '0';
+                });
+                const skuField = form.querySelector('.js-sku-field');
+                if (skuField) skuField.classList.toggle('d-none', isService);
+                const note = form.querySelector('.js-service-stock-note');
+                if (note) {
+                    note.classList.toggle('d-none', !isService);
+                    note.classList.toggle('d-flex', isService);
+                }
             }
-        }
 
-        select.addEventListener('change', syncTypeFields);
-        syncTypeFields();
-    });
+            select.addEventListener('change', syncTypeFields);
+            syncTypeFields();
+        });
+    };
+
+    window.initAdminProductTypeFields(document);
 </script>
 @endpush

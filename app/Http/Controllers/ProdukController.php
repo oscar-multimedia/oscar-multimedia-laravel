@@ -14,10 +14,10 @@ class ProdukController extends Controller
         $query = Produk::with('kategori')->latest()->orderByDesc('id');
 
         if ($request->filled('search')) {
-            $term = addcslashes(trim($request->search), '%_');
-            $query->where(function ($q) use ($term) {
-                $q->where('nama_produk', 'like', "%{$term}%")
-                    ->orWhere('sku', 'like', "%{$term}%");
+            $pattern = '%' . addcslashes(mb_strtolower(trim($request->search), 'UTF-8'), '%_\\') . '%';
+            $query->where(function ($q) use ($pattern) {
+                $q->whereRaw('LOWER(nama_produk) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(sku, \'\')) LIKE ?', [$pattern]);
             });
         }
 
@@ -157,8 +157,8 @@ class ProdukController extends Controller
         }
 
         if ($request->filled('search')) {
-            $searchTerm = trim($request->search);
-            $query->where('nama_produk', 'like', '%' . addcslashes($searchTerm, '%_') . '%');
+            $pattern = '%' . addcslashes(mb_strtolower(trim($request->search), 'UTF-8'), '%_\\') . '%';
+            $query->whereRaw('LOWER(nama_produk) LIKE ?', [$pattern]);
         }
 
         // Terapkan pagination 12 produk per halaman dengan query string terjaga

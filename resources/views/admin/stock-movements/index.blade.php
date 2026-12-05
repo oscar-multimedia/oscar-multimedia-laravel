@@ -7,7 +7,7 @@
         title="Kartu Stok & Restock Barang"
         subtitle="Audit seluruh pergerakan barang fisik dan catat penambahan stok masuk">
         <x-slot:actions>
-            <a href="{{ route('admin.stock-movements.export', request()->query()) }}" class="btn-admin-secondary">
+            <a href="{{ route('admin.stock-movements.export', request()->query()) }}" data-export-base="{{ route('admin.stock-movements.export') }}" class="btn-admin-secondary">
                 <i class="bi bi-file-earmark-spreadsheet"></i>
                 <span>Export CSV</span>
             </a>

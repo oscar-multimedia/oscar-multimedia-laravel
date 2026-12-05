@@ -175,11 +175,11 @@ class OrderController extends Controller
         }
 
         if ($request->filled('search')) {
-            $term = addcslashes(trim($request->search), '%_');
-            $query->where(function ($q) use ($term) {
-                $q->where('order_number', 'like', "%{$term}%")
-                    ->orWhere('customer_name', 'like', "%{$term}%")
-                    ->orWhere('customer_phone', 'like', "%{$term}%");
+            $pattern = '%' . addcslashes(mb_strtolower(trim($request->search), 'UTF-8'), '%_\\') . '%';
+            $query->where(function ($q) use ($pattern) {
+                $q->whereRaw('LOWER(order_number) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(customer_name) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(customer_phone, \'\')) LIKE ?', [$pattern]);
             });
         }
 

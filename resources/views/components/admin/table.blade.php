@@ -5,22 +5,24 @@
         </div>
     @endisset
 
-    <div class="table-responsive">
-        <table class="table admin-table align-middle">
-            @isset($head)
-                <thead>
-                    {{ $head }}
-                </thead>
-            @endisset
-            <tbody>
-                {{ $body ?? $slot }}
-            </tbody>
-        </table>
-    </div>
-
-    @isset($footer)
-        <div class="px-3 py-2 border-top" style="border-color: var(--admin-border) !important; background-color: var(--admin-bg);">
-            {{ $footer }}
+    <div data-filter-results>
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                @isset($head)
+                    <thead>
+                        {{ $head }}
+                    </thead>
+                @endisset
+                <tbody>
+                    {{ $body ?? $slot }}
+                </tbody>
+            </table>
         </div>
-    @endisset
+
+        @isset($footer)
+            <div class="px-3 py-2 border-top" style="border-color: var(--admin-border) !important; background-color: var(--admin-bg);">
+                {{ $footer }}
+            </div>
+        @endisset
+    </div>
 </div>

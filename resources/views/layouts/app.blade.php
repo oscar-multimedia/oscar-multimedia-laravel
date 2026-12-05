@@ -90,76 +90,137 @@
                 }
             });
 
-            // Auto-apply filters (immediate for select/date, debounced for text search)
-            const autoFilterForms = document.querySelectorAll('form[data-auto-filter]');
-            const rawFocus = sessionStorage.getItem('adminFilterFocus');
-            if (rawFocus) {
-                sessionStorage.removeItem('adminFilterFocus');
-                try {
-                    const parsed = JSON.parse(rawFocus);
-                    if (parsed && parsed.path === window.location.pathname && parsed.name) {
-                        const target = Array.from(document.querySelectorAll('form[data-auto-filter] input[data-debounce]'))
-                            .find(el => el.name === parsed.name);
-                        if (target) {
-                            target.focus();
-                            const len = target.value.length;
-                            target.setSelectionRange(len, len);
+            // Auto-apply filters via live fetch DOM swap (tanpa reload penuh agar mengetik & backspace mulus)
+            document.querySelectorAll('form[data-auto-filter]').forEach(function (form) {
+                let debounceTimer = null;
+                let activeController = null;
+                const card = form.closest('.admin-card') || document;
+                const resultsContainer = card.querySelector('[data-filter-results]');
+                const modalsContainer = document.querySelector('[data-filter-modals]');
+
+                function buildUrl() {
+                    const url = new URL(form.getAttribute('action') || window.location.href, window.location.origin);
+                    const params = new URLSearchParams();
+                    new FormData(form).forEach(function (val, key) {
+                        const str = String(val).trim();
+                        if (str !== '') {
+                            params.set(key, str);
+                        }
+                    });
+                    url.search = params.toString();
+                    return url.toString();
+                }
+
+                function syncExportLinks(queryString) {
+                    document.querySelectorAll('[data-export-base]').forEach(function (link) {
+                        const base = link.getAttribute('data-export-base');
+                        if (base) {
+                            link.href = queryString ? (base + '?' + queryString) : base;
+                        }
+                    });
+                }
+
+                async function applyFilterUrl(targetUrl, pushState) {
+                    if (!resultsContainer) {
+                        window.location.href = targetUrl;
+                        return;
+                    }
+
+                    if (activeController) {
+                        activeController.abort();
+                    }
+                    const controller = new AbortController();
+                    activeController = controller;
+                    resultsContainer.style.opacity = '0.6';
+                    resultsContainer.style.transition = 'opacity 0.12s ease';
+
+                    try {
+                        const response = await fetch(targetUrl, {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            signal: controller.signal
+                        });
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+
+                        const html = await response.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const nextResults = doc.querySelector('[data-filter-results]');
+                        if (!nextResults) {
+                            window.location.href = targetUrl;
+                            return;
+                        }
+
+                        resultsContainer.innerHTML = nextResults.innerHTML;
+
+                        if (modalsContainer) {
+                            const nextModals = doc.querySelector('[data-filter-modals]');
+                            if (nextModals) {
+                                modalsContainer.innerHTML = nextModals.innerHTML;
+                                if (typeof window.initAdminProductTypeFields === 'function') {
+                                    window.initAdminProductTypeFields(modalsContainer);
+                                }
+                            }
+                        }
+
+                        const parsedUrl = new URL(targetUrl, window.location.origin);
+                        const qs = parsedUrl.search.replace(/^\?/, '');
+                        syncExportLinks(qs);
+
+                        if (pushState) {
+                            window.history.replaceState({}, '', targetUrl);
+                        }
+                    } catch (err) {
+                        if (err.name !== 'AbortError') {
+                            window.location.href = targetUrl;
+                        }
+                    } finally {
+                        if (activeController === controller) {
+                            resultsContainer.style.opacity = '';
                         }
                     }
-                } catch (err) {}
-            }
-
-            autoFilterForms.forEach(function (form) {
-                let debounceTimer = null;
-
-                function submitFilter() {
-                    if (typeof form.requestSubmit === 'function') {
-                        form.requestSubmit();
-                    } else {
-                        form.submit();
-                    }
                 }
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    clearTimeout(debounceTimer);
+                    applyFilterUrl(buildUrl(), true);
+                });
 
                 form.querySelectorAll('select, input[type="date"]').forEach(function (el) {
                     el.addEventListener('change', function () {
                         clearTimeout(debounceTimer);
-                        submitFilter();
+                        applyFilterUrl(buildUrl(), true);
                     });
                 });
 
                 form.querySelectorAll('input[data-debounce]').forEach(function (input) {
-                    const delay = parseInt(input.dataset.debounce || '450', 10);
-                    function saveFocusTarget() {
-                        if (input.name) {
-                            sessionStorage.setItem('adminFilterFocus', JSON.stringify({
-                                path: window.location.pathname,
-                                name: input.name
-                            }));
-                        }
-                    }
-
+                    const delay = parseInt(input.dataset.debounce || '350', 10);
                     input.addEventListener('input', function () {
                         clearTimeout(debounceTimer);
                         debounceTimer = setTimeout(function () {
-                            saveFocusTarget();
-                            submitFilter();
+                            applyFilterUrl(buildUrl(), true);
                         }, delay);
-                    });
-
-                    input.addEventListener('keydown', function (e) {
-                        if (e.key === 'Enter') {
-                            clearTimeout(debounceTimer);
-                            saveFocusTarget();
-                        }
                     });
                 });
 
                 form.querySelectorAll('[data-filter-reset]').forEach(function (btn) {
-                    btn.addEventListener('click', function () {
+                    btn.addEventListener('click', function (e) {
+                        e.preventDefault();
                         clearTimeout(debounceTimer);
-                        sessionStorage.removeItem('adminFilterFocus');
+                        form.querySelectorAll('input, select').forEach(function (el) {
+                            el.value = '';
+                        });
+                        applyFilterUrl(btn.getAttribute('href') || buildUrl(), true);
                     });
                 });
+
+                if (resultsContainer) {
+                    resultsContainer.addEventListener('click', function (e) {
+                        const pageLink = e.target.closest('.pagination a[href]');
+                        if (!pageLink) return;
+                        e.preventDefault();
+                        applyFilterUrl(pageLink.href, true);
+                    });
+                }
             });
         });
 

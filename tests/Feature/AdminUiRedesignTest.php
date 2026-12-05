@@ -109,18 +109,24 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         ->assertSee('modal-dialog-centered', false);
 
     $this->actingAs($admin)
-        ->get(route('admin.orders.index'))
+        ->get(route('admin.orders.index', ['search' => 'himpunan']))
         ->assertStatus(200)
         ->assertSee('data-auto-filter', false)
-        ->assertSee('data-debounce="450"', false)
-        ->assertDontSee('>Filter</button>', false);
+        ->assertSee('data-filter-results', false)
+        ->assertSee('data-debounce="350"', false)
+        ->assertDontSee('>Filter</button>', false)
+        ->assertSee('Himpunan Mahasiswa')
+        ->assertSee('ORD-DEMO-0003')
+        ->assertDontSee('Pak Hendra');
 
     $this->actingAs($admin)
-        ->get(route('admin.produk.index', ['search' => 'Laminating']))
+        ->get(route('admin.produk.index', ['search' => 'laminating']))
         ->assertStatus(200)
         ->assertSee('modal-dialog-centered', false)
         ->assertSee('data-auto-filter', false)
-        ->assertSee('data-debounce="450"', false)
+        ->assertSee('data-filter-results', false)
+        ->assertSee('data-filter-modals', false)
+        ->assertSee('data-debounce="350"', false)
         ->assertDontSee('>Filter</button>', false)
         ->assertSee('Edit Item: Print &amp; Laminating A3', false);
 

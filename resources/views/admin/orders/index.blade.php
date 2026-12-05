@@ -7,7 +7,7 @@
         title="Pesanan Manual"
         subtitle="Catatan pesanan offline (walk-in) dan WhatsApp beserta status DP dan pelunasan">
         <x-slot:actions>
-            <a href="{{ route('admin.orders.export', request()->query()) }}" class="btn-admin-secondary">
+            <a href="{{ route('admin.orders.export', request()->query()) }}" data-export-base="{{ route('admin.orders.export') }}" class="btn-admin-secondary">
                 <i class="bi bi-file-earmark-spreadsheet"></i>
                 <span>Export CSV</span>
             </a>
@@ -24,7 +24,7 @@
                 <div class="col-12 col-lg">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" name="search" data-debounce="450" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari No. Order, nama, atau HP...">
+                        <input type="text" name="search" data-debounce="350" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari No. Order, nama, atau HP...">
                     </div>
                 </div>
                 <div class="col-6 col-lg-3">
