@@ -5,17 +5,27 @@
 @section('content')
     <x-admin.page-header title="Pengaturan Halaman Profile" subtitle="Perbarui judul, deskripsi perusahaan, dan logo utama" />
 
+    @if($errors->any())
+        <div class="alert alert-danger py-2 small mb-3">
+            <ul class="mb-0">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <x-admin.card>
         <form action="{{ route('admin.profile.update') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-column gap-3">
             @csrf
             <div>
-                <label class="form-label small fw-medium mb-1">Judul</label>
-                <input type="text" name="judul" class="admin-input w-100" value="{{ old('judul', $profile->judul ?? '') }}">
+                <label class="form-label small fw-medium mb-1">Judul *</label>
+                <input type="text" name="judul" class="admin-input w-100" value="{{ old('judul', $profile->judul ?? '') }}" required>
             </div>
 
             <div>
-                <label class="form-label small fw-medium mb-1">Konten</label>
-                <textarea name="konten" class="admin-input w-100" rows="7">{{ old('konten', $profile->konten ?? '') }}</textarea>
+                <label class="form-label small fw-medium mb-1">Konten *</label>
+                <textarea name="konten" class="admin-input w-100" rows="7" required>{{ old('konten', $profile->konten ?? '') }}</textarea>
             </div>
 
             <div>

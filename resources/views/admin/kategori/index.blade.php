@@ -12,6 +12,16 @@
         </x-slot:actions>
     </x-admin.page-header>
 
+    @if($errors->any())
+        <div class="alert alert-danger py-2 small mb-3">
+            <ul class="mb-0">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <x-admin.table>
         <x-slot:head>
             <tr>

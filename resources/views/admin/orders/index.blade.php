@@ -93,7 +93,7 @@
                 @endphp
                 <tr>
                     <td>
-                        <div class="font-mono fw-medium">{{ $order->order_number }}</div>
+                        <div class="font-monospace fw-medium">{{ $order->order_number }}</div>
                         <div style="font-size: 0.72rem; color: var(--admin-muted);">{{ $order->created_at->format('d M Y H:i') }}</div>
                     </td>
                     <td>

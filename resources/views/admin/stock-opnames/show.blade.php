@@ -7,52 +7,49 @@
         :title="$opname->opname_number"
         :subtitle="'Tanggal: ' . $opname->opname_date->format('d M Y') . ' • Cakupan: ' . strtoupper($opname->scope)"
         :backUrl="route('admin.stock-opnames.index')">
-        @if($opname->isDraft())
-            <div class="form-check form-switch mb-0 me-2">
-                <input class="form-check-input" type="checkbox" id="blindCountToggle">
-                <label class="form-check-label small fw-semibold" for="blindCountToggle">Mode Blind Count</label>
-            </div>
-        @endif
-        <a href="{{ route('admin.stock-opnames.export', $opname) }}" class="btn-admin-secondary btn-admin-sm">
-            <i class="bi bi-download"></i>
-            <span>Export CSV</span>
-        </a>
-        <x-admin.badge :variant="$opname->isFinalized() ? 'success' : 'warning'">
-            {{ strtoupper($opname->status) }}
-        </x-admin.badge>
+        <x-slot:actions>
+            @if($opname->isDraft())
+                <div class="form-check form-switch mb-0 me-2">
+                    <input class="form-check-input" type="checkbox" id="blindCountToggle">
+                    <label class="form-check-label small fw-semibold" for="blindCountToggle">Mode Blind Count</label>
+                </div>
+            @endif
+            <a href="{{ route('admin.stock-opnames.export', $opname) }}" class="btn-admin-secondary btn-admin-sm">
+                <i class="bi bi-download"></i>
+                <span>Export CSV</span>
+            </a>
+            <x-admin.badge :tone="$opname->isFinalized() ? 'success' : 'warning'">
+                {{ strtoupper($opname->status) }}
+            </x-admin.badge>
+        </x-slot:actions>
     </x-admin.page-header>
 
-    @if(session('success'))
-        <div class="alert alert-success border-0 shadow-none small mb-3">{{ session('success') }}</div>
-    @endif
     @if($errors->any())
         <div class="alert alert-danger border-0 shadow-none small mb-3">{{ $errors->first() }}</div>
     @endif
 
     {{-- Ringkasan Valuasi Selisih --}}
-    <div class="admin-metric-strip mb-4 system-col">
-        <div class="admin-metric-cell">
-            <div class="admin-metric-label">Item Cocok</div>
-            <div class="admin-metric-value text-success tabular-nums">{{ $matchedCount }} Item</div>
-        </div>
-        <div class="admin-metric-cell">
-            <div class="admin-metric-label">Item Selisih</div>
-            <div class="admin-metric-value text-warning tabular-nums">{{ $varianceCount }} Item</div>
-        </div>
-        <div class="admin-metric-cell">
-            <div class="admin-metric-label">Total Nilai Selisih (HPP)</div>
-            <div class="admin-metric-value tabular-nums {{ $totalVarianceValue < 0 ? 'text-danger' : 'text-success' }}">
-                {{ $totalVarianceValue < 0 ? '-' : '' }}Rp {{ number_format(abs($totalVarianceValue), 0, ',', '.') }}
-            </div>
-        </div>
-    </div>
+    <x-admin.metric-strip class="admin-metric-strip-3 system-col">
+        <x-admin.metric-item
+            label="Item Cocok"
+            :value="$matchedCount . ' Item'"
+            tone="success" />
+        <x-admin.metric-item
+            label="Item Selisih"
+            :value="$varianceCount . ' Item'"
+            :tone="$varianceCount > 0 ? 'warning' : 'default'" />
+        <x-admin.metric-item
+            label="Total Nilai Selisih (HPP)"
+            :value="($totalVarianceValue < 0 ? '-' : '') . 'Rp ' . number_format(abs($totalVarianceValue), 0, ',', '.')"
+            :tone="$totalVarianceValue < 0 ? 'danger' : 'success'" />
+    </x-admin.metric-strip>
 
     <form action="{{ route('admin.stock-opnames.update', $opname) }}" method="POST">
         @csrf
         @method('PUT')
 
         <x-admin.table class="mb-3">
-            <thead>
+            <x-slot:head>
                 <tr>
                     <th>Produk / SKU</th>
                     <th class="system-col text-end">Stok Sistem</th>
@@ -62,8 +59,9 @@
                     <th style="width: 170px;">Alasan</th>
                     <th>Catatan</th>
                 </tr>
-            </thead>
-            <tbody>
+            </x-slot:head>
+
+            <x-slot:body>
                 @foreach($opname->items as $item)
                     <tr>
                         <td>
@@ -93,7 +91,7 @@
                         </td>
                     </tr>
                 @endforeach
-            </tbody>
+            </x-slot:body>
         </x-admin.table>
 
         @if($opname->isDraft())
@@ -112,16 +110,18 @@
             </button>
         </form>
     @endif
-
-    <script>
-        (function () {
-            const toggle = document.getElementById('blindCountToggle');
-            if (!toggle) return;
-            toggle.addEventListener('change', function () {
-                document.querySelectorAll('.system-col').forEach(el => {
-                    el.style.display = this.checked ? 'none' : '';
-                });
-            });
-        })();
-    </script>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const toggle = document.getElementById('blindCountToggle');
+        if (!toggle) return;
+        toggle.addEventListener('change', function () {
+            document.querySelectorAll('.system-col').forEach(el => {
+                el.style.display = this.checked ? 'none' : '';
+            });
+        });
+    })();
+</script>
+@endpush

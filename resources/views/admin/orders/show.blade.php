@@ -113,7 +113,7 @@
                 </div>
             </x-admin.card>
 
-            <x-admin.card title="Riwayat Pembayaran (DP &amp; Pelunasan)" :noPadding="true">
+            <x-admin.card title="Riwayat Pembayaran (DP & Pelunasan)" :noPadding="true">
                 <div class="table-responsive">
                     <table class="table admin-table align-middle">
                         <thead>

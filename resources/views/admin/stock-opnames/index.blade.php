@@ -5,9 +5,6 @@
 @section('content')
     <x-admin.page-header title="Stock Opname Barang Fisik" subtitle="Rekonsiliasi stok fisik gudang dengan saldo stok sistem" />
 
-    @if(session('success'))
-        <div class="alert alert-success border-0 shadow-none small mb-3">{{ session('success') }}</div>
-    @endif
     @if($errors->any())
         <div class="alert alert-danger border-0 shadow-none small mb-3">{{ $errors->first() }}</div>
     @endif
@@ -28,7 +25,7 @@
             </div>
             <div class="col-md-3" id="partialCategoryBox" style="display: none;">
                 <label class="form-label small fw-medium mb-1">Filter Kategori</label>
-                <select name="kategori_id" class="admin-input form-select w-100">
+                <select name="kategori_id" id="opnameCategorySelect" class="admin-input form-select w-100">
                     <option value="">-- Pilih Kategori --</option>
                     @foreach($kategoris as $kat)
                         <option value="{{ $kat->id }}">{{ $kat->nama_kategori }}</option>
@@ -49,7 +46,7 @@
     </x-admin.card>
 
     <x-admin.table>
-        <thead>
+        <x-slot:head>
             <tr>
                 <th>No. Opname</th>
                 <th>Tanggal</th>
@@ -58,20 +55,21 @@
                 <th>Status</th>
                 <th class="text-end">Aksi</th>
             </tr>
-        </thead>
-        <tbody>
+        </x-slot:head>
+
+        <x-slot:body>
             @forelse($opnames as $opname)
                 <tr>
-                    <td class="fw-semibold tabular-nums">{{ $opname->opname_number }}</td>
+                    <td class="font-monospace fw-semibold">{{ $opname->opname_number }}</td>
                     <td class="small">{{ $opname->opname_date->format('d M Y') }}</td>
-                    <td><x-admin.badge variant="neutral">{{ strtoupper($opname->scope) }}</x-admin.badge></td>
+                    <td><x-admin.badge tone="neutral">{{ strtoupper($opname->scope) }}</x-admin.badge></td>
                     <td class="small">{{ $opname->user?->name }}</td>
                     <td>
-                        <x-admin.badge :variant="$opname->isFinalized() ? 'success' : 'warning'">
+                        <x-admin.badge :tone="$opname->isFinalized() ? 'success' : 'warning'">
                             {{ strtoupper($opname->status) }}
                         </x-admin.badge>
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
                         <div class="d-inline-flex gap-1">
                             <a href="{{ route('admin.stock-opnames.show', $opname) }}" class="btn-admin-primary btn-admin-sm">Buka</a>
                             <a href="{{ route('admin.stock-opnames.export', $opname) }}" class="btn-admin-secondary btn-admin-sm">CSV</a>
@@ -79,22 +77,34 @@
                     </td>
                 </tr>
             @empty
-                <x-admin.empty-state colspan="6" icon="bi-clipboard-check" title="Belum ada sesi Stock Opname" subtitle="Mulai sesi baru dari formulir di atas untuk menghitung stok fisik." />
+                <x-admin.empty-state colspan="6" icon="bi-clipboard-check" title="Belum ada sesi Stock Opname" description="Mulai sesi baru dari formulir di atas untuk menghitung stok fisik." />
             @endforelse
-        </tbody>
+        </x-slot:body>
+
+        @if($opnames->hasPages())
+            <x-slot:footer>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="color: var(--admin-muted);">
+                    <span>Menampilkan {{ $opnames->firstItem() }}–{{ $opnames->lastItem() }} dari {{ $opnames->total() }} sesi</span>
+                    <div>{{ $opnames->links('pagination::bootstrap-4') }}</div>
+                </div>
+            </x-slot:footer>
+        @endif
     </x-admin.table>
-
-    <div class="mt-3">{{ $opnames->links() }}</div>
-
-    <script>
-        (function () {
-            const scopeSelect = document.getElementById('opnameScopeSelect');
-            const catBox = document.getElementById('partialCategoryBox');
-            function toggleScope() {
-                catBox.style.display = scopeSelect.value === 'partial' ? '' : 'none';
-            }
-            scopeSelect.addEventListener('change', toggleScope);
-            toggleScope();
-        })();
-    </script>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const scopeSelect = document.getElementById('opnameScopeSelect');
+        const catBox = document.getElementById('partialCategoryBox');
+        const catSelect = document.getElementById('opnameCategorySelect');
+        function toggleScope() {
+            const isPartial = scopeSelect.value === 'partial';
+            catBox.style.display = isPartial ? '' : 'none';
+            catSelect.required = isPartial;
+        }
+        scopeSelect.addEventListener('change', toggleScope);
+        toggleScope();
+    })();
+</script>
+@endpush

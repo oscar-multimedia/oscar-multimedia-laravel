@@ -11,7 +11,7 @@ class ProdukController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Produk::with('kategori')->latest();
+        $query = Produk::with('kategori')->latest()->orderByDesc('id');
 
         if ($request->filled('search')) {
             $term = addcslashes(trim($request->search), '%_');

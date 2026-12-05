@@ -4,7 +4,7 @@
 
 @section('content')
     <x-admin.page-header
-        title="Kartu Stok &amp; Restock Barang"
+        title="Kartu Stok & Restock Barang"
         subtitle="Audit seluruh pergerakan barang fisik dan catat penambahan stok masuk">
         <x-slot:actions>
             <a href="{{ route('admin.stock-movements.export', request()->query()) }}" class="btn-admin-secondary">
@@ -100,6 +100,7 @@
             <div>
                 <label class="form-label small fw-medium mb-1">Barang Fisik *</label>
                 <select name="produk_id" class="admin-input form-select w-100" required>
+                    <option value="" disabled selected>-- Pilih Barang Fisik --</option>
                     @foreach($produks as $p)
                         <option value="{{ $p->id }}">{{ $p->nama_produk }} (Stok saat ini: {{ $p->stock }})</option>
                     @endforeach

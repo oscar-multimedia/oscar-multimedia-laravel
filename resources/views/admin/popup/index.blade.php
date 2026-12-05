@@ -40,15 +40,16 @@
     </div>
 
     <x-admin.table>
-        <thead>
+        <x-slot:head>
             <tr>
                 <th>Preview</th>
                 <th>Path File</th>
                 <th>Status</th>
                 <th class="text-end">Aksi</th>
             </tr>
-        </thead>
-        <tbody>
+        </x-slot:head>
+
+        <x-slot:body>
             @forelse ($popups as $popup)
                 <tr>
                     <td>
@@ -57,12 +58,12 @@
                     <td><code class="small">{{ $popup->image_path }}</code></td>
                     <td>
                         @if ($popup->is_active)
-                            <x-admin.badge variant="success">Aktif</x-admin.badge>
+                            <x-admin.badge tone="success">Aktif</x-admin.badge>
                         @else
-                            <x-admin.badge variant="neutral">Tidak Aktif</x-admin.badge>
+                            <x-admin.badge tone="neutral">Tidak Aktif</x-admin.badge>
                         @endif
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
                         <div class="d-inline-flex gap-1">
                             @if (!$popup->is_active)
                                 <form action="{{ route('admin.popup.setActive', $popup->id) }}" method="POST">
@@ -86,8 +87,8 @@
                     </td>
                 </tr>
             @empty
-                <x-admin.empty-state colspan="4" icon="bi-bell" title="Belum ada gambar pop-up" subtitle="Unggah banner pop-up baru melalui formulir di atas." />
+                <x-admin.empty-state colspan="4" icon="bi-bell" title="Belum ada gambar pop-up" description="Unggah banner pop-up baru melalui formulir di atas." />
             @endforelse
-        </tbody>
+        </x-slot:body>
     </x-admin.table>
 @endsection

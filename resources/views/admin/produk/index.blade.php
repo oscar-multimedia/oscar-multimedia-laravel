@@ -4,7 +4,7 @@
 
 @section('content')
     <x-admin.page-header
-        title="Produk &amp; Jasa"
+        title="Produk & Jasa"
         subtitle="Kelola barang fisik berstok dan layanan cetak atau desain">
         <x-slot:actions>
             <button type="button" class="btn-admin-primary" data-bs-toggle="modal" data-bs-target="#createModal">
@@ -143,7 +143,7 @@
 
     {{-- Modal Edit per Produk (di luar table agar HTML valid) --}}
     @foreach($produks as $produk)
-        <x-admin.modal :id="'editModal' . $produk->id" title="Edit Item: {{ $produk->nama_produk }}" :formId="'editForm' . $produk->id" submitLabel="Simpan Perubahan">
+        <x-admin.modal :id="'editModal' . $produk->id" :title="'Edit Item: ' . $produk->nama_produk" :formId="'editForm' . $produk->id" submitLabel="Simpan Perubahan">
             <form id="editForm{{ $produk->id }}" method="POST" action="{{ route('admin.produk.update', $produk) }}" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')

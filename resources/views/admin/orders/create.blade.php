@@ -23,13 +23,13 @@
         <div class="row g-4 align-items-start">
             {{-- Kolom Kiri: Cari Item & Keranjang POS --}}
             <div class="col-lg-8 d-flex flex-column gap-4">
-                <x-admin.card title="1. Tambah Barang / Jasa">
+                <x-admin.card title="1. Tambah Barang / Jasa" class="admin-card-overflow">
                     <div class="position-relative">
                         <div class="admin-search-wrap">
                             <i class="bi bi-search admin-search-icon"></i>
                             <input type="text" id="productSearchInput" class="admin-input admin-search-input w-100" placeholder="Ketik Nama Produk / Jasa atau SKU untuk menambahkan..." autocomplete="off">
                         </div>
-                        <div id="productSearchResults" class="list-group position-absolute w-100 shadow-sm mt-1" style="z-index: 1050; max-height: 260px; overflow-y: auto; display: none; border-color: var(--admin-border);"></div>
+                        <div id="productSearchResults" class="list-group position-absolute w-100 mt-1 admin-search-results" style="display: none;"></div>
                     </div>
                 </x-admin.card>
 
@@ -56,7 +56,7 @@
                     </div>
                 </x-admin.card>
 
-                <x-admin.card title="2. Data Pelanggan &amp; Pengambilan">
+                <x-admin.card title="2. Data Pelanggan & Pengambilan">
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label class="form-label small fw-medium mb-1">Sumber Pesanan</label>
@@ -102,7 +102,7 @@
 
             {{-- Kolom Kanan: Ringkasan Tagihan & DP Awal --}}
             <div class="col-lg-4">
-                <x-admin.card title="Ringkasan &amp; Pembayaran" class="sticky-top" style="top: 20px;">
+                <x-admin.card title="Ringkasan & Pembayaran" class="sticky-top" style="top: 20px;">
                     <div class="d-flex justify-content-between small mb-2">
                         <span style="color: var(--admin-muted);">Subtotal</span>
                         <span class="fw-semibold tabular-nums" id="summarySubtotal">Rp 0</span>
@@ -172,6 +172,15 @@
         const discountInput = document.getElementById('discountInput');
         const initialPaymentInput = document.getElementById('initialPaymentInput');
 
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function formatRp(val) {
             return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, val));
         }
@@ -188,18 +197,26 @@
                 resultsBox.innerHTML = '<div class="list-group-item text-muted small">Item tidak ditemukan.</div>';
             } else {
                 matches.forEach(item => {
+                    const outOfStock = item.type === 'product' && Number(item.stock) <= 0;
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
+                    btn.disabled = outOfStock;
+                    btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center' + (outOfStock ? ' opacity-75' : '');
                     const badge = item.type === 'service'
                         ? '<span class="admin-badge admin-badge-neutral">Jasa</span>'
-                        : `<span class="admin-badge admin-badge-warning">Stok: ${item.stock}</span>`;
-                    btn.innerHTML = `<div><div class="fw-semibold">${item.nama_produk}</div><small class="text-muted">${item.sku || item.kategori}</small></div><div class="text-end">${badge}<div class="small fw-semibold tabular-nums mt-1">${formatRp(item.harga)}</div></div>`;
-                    btn.addEventListener('click', () => {
-                        addRow(item);
-                        searchInput.value = '';
-                        resultsBox.style.display = 'none';
-                    });
+                        : (outOfStock
+                            ? '<span class="admin-badge admin-badge-danger">Stok Habis</span>'
+                            : `<span class="admin-badge admin-badge-warning">Stok: ${Number(item.stock)}</span>`);
+                    const safeName = escapeHtml(item.nama_produk);
+                    const safeMeta = escapeHtml(item.sku || item.kategori || '');
+                    btn.innerHTML = `<div><div class="fw-semibold">${safeName}</div><small class="text-muted">${safeMeta}</small></div><div class="text-end">${badge}<div class="small fw-semibold tabular-nums mt-1">${formatRp(Number(item.harga || 0))}</div></div>`;
+                    if (!outOfStock) {
+                        btn.addEventListener('click', () => {
+                            addRow(item);
+                            searchInput.value = '';
+                            resultsBox.style.display = 'none';
+                        });
+                    }
                     resultsBox.appendChild(btn);
                 });
             }
@@ -211,20 +228,22 @@
             const idx = rowIdx++;
             const tr = document.createElement('tr');
             const isProduct = item.type === 'product';
+            const unitHarga = Number(item.harga || 0);
+            const safeName = escapeHtml(item.nama_produk);
             tr.innerHTML = `
                 <td>
-                    <input type="hidden" name="items[${idx}][produk_id]" value="${item.id}">
-                    <div class="fw-medium">${item.nama_produk}</div>
-                    <div class="small text-muted mb-1">${isProduct ? 'Barang Fisik (Stok: ' + item.stock + ')' : 'Jasa (Harga dapat disesuaikan)'}</div>
+                    <input type="hidden" name="items[${idx}][produk_id]" value="${Number(item.id)}">
+                    <div class="fw-medium">${safeName}</div>
+                    <div class="small text-muted mb-1">${isProduct ? 'Barang Fisik (Stok: ' + Number(item.stock) + ')' : 'Jasa (Harga dapat disesuaikan)'}</div>
                     <input type="text" name="items[${idx}][notes]" class="admin-input w-100" placeholder="Catatan/spesifikasi item (opsional)">
                 </td>
                 <td>
-                    <input type="number" name="items[${idx}][unit_price]" class="admin-input tabular-nums w-100 row-price" min="0" value="${item.harga}" ${isProduct ? 'readonly' : ''} required>
+                    <input type="number" name="items[${idx}][unit_price]" class="admin-input tabular-nums w-100 row-price" min="0" value="${unitHarga}" ${isProduct ? 'readonly' : ''} required>
                 </td>
                 <td>
-                    <input type="number" name="items[${idx}][quantity]" class="admin-input tabular-nums w-100 row-qty" min="1" ${isProduct ? 'max="' + item.stock + '"' : ''} value="1" required>
+                    <input type="number" name="items[${idx}][quantity]" class="admin-input tabular-nums w-100 row-qty" min="1" ${isProduct ? 'max="' + Number(item.stock) + '"' : ''} value="1" required>
                 </td>
-                <td class="text-end fw-semibold tabular-nums row-subtotal">${formatRp(item.harga)}</td>
+                <td class="text-end fw-semibold tabular-nums row-subtotal">${formatRp(unitHarga)}</td>
                 <td class="text-end">
                     <button type="button" class="btn-admin-danger btn-admin-sm remove-row" aria-label="Hapus item"><i class="bi bi-trash"></i></button>
                 </td>

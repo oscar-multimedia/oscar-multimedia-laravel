@@ -46,7 +46,7 @@ class KategoriController extends Controller
     public function destroy(Kategori $kategori)
     {
         if ($kategori->produks()->exists()) {
-            return redirect()->route('admin.kategori.index')->with('error', 'Kategori "' . e($kategori->nama_kategori) . '" tidak dapat dihapus karena masih digunakan oleh produk.');
+            return redirect()->route('admin.kategori.index')->with('error', 'Kategori "' . $kategori->nama_kategori . '" tidak dapat dihapus karena masih digunakan oleh produk.');
         }
 
         $kategori->delete();
