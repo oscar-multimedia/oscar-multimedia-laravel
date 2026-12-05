@@ -1,100 +1,68 @@
 @extends('layouts.app')
 
-@section('title', 'Kategori')
+@section('title', 'Kategori Produk')
 
 @section('content')
-<div class="py-2">
-    <h3 class="mb-4">Data Kategori Produk</h3>
+    <x-admin.page-header title="Kategori Produk" subtitle="Kelompokkan barang fisik dan layanan jasa di katalog">
+        <x-slot:actions>
+            <button type="button" class="btn-admin-primary" data-bs-toggle="modal" data-bs-target="#createModal">
+                <i class="bi bi-plus-lg"></i>
+                <span>Tambah Kategori</span>
+            </button>
+        </x-slot:actions>
+    </x-admin.page-header>
 
-    {{-- Tombol Tambah --}}
-    <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createModal">
-        + Tambah Kategori
-    </button>
+    <x-admin.table>
+        <x-slot:head>
+            <tr>
+                <th style="width: 60px;">No</th>
+                <th>Nama Kategori</th>
+                <th class="text-end" style="width: 180px;">Aksi</th>
+            </tr>
+        </x-slot:head>
 
-    {{-- Tabel Kategori --}}
-    <div class="table-responsive">
-        <table class="table table-hover">
-            <thead>
+        <x-slot:body>
+            @forelse ($kategori as $item)
                 <tr>
-                    <th>No</th>
-                    <th>Nama Kategori</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($kategori as $item)
-                <tr>
-                    <td>{{ $loop->iteration }}</td>
-                    <td>{{ $item->nama_kategori }}</td>
-                    <td>
-                        <button class="btn btn-sm btn-warning" data-bs-toggle="modal"
-                            data-bs-target="#editModal{{ $item->id }}">Edit</button>
-
-                        <form action="{{ route('admin.kategori.destroy', $item) }}" method="POST" class="d-inline"
-                            onsubmit="return confirm('Yakin ingin menghapus kategori ini?')">
+                    <td class="tabular-nums" style="color: var(--admin-muted);">{{ $loop->iteration }}</td>
+                    <td class="fw-medium">{{ $item->nama_kategori }}</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn-admin-secondary btn-admin-sm" data-bs-toggle="modal" data-bs-target="#editModal{{ $item->id }}">
+                            Edit
+                        </button>
+                        <form action="{{ route('admin.kategori.destroy', $item) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus kategori ini?')">
                             @csrf
                             @method('DELETE')
-                            <button class="btn btn-sm btn-danger">Hapus</button>
+                            <button type="submit" class="btn-admin-danger btn-admin-sm">Hapus</button>
                         </form>
                     </td>
                 </tr>
+            @empty
+                <x-admin.empty-state icon="bi-boxes" title="Belum ada kategori" description="Tambahkan kategori produk pertama Anda." colspan="3" />
+            @endforelse
+        </x-slot:body>
+    </x-admin.table>
 
-                {{-- Modal Edit --}}
-                <div class="modal fade" id="editModal{{ $item->id }}" tabindex="-1">
-                    <div class="modal-dialog">
-                        <div class="modal-content">
-                            <form method="POST" action="{{ route('admin.kategori.update', $item) }}">
-                                @csrf
-                                @method('PUT')
-                                <div class="modal-header">
-                                    <h5 class="modal-title">Edit Kategori</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <div class="mb-2">
-                                        <label>Nama Kategori</label>
-                                        <input type="text" name="nama_kategori" class="form-control"
-                                            value="{{ $item->nama_kategori }}" required>
-                                    </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button class="btn btn-primary">Simpan Perubahan</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-                @empty
-                <tr>
-                    <td colspan="3" class="text-center">Belum ada data kategori.</td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-</div>
-
-{{-- Modal Tambah --}}
-<div class="modal fade" id="createModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="POST" action="{{ route('admin.kategori.store') }}">
+    @foreach ($kategori as $item)
+        <x-admin.modal :id="'editModal' . $item->id" title="Edit Kategori" size="md" :formId="'editKategoriForm' . $item->id" submitLabel="Simpan Perubahan">
+            <form id="editKategoriForm{{ $item->id }}" method="POST" action="{{ route('admin.kategori.update', $item) }}">
                 @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title">Tambah Kategori Baru</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-2">
-                        <label>Nama Kategori</label>
-                        <input type="text" name="nama_kategori" class="form-control" placeholder="Masukkan nama kategori" required>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary">Simpan</button>
+                @method('PUT')
+                <div>
+                    <label class="form-label small fw-medium mb-1">Nama Kategori *</label>
+                    <input type="text" name="nama_kategori" class="admin-input w-100" value="{{ $item->nama_kategori }}" required>
                 </div>
             </form>
-        </div>
-    </div>
-</div>
+        </x-admin.modal>
+    @endforeach
+
+    <x-admin.modal id="createModal" title="Tambah Kategori Baru" size="md" formId="createKategoriForm" submitLabel="Simpan">
+        <form id="createKategoriForm" method="POST" action="{{ route('admin.kategori.store') }}">
+            @csrf
+            <div>
+                <label class="form-label small fw-medium mb-1">Nama Kategori *</label>
+                <input type="text" name="nama_kategori" class="admin-input w-100" required placeholder="Contoh: Digital Printing">
+            </div>
+        </form>
+    </x-admin.modal>
 @endsection

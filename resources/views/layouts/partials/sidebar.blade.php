@@ -16,7 +16,7 @@
     <div class="flex-grow-1 overflow-auto px-2 py-3 d-flex flex-column gap-4">
         <div>
             <div class="sidebar-section-label">Ringkasan</div>
-            <a href="{{ route('dashboard') }}" class="admin-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+            <a href="{{ route('dashboard') }}" title="Dashboard" class="admin-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                 <div class="admin-nav-inner">
                     <i class="bi bi-house-door"></i>
                     <span class="sidebar-text">Dashboard</span>
@@ -27,19 +27,19 @@
         <div>
             <div class="sidebar-section-label">Operasional</div>
             <div class="d-flex flex-column gap-1">
-                <a href="{{ route('admin.orders.index') }}" class="admin-nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.orders.index') }}" title="Pesanan" class="admin-nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-receipt"></i>
                         <span class="sidebar-text">Pesanan</span>
                     </div>
                 </a>
-                <a href="{{ route('admin.stock-movements.index') }}" class="admin-nav-link {{ request()->routeIs('admin.stock-movements.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.stock-movements.index') }}" title="Kartu Stok" class="admin-nav-link {{ request()->routeIs('admin.stock-movements.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-arrow-left-right"></i>
                         <span class="sidebar-text">Kartu Stok</span>
                     </div>
                 </a>
-                <a href="{{ route('admin.stock-opnames.index') }}" class="admin-nav-link {{ request()->routeIs('admin.stock-opnames.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.stock-opnames.index') }}" title="Stock Opname" class="admin-nav-link {{ request()->routeIs('admin.stock-opnames.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-clipboard-check"></i>
                         <span class="sidebar-text">Stock Opname</span>
@@ -51,19 +51,19 @@
         <div>
             <div class="sidebar-section-label">Katalog &amp; Konten</div>
             <div class="d-flex flex-column gap-1">
-                <a href="{{ route('admin.kategori.index') }}" class="admin-nav-link {{ request()->routeIs('admin.kategori.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.kategori.index') }}" title="Kategori Produk" class="admin-nav-link {{ request()->routeIs('admin.kategori.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-boxes"></i>
                         <span class="sidebar-text">Kategori Produk</span>
                     </div>
                 </a>
-                <a href="{{ route('admin.produk.index') }}" class="admin-nav-link {{ request()->routeIs('admin.produk.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.produk.index') }}" title="Produk & Jasa" class="admin-nav-link {{ request()->routeIs('admin.produk.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-box-seam"></i>
                         <span class="sidebar-text">Produk &amp; Jasa</span>
                     </div>
                 </a>
-                <a href="{{ route('admin.popup.index') }}" class="admin-nav-link {{ request()->routeIs('admin.popup.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.popup.index') }}" title="Popups" class="admin-nav-link {{ request()->routeIs('admin.popup.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-bell"></i>
                         <span class="sidebar-text">Popups</span>
@@ -75,13 +75,13 @@
         <div>
             <div class="sidebar-section-label">Pengaturan</div>
             <div class="d-flex flex-column gap-1">
-                <a href="{{ route('admin.kontak.index') }}" class="admin-nav-link {{ request()->routeIs('admin.kontak.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.kontak.index') }}" title="Kontak" class="admin-nav-link {{ request()->routeIs('admin.kontak.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-telephone"></i>
                         <span class="sidebar-text">Kontak</span>
                     </div>
                 </a>
-                <a href="{{ route('admin.profile.index') }}" class="admin-nav-link {{ request()->routeIs('admin.profile.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.profile.index') }}" title="Profile" class="admin-nav-link {{ request()->routeIs('admin.profile.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-building-gear"></i>
                         <span class="sidebar-text">Profile</span>
@@ -107,7 +107,7 @@
             @endif
         </div>
 
-        <a href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="admin-nav-link" style="color: var(--admin-danger-text);">
+        <a href="#" title="Logout" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="admin-nav-link" style="color: var(--admin-danger-text);">
             <div class="admin-nav-inner">
                 <i class="bi bi-box-arrow-left"></i>
                 <span class="sidebar-text">Logout</span>

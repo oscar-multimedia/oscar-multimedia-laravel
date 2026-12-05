@@ -28,9 +28,9 @@
         <x-slot:toolbar>
             <form method="GET" action="{{ route('admin.produk.index') }}" class="row g-2 align-items-center">
                 <div class="col-md-5">
-                    <div class="position-relative">
-                        <i class="bi bi-search position-absolute top-50 translate-middle-y ms-2" style="color: var(--admin-subtle); left: 4px;"></i>
-                        <input type="text" name="search" class="admin-input w-100 ps-4" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
+                    <div class="admin-search-wrap">
+                        <i class="bi bi-search admin-search-icon"></i>
+                        <input type="text" name="search" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
                     </div>
                 </div>
                 <div class="col-md-3">
