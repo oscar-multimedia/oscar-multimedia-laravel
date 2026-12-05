@@ -624,3 +624,66 @@ test('kategori and popup admin lists paginate cleanly at 10 items per page', fun
         ->assertSee('Menampilkan 11–12 dari 12 pop-up')
         ->assertSee('popups/test-01.png');
 });
+
+test('redesigned concept 1 dashboard renders period analytics, svg chart containers, payment mix, and unpaid orders tab', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $service = Produk::create([
+        'nama_produk' => 'Cetak Spanduk Express',
+        'kategori_id' => $kat->id,
+        'type' => 'service',
+        'harga' => 75000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    // 1. Paid QRIS order
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Andi Wijaya',
+        'delivery_method' => 'pickup',
+        'initial_payment_amount' => 150000,
+        'initial_payment_method' => 'qris',
+        'items' => [
+            ['produk_id' => $service->id, 'quantity' => 2],
+        ],
+    ])->assertRedirect();
+
+    // 2. DP order (Menunggu Pelunasan)
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'whatsapp',
+        'customer_name' => 'Citra Dewi',
+        'customer_phone' => '081234567890',
+        'delivery_method' => 'pickup',
+        'initial_payment_amount' => 50000,
+        'initial_payment_method' => 'transfer',
+        'items' => [
+            ['produk_id' => $service->id, 'quantity' => 2],
+        ],
+    ])->assertRedirect();
+
+    $response = $this->actingAs($admin)->get(route('dashboard'));
+    $response->assertOk()
+        ->assertSee('id="dashPeriodSwitch"', false)
+        ->assertSee('id="dashRevenueChart"', false)
+        ->assertSee('id="dashPayDonut"', false)
+        ->assertSee('id="dashOrdersTabSwitch"', false)
+        ->assertSee('id="dashAnalyticsPayload"', false)
+        ->assertSee('Menunggu Pelunasan (1)')
+        ->assertSee('Andi Wijaya')
+        ->assertSee('Citra Dewi')
+        ->assertSee('Rp 200.000') // 150k + 50k revenue in 7d
+        ->assertSee('Rp 100.000') // remaining receivable
+        ->assertSee('Cetak Spanduk Express');
+
+    $html = $response->getContent();
+    expect(preg_match('/<script type="application\/json" id="dashAnalyticsPayload">(.*?)<\/script>/s', $html, $matches))->toBe(1);
+    $payload = json_decode($matches[1], true);
+
+    expect($payload)->toHaveKeys(['7d', '30d', 'month'])
+        ->and($payload['7d']['revenue'])->toBe(200000)
+        ->and($payload['7d']['methods']['qris']['amount'])->toBe(150000)
+        ->and($payload['7d']['methods']['transfer']['amount'])->toBe(50000)
+        ->and($payload['7d']['top_items'][0]['name'])->toBe('Cetak Spanduk Express')
+        ->and($payload['7d']['top_items'][0]['qty'])->toBe(4);
+});
