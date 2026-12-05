@@ -1,4 +1,9 @@
 <aside class="admin-sidebar" id="sidebar">
+    {{-- Floating Toggle Button di sisi kanan tepi sidebar (Desktop) --}}
+    <button type="button" id="sidebarDesktopToggle" class="sidebar-floating-toggle" title="Buka / Tutup Sidebar" aria-label="Buka atau Tutup Sidebar">
+        <i class="bi bi-chevron-left"></i>
+    </button>
+
     {{-- Brand --}}
     <div class="sidebar-brand">
         <a href="{{ route('dashboard') }}" class="d-flex align-items-center gap-2 text-decoration-none min-w-0">
@@ -7,9 +12,6 @@
                 Oscar Multimedia
             </span>
         </a>
-        <button type="button" id="sidebarDesktopToggle" class="btn btn-sm p-1 border-0 text-secondary" title="Toggle Sidebar" aria-label="Toggle Sidebar">
-            <i class="bi bi-layout-sidebar-inset"></i>
-        </button>
     </div>
 
     {{-- Menu Utama --}}
@@ -91,27 +93,24 @@
         </div>
     </div>
 
-    {{-- User & Logout Footer --}}
+    {{-- User & Logout Sejajar di Footer --}}
     <div class="sidebar-footer">
-        <div class="d-flex align-items-center justify-content-between gap-2 mb-2 sidebar-user-meta">
-            <div class="min-w-0">
-                <div class="fw-semibold text-truncate" style="font-size: 0.8rem; color: var(--admin-text);">
+        <div class="min-w-0 flex-grow-1 sidebar-user-meta">
+            <div class="d-flex align-items-center gap-1">
+                <span class="fw-semibold text-truncate" style="font-size: 0.8rem; color: var(--admin-text);">
                     {{ Auth::check() ? Auth::user()->name : 'Admin' }}
-                </div>
-                <div class="text-truncate" style="font-size: 0.72rem; color: var(--admin-muted);">
-                    {{ Auth::check() ? Auth::user()->email : '' }}
-                </div>
+                </span>
+                @if(Auth::check())
+                    <span class="admin-badge admin-badge-neutral text-capitalize sidebar-badge" style="font-size: 0.68rem; padding: 0.1rem 0.4rem;">{{ Auth::user()->role ?? 'admin' }}</span>
+                @endif
             </div>
-            @if(Auth::check())
-                <span class="admin-badge admin-badge-neutral text-capitalize sidebar-badge">{{ Auth::user()->role ?? 'admin' }}</span>
-            @endif
+            <div class="text-truncate" style="font-size: 0.72rem; color: var(--admin-muted);">
+                {{ Auth::check() ? Auth::user()->email : '' }}
+            </div>
         </div>
 
-        <a href="#" title="Logout" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="admin-nav-link" style="color: var(--admin-danger-text);">
-            <div class="admin-nav-inner">
-                <i class="bi bi-box-arrow-left"></i>
-                <span class="sidebar-text">Logout</span>
-            </div>
+        <a href="#" title="Logout" aria-label="Logout" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="sidebar-logout-btn">
+            <i class="bi bi-box-arrow-right fs-6"></i>
         </a>
         <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
             @csrf
