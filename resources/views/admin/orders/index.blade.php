@@ -3,111 +3,139 @@
 @section('title', 'Pesanan Manual')
 
 @section('content')
-<div class="py-2">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <h3 class="mb-0">Daftar Pesanan (Walk-in &amp; WhatsApp)</h3>
-        <div class="d-flex gap-2">
-            <a href="{{ route('admin.orders.export', request()->query()) }}" class="btn btn-outline-success">
-                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
+    <x-admin.page-header
+        title="Pesanan Manual"
+        subtitle="Catatan pesanan offline (walk-in) dan WhatsApp beserta status DP dan pelunasan">
+        <x-slot:actions>
+            <a href="{{ route('admin.orders.export', request()->query()) }}" class="btn-admin-secondary">
+                <i class="bi bi-file-earmark-spreadsheet"></i>
+                <span>Export CSV</span>
             </a>
-            <a href="{{ route('admin.orders.create') }}" class="btn btn-primary">
-                <i class="bi bi-plus-lg me-1"></i> Input Pesanan Baru
+            <a href="{{ route('admin.orders.create') }}" class="btn-admin-primary">
+                <i class="bi bi-plus-lg"></i>
+                <span>Input Pesanan</span>
             </a>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-admin.page-header>
 
-    @if(session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
+    <x-admin.table>
+        <x-slot:toolbar>
+            <form method="GET" action="{{ route('admin.orders.index') }}" class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <div class="position-relative">
+                        <i class="bi bi-search position-absolute top-50 translate-middle-y ms-2" style="color: var(--admin-subtle); left: 4px;"></i>
+                        <input type="text" name="search" class="admin-input w-100 ps-4" value="{{ request('search') }}" placeholder="Cari No. Order, nama, atau HP...">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="status" class="admin-input form-select w-100">
+                        <option value="">Semua Status Pengerjaan</option>
+                        @foreach(['new' => 'Baru', 'in_progress' => 'Diproses', 'ready' => 'Siap Diambil/Kirim', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $key => $label)
+                            <option value="{{ $key }}" @selected(request('status') === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select name="payment_status" class="admin-input form-select w-100">
+                        <option value="">Semua Status Bayar</option>
+                        @foreach(['unpaid' => 'Belum Bayar', 'partial' => 'DP / Sebagian', 'paid' => 'Lunas'] as $key => $label)
+                            <option value="{{ $key }}" @selected(request('payment_status') === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex justify-content-md-end gap-2">
+                    <button type="submit" class="btn-admin-secondary flex-grow-1">Filter</button>
+                    <a href="{{ route('admin.orders.index') }}" class="btn-admin-secondary">Reset</a>
+                </div>
+            </form>
+        </x-slot:toolbar>
 
-    <form method="GET" action="{{ route('admin.orders.index') }}" class="card border-0 shadow-sm p-3 mb-3">
-        <div class="row g-2 align-items-end">
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Cari No. Order / Pelanggan / HP</label>
-                <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="Contoh: ORD- atau Budi">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Status Pengerjaan</label>
-                <select name="status" class="form-select">
-                    <option value="">Semua Status</option>
-                    @foreach(['new' => 'Baru', 'in_progress' => 'Diproses', 'ready' => 'Siap Diambil/Kirim', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $key => $label)
-                        <option value="{{ $key }}" @selected(request('status') === $key)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Status Pembayaran</label>
-                <select name="payment_status" class="form-select">
-                    <option value="">Semua Pembayaran</option>
-                    @foreach(['unpaid' => 'Belum Bayar', 'partial' => 'DP / Sebagian', 'paid' => 'Lunas'] as $key => $label)
-                        <option value="{{ $key }}" @selected(request('payment_status') === $key)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-dark flex-grow-1">Filter</button>
-                <a href="{{ route('admin.orders.index') }}" class="btn btn-outline-secondary">Reset</a>
-            </div>
-        </div>
-    </form>
+        <x-slot:head>
+            <tr>
+                <th>No. Order</th>
+                <th>Pelanggan</th>
+                <th>Channel</th>
+                <th class="text-end">Total</th>
+                <th class="text-end">Sisa Tagihan</th>
+                <th class="text-center">Pembayaran</th>
+                <th class="text-center">Status</th>
+                <th class="text-end">Aksi</th>
+            </tr>
+        </x-slot:head>
 
-    <div class="table-responsive bg-white rounded shadow-sm p-3">
-        <table class="table table-hover align-middle">
-            <thead>
+        <x-slot:body>
+            @forelse($orders as $order)
+                @php
+                    $payTone = match($order->payment_status) {
+                        'paid' => 'success',
+                        'partial' => 'warning',
+                        default => 'danger',
+                    };
+                    $payLabel = match($order->payment_status) {
+                        'paid' => 'Lunas',
+                        'partial' => 'DP',
+                        default => 'Belum Bayar',
+                    };
+                    $statusTone = match($order->status) {
+                        'completed' => 'success',
+                        'cancelled' => 'danger',
+                        'in_progress' => 'warning',
+                        default => 'neutral',
+                    };
+                    $statusLabel = match($order->status) {
+                        'new' => 'Baru',
+                        'in_progress' => 'Diproses',
+                        'ready' => 'Siap',
+                        'completed' => 'Selesai',
+                        'cancelled' => 'Batal',
+                        default => $order->status,
+                    };
+                @endphp
                 <tr>
-                    <th>No. Order</th>
-                    <th>Pelanggan</th>
-                    <th>Channel / Metode</th>
-                    <th>Total</th>
-                    <th>Terbayar / Sisa</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
+                    <td>
+                        <div class="font-mono fw-medium">{{ $order->order_number }}</div>
+                        <div style="font-size: 0.72rem; color: var(--admin-muted);">{{ $order->created_at->format('d M Y H:i') }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-medium">{{ $order->customer_name }}</div>
+                        <div style="font-size: 0.72rem; color: var(--admin-muted);">{{ $order->customer_phone ?: '-' }}</div>
+                    </td>
+                    <td style="color: var(--admin-muted);">
+                        {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} &middot; {{ $order->isPickup() ? 'Pick Up' : 'Diantar' }}
+                    </td>
+                    <td class="text-end tabular-nums fw-medium">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                    <td class="text-end tabular-nums fw-medium" style="color: {{ $order->remaining_amount > 0 ? 'var(--admin-gold-text)' : 'var(--admin-success-text)' }};">
+                        Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}
+                    </td>
+                    <td class="text-center">
+                        <x-admin.badge :tone="$payTone">{{ $payLabel }}</x-admin.badge>
+                    </td>
+                    <td class="text-center">
+                        <x-admin.badge :tone="$statusTone">{{ $statusLabel }}</x-admin.badge>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ route('admin.orders.show', $order) }}" class="btn-admin-secondary btn-admin-sm">Detail</a>
+                        <a href="{{ route('admin.orders.receipt', $order) }}" target="_blank" class="btn-admin-secondary btn-admin-sm" title="Cetak Nota">
+                            <i class="bi bi-printer"></i>
+                        </a>
+                    </td>
                 </tr>
-            </thead>
-            <tbody>
-                @forelse($orders as $order)
-                    @php
-                        $payBadge = match($order->payment_status) {
-                            'paid' => 'bg-success',
-                            'partial' => 'bg-warning text-dark',
-                            default => 'bg-danger',
-                        };
-                    @endphp
-                    <tr>
-                        <td>
-                            <div class="fw-semibold">{{ $order->order_number }}</div>
-                            <div class="small text-muted">{{ $order->created_at->format('d M Y H:i') }}</div>
-                        </td>
-                        <td>
-                            <div class="fw-semibold">{{ $order->customer_name }}</div>
-                            <div class="small text-muted">{{ $order->customer_phone ?: '-' }}</div>
-                        </td>
-                        <td>
-                            <span class="badge bg-light text-dark border">{{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }}</span>
-                            <span class="badge bg-light text-dark border">{{ $order->isPickup() ? 'Pick Up' : 'Diantar' }}</span>
-                        </td>
-                        <td class="fw-semibold">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
-                        <td>
-                            <span class="badge {{ $payBadge }}">{{ strtoupper($order->payment_status) }}</span>
-                            <div class="small text-muted mt-1">
-                                Bayar: Rp {{ number_format($order->paid_amount, 0, ',', '.') }}
-                                @if($order->remaining_amount > 0)
-                                    <br><span class="text-danger">Sisa: Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}</span>
-                                @endif
-                            </div>
-                        </td>
-                        <td><span class="badge bg-dark text-uppercase">{{ str_replace('_', ' ', $order->status) }}</span></td>
-                        <td>
-                            <a href="{{ route('admin.orders.show', $order) }}" class="btn btn-sm btn-primary">Detail</a>
-                            <a href="{{ route('admin.orders.receipt', $order) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Cetak Nota"><i class="bi bi-printer"></i></a>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="7" class="text-center text-muted py-4">Belum ada pesanan yang tercatat.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    <div class="mt-3">{{ $orders->links() }}</div>
-</div>
+            @empty
+                <x-admin.empty-state
+                    icon="bi-receipt"
+                    title="Belum ada pesanan"
+                    description="Buat pesanan walk-in atau WhatsApp baru untuk mulai mencatat transaksi."
+                    colspan="8" />
+            @endforelse
+        </x-slot:body>
+
+        @if($orders->hasPages())
+            <x-slot:footer>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="color: var(--admin-muted);">
+                    <span>Menampilkan {{ $orders->firstItem() }}–{{ $orders->lastItem() }} dari {{ $orders->total() }} pesanan</span>
+                    <div>{{ $orders->links('pagination::bootstrap-4') }}</div>
+                </div>
+            </x-slot:footer>
+        @endif
+    </x-admin.table>
 @endsection

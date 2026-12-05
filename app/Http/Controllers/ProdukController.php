@@ -9,10 +9,28 @@ use Illuminate\Support\Facades\Storage;
 
 class ProdukController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $produks = Produk::with('kategori')->latest()->paginate(10);
-        $kategoris = Kategori::all();
+        $query = Produk::with('kategori')->latest();
+
+        if ($request->filled('search')) {
+            $term = addcslashes(trim($request->search), '%_');
+            $query->where(function ($q) use ($term) {
+                $q->where('nama_produk', 'like', "%{$term}%")
+                    ->orWhere('sku', 'like', "%{$term}%");
+            });
+        }
+
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->filled('kategori_id')) {
+            $query->where('kategori_id', (int) $request->kategori_id);
+        }
+
+        $produks = $query->paginate(10)->withQueryString();
+        $kategoris = Kategori::orderBy('nama_kategori')->get();
 
         return view('admin.produk.index', compact('produks', 'kategoris'));
     }
