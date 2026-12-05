@@ -12,18 +12,18 @@
     <x-admin.card title="Mulai Sesi Stock Opname Baru" class="mb-4">
         <form action="{{ route('admin.stock-opnames.store') }}" method="POST" class="row g-2 align-items-end">
             @csrf
-            <div class="col-md-2">
+            <div class="col-12 col-sm-6 col-lg-3 col-xl-2">
                 <label class="form-label small fw-medium mb-1">Tanggal</label>
                 <input type="date" name="opname_date" class="admin-input w-100" value="{{ date('Y-m-d') }}" required>
             </div>
-            <div class="col-md-2">
+            <div class="col-12 col-sm-6 col-lg-3 col-xl-2">
                 <label class="form-label small fw-medium mb-1">Cakupan</label>
                 <select name="scope" id="opnameScopeSelect" class="admin-input form-select w-100">
                     <option value="full">Full (Semua Barang)</option>
                     <option value="partial">Parsial (Per Kategori)</option>
                 </select>
             </div>
-            <div class="col-md-3" id="partialCategoryBox" style="display: none;">
+            <div class="col-12 col-sm-6 col-lg-3" id="partialCategoryBox" style="display: none;">
                 <label class="form-label small fw-medium mb-1">Filter Kategori</label>
                 <select name="kategori_id" id="opnameCategorySelect" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100">
                     <option value="">-- Pilih Kategori --</option>
@@ -32,12 +32,12 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-12 col-sm-8 col-lg-4 col-xl-3">
                 <label class="form-label small fw-medium mb-1">Catatan</label>
                 <input type="text" name="notes" class="admin-input w-100" placeholder="Contoh: Opname akhir bulan">
             </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn-admin-primary w-100 justify-content-center">
+            <div class="col-12 col-sm-4 col-lg-2">
+                <button type="submit" class="btn-admin-primary w-100 justify-content-center text-nowrap">
                     <i class="bi bi-plus-lg"></i>
                     <span>Buat Draft</span>
                 </button>
@@ -60,11 +60,11 @@
         <x-slot:body>
             @forelse($opnames as $opname)
                 <tr>
-                    <td class="font-monospace fw-semibold">{{ $opname->opname_number }}</td>
-                    <td class="small">{{ $opname->opname_date->format('d M Y') }}</td>
-                    <td><x-admin.badge tone="neutral">{{ strtoupper($opname->scope) }}</x-admin.badge></td>
-                    <td class="small">{{ $opname->user?->name }}</td>
-                    <td>
+                    <td class="font-monospace fw-semibold text-nowrap">{{ $opname->opname_number }}</td>
+                    <td class="small text-nowrap">{{ $opname->opname_date->format('d M Y') }}</td>
+                    <td class="text-nowrap"><x-admin.badge tone="neutral">{{ strtoupper($opname->scope) }}</x-admin.badge></td>
+                    <td class="small text-nowrap">{{ $opname->user?->name }}</td>
+                    <td class="text-nowrap">
                         <x-admin.badge :tone="$opname->isFinalized() ? 'success' : 'warning'">
                             {{ strtoupper($opname->status) }}
                         </x-admin.badge>

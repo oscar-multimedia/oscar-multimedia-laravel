@@ -338,11 +338,13 @@
         .th-row { display: flex; justify-content: space-between; gap: 8px; }
         .th-center { text-align: center; }
 
-        @media (max-width: 640px) {
+        @media (max-width: 767.98px) {
             .brand-wrap { max-width: 100%; }
             .doc-meta { text-align: left; }
+            .invoice-head, .invoice-meta-grid, .invoice-bottom { padding-left: 16px; padding-right: 16px; }
+            .invoice-table th, .invoice-table td { padding: 9px 14px; }
+            .sign-strip { margin-left: 16px; margin-right: 16px; flex-direction: column; align-items: stretch; }
             .invoice-meta-grid, .invoice-bottom { grid-template-columns: 1fr; }
-            .sign-strip { flex-direction: column; align-items: stretch; }
         }
 
         /* ==================== PRINT MEDIA RULES ==================== */
@@ -477,31 +479,33 @@
                 </div>
             </div>
 
-            <table class="invoice-table">
-                <thead>
-                    <tr>
-                        <th style="width: 48%;">Item &amp; Keterangan</th>
-                        <th class="text-end">Harga</th>
-                        <th class="text-center">Qty</th>
-                        <th class="text-end">Subtotal</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($order->items as $item)
+            <div class="table-responsive">
+                <table class="invoice-table">
+                    <thead>
                         <tr>
-                            <td>
-                                <div class="fw-semibold">{{ $item->product_name }}</div>
-                                @if($item->notes)
-                                    <div style="font-size: 0.75rem; color: var(--r-muted);">{{ $item->notes }}</div>
-                                @endif
-                            </td>
-                            <td class="text-end tnum">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
-                            <td class="text-center tnum">{{ $item->quantity }}</td>
-                            <td class="text-end tnum fw-semibold">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
+                            <th style="width: 48%;">Item &amp; Keterangan</th>
+                            <th class="text-end text-nowrap">Harga</th>
+                            <th class="text-center text-nowrap">Qty</th>
+                            <th class="text-end text-nowrap">Subtotal</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach($order->items as $item)
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ $item->product_name }}</div>
+                                    @if($item->notes)
+                                        <div style="font-size: 0.75rem; color: var(--r-muted);">{{ $item->notes }}</div>
+                                    @endif
+                                </td>
+                                <td class="text-end tnum text-nowrap">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
+                                <td class="text-center tnum text-nowrap">{{ $item->quantity }}</td>
+                                <td class="text-end tnum fw-semibold text-nowrap">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
             <div class="invoice-bottom">
                 <div class="d-flex flex-column gap-2">

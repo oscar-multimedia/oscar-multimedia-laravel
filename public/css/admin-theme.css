@@ -1061,6 +1061,7 @@ body.admin-body {
     font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.25;
+    white-space: nowrap;
 }
 
 .admin-badge-success {
@@ -1473,4 +1474,79 @@ body.admin-body {
     height: 100%;
     border-radius: 99px;
     background-color: var(--admin-danger-text);
+}
+
+/* ==================== Tablet & Mobile Responsive Polish ==================== */
+@media (max-width: 1199.98px) {
+    .admin-content-shell {
+        padding: 1.15rem 1.25rem 2rem;
+    }
+
+    .admin-table thead th,
+    .admin-table tbody td {
+        padding: 0.65rem 0.75rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .admin-content-shell {
+        padding: 0.9rem 0.9rem 2rem;
+    }
+
+    .admin-card-header {
+        padding: 0.75rem 0.9rem;
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .admin-order-toolbar form {
+        width: 100%;
+    }
+
+    .admin-order-status-select {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+.admin-order-meta-strip > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-pos-mobile-bar {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 30;
+    background-color: #1E1B16;
+    color: #FFFFFF;
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    box-shadow: 0 10px 26px rgba(30, 27, 22, 0.28);
+    border: 1px solid rgba(232, 181, 53, 0.35);
+}
+
+@media (min-width: 576px) {
+    .w-sm-auto {
+        width: auto !important;
+    }
+}
+
+@media (min-width: 768px) {
+    .w-md-auto {
+        width: auto !important;
+    }
+}
+
+@media (min-width: 992px) {
+    .w-lg-auto {
+        width: auto !important;
+    }
+}
+
+@media (min-width: 1200px) {
+    .w-xl-auto {
+        width: auto !important;
+    }
 }

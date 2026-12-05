@@ -51,13 +51,13 @@
         <x-admin.table class="mb-3">
             <x-slot:head>
                 <tr>
-                    <th>Produk / SKU</th>
-                    <th class="system-col text-end">Stok Sistem</th>
-                    <th style="width: 130px;">Stok Fisik</th>
-                    <th class="system-col text-end">Selisih</th>
-                    <th class="system-col text-end">Nilai Selisih</th>
-                    <th style="width: 170px;">Alasan</th>
-                    <th>Catatan</th>
+                    <th style="min-width: 170px;">Produk / SKU</th>
+                    <th class="system-col text-end text-nowrap">Stok Sistem</th>
+                    <th style="min-width: 110px; width: 130px;">Stok Fisik</th>
+                    <th class="system-col text-end text-nowrap">Selisih</th>
+                    <th class="system-col d-none d-md-table-cell text-end text-nowrap">Nilai Selisih</th>
+                    <th style="min-width: 155px; width: 170px;">Alasan</th>
+                    <th style="min-width: 180px;">Catatan</th>
                 </tr>
             </x-slot:head>
 
@@ -68,14 +68,14 @@
                             <div class="fw-semibold">{{ $item->produk?->nama_produk }}</div>
                             <div class="small font-monospace" style="color: var(--admin-subtle);">{{ $item->produk?->sku ?: '-' }}</div>
                         </td>
-                        <td class="system-col text-end tabular-nums">{{ $item->system_stock }}</td>
+                        <td class="system-col text-end tabular-nums text-nowrap">{{ $item->system_stock }}</td>
                         <td>
                             <input type="number" name="items[{{ $item->id }}][physical_stock]" class="admin-input tabular-nums w-100" min="0" max="1000000" value="{{ $item->physical_stock }}" @disabled(!$opname->isDraft()) required>
                         </td>
-                        <td class="system-col text-end fw-bold tabular-nums {{ $item->difference < 0 ? 'text-danger' : ($item->difference > 0 ? 'text-success' : '') }}">
+                        <td class="system-col text-end fw-bold tabular-nums text-nowrap {{ $item->difference < 0 ? 'text-danger' : ($item->difference > 0 ? 'text-success' : '') }}">
                             {{ $item->difference > 0 ? '+' . $item->difference : $item->difference }}
                         </td>
-                        <td class="system-col text-end small tabular-nums {{ $item->variance_value < 0 ? 'text-danger' : ($item->variance_value > 0 ? 'text-success' : '') }}">
+                        <td class="system-col d-none d-md-table-cell text-end small tabular-nums text-nowrap {{ $item->variance_value < 0 ? 'text-danger' : ($item->variance_value > 0 ? 'text-success' : '') }}">
                             {{ $item->variance_value < 0 ? '-' : '' }}Rp {{ number_format(abs($item->variance_value), 0, ',', '.') }}
                         </td>
                         <td>

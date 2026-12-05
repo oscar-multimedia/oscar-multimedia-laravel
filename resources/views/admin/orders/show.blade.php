@@ -213,9 +213,9 @@
                                     <div style="font-size: 0.74rem; color: var(--admin-muted);">{{ $item->notes }}</div>
                                 @endif
                             </td>
-                            <td class="text-end tabular-nums">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
-                            <td class="text-center tabular-nums">{{ $item->quantity }}</td>
-                            <td class="text-end tabular-nums fw-semibold">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
+                            <td class="text-end tabular-nums text-nowrap">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
+                            <td class="text-center tabular-nums text-nowrap">{{ $item->quantity }}</td>
+                            <td class="text-end tabular-nums fw-semibold text-nowrap">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -268,15 +268,15 @@
                 <tbody>
                     @forelse($order->payments as $payment)
                         <tr>
-                            <td style="color: var(--admin-muted);">{{ $payment->paid_at->format('d M Y H:i') }}</td>
-                            <td>
+                            <td class="text-nowrap" style="color: var(--admin-muted);">{{ $payment->paid_at->format('d M Y H:i') }}</td>
+                            <td class="text-nowrap">
                                 <x-admin.badge tone="neutral">
                                     {{ match($payment->type) { 'full' => 'Lunas', 'down_payment' => 'DP', 'settlement' => 'Pelunasan', default => $payment->type } }}
                                 </x-admin.badge>
                             </td>
-                            <td>{{ strtoupper($payment->method) }}</td>
+                            <td class="text-nowrap">{{ strtoupper($payment->method) }}</td>
                             <td>{{ $payment->receiver?->name ?? '-' }}</td>
-                            <td class="text-end tabular-nums fw-semibold">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                            <td class="text-end tabular-nums fw-semibold text-nowrap">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                         </tr>
                     @empty
                         <x-admin.empty-state
@@ -297,12 +297,12 @@
                 </div>
                 <form action="{{ route('admin.orders.payments.store', $order) }}" method="POST" class="row g-2 align-items-end">
                     @csrf
-                    <div class="col-12 col-md-3">
+                    <div class="col-12 col-sm-6 col-lg-3">
                         <label for="payAmountInput" class="form-label small fw-medium mb-1">Nominal (Rp)</label>
                         <input type="number" id="payAmountInput" name="amount" class="admin-input tabular-nums w-100 @error('amount') is-invalid @enderror" min="1" max="{{ $order->remaining_amount }}" value="{{ old('amount', $order->remaining_amount) }}" required>
                         @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
-                    <div class="col-12 col-md-3">
+                    <div class="col-12 col-sm-6 col-lg-3">
                         <label for="payMethodSelect" class="form-label small fw-medium mb-1">Metode</label>
                         <select id="payMethodSelect" name="method" class="admin-input form-select w-100" required>
                             <option value="cash" @selected(old('method') === 'cash')>Cash</option>
@@ -310,11 +310,11 @@
                             <option value="qris" @selected(old('method') === 'qris')>QRIS</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-4">
+                    <div class="col-12 col-sm-8 col-lg-4">
                         <label for="payNotesInput" class="form-label small fw-medium mb-1">Catatan (Opsional)</label>
                         <input type="text" id="payNotesInput" name="notes" class="admin-input w-100" value="{{ old('_customer_edit') ? '' : old('notes') }}" placeholder="Contoh: Pelunasan cash">
                     </div>
-                    <div class="col-12 col-md-2">
+                    <div class="col-12 col-sm-4 col-lg-2">
                         <button type="submit" class="btn-admin-primary w-100">
                             <i class="bi bi-check2"></i>
                             <span>Bayar</span>

@@ -21,13 +21,13 @@
     <x-admin.table>
         <x-slot:toolbar>
             <form method="GET" action="{{ route('admin.orders.index') }}" data-auto-filter class="row g-2 align-items-center">
-                <div class="col-12 col-lg">
+                <div class="col-12 col-xl">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
                         <input type="text" name="search" data-debounce="350" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari No. Order, nama, atau HP...">
                     </div>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-sm-5 col-xl-3">
                     <select name="status" class="admin-input form-select w-100">
                         <option value="">Semua Status Pengerjaan</option>
                         @foreach(['new' => 'Baru', 'in_progress' => 'Diproses', 'ready' => 'Siap Diambil/Kirim', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $key => $label)
@@ -35,7 +35,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-sm-5 col-xl-3">
                     <select name="payment_status" class="admin-input form-select w-100">
                         <option value="">Semua Status Bayar</option>
                         @foreach(['unpaid' => 'Belum Bayar', 'partial' => 'DP / Sebagian', 'paid' => 'Lunas'] as $key => $label)
@@ -43,8 +43,8 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-12 col-lg-auto d-flex justify-content-lg-end">
-                    <a href="{{ route('admin.orders.index') }}" class="btn-admin-secondary" data-filter-reset>
+                <div class="col-12 col-sm-2 col-xl-auto d-flex justify-content-sm-end">
+                    <a href="{{ route('admin.orders.index') }}" class="btn-admin-secondary w-100 w-sm-auto" data-filter-reset>
                         <i class="bi bi-arrow-counterclockwise"></i>
                         <span>Reset</span>
                     </a>
@@ -56,7 +56,7 @@
             <tr>
                 <th>No. Order</th>
                 <th>Pelanggan</th>
-                <th>Channel</th>
+                <th class="d-none d-xl-table-cell">Channel</th>
                 <th class="text-end">Total</th>
                 <th class="text-end">Sisa Tagihan</th>
                 <th class="text-center">Pembayaran</th>
@@ -94,25 +94,28 @@
                     };
                 @endphp
                 <tr>
-                    <td>
+                    <td class="text-nowrap">
                         <div class="font-monospace fw-medium">{{ $order->order_number }}</div>
                         <div style="font-size: 0.72rem; color: var(--admin-muted);">{{ $order->created_at->format('d M Y H:i') }}</div>
                     </td>
                     <td>
                         <div class="fw-medium">{{ $order->customer_name }}</div>
                         <div style="font-size: 0.72rem; color: var(--admin-muted);">{{ $order->customer_phone ?: '-' }}</div>
+                        <div class="d-xl-none" style="font-size: 0.71rem; color: var(--admin-subtle);">
+                            {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} &middot; {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
+                        </div>
                     </td>
-                    <td style="color: var(--admin-muted);">
+                    <td class="d-none d-xl-table-cell text-nowrap" style="color: var(--admin-muted);">
                         {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} &middot; {{ $order->isPickup() ? 'Pick Up' : 'Diantar' }}
                     </td>
-                    <td class="text-end tabular-nums fw-medium">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
-                    <td class="text-end tabular-nums fw-medium" style="color: {{ $order->remaining_amount > 0 ? 'var(--admin-gold-text)' : 'var(--admin-success-text)' }};">
+                    <td class="text-end tabular-nums fw-medium text-nowrap">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                    <td class="text-end tabular-nums fw-medium text-nowrap" style="color: {{ $order->remaining_amount > 0 ? 'var(--admin-gold-text)' : 'var(--admin-success-text)' }};">
                         Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}
                     </td>
-                    <td class="text-center">
+                    <td class="text-center text-nowrap">
                         <x-admin.badge :tone="$payTone">{{ $payLabel }}</x-admin.badge>
                     </td>
-                    <td class="text-center">
+                    <td class="text-center text-nowrap">
                         <x-admin.badge :tone="$statusTone">{{ $statusLabel }}</x-admin.badge>
                     </td>
                     <td class="text-end text-nowrap">

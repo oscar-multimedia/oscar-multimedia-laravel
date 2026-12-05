@@ -27,20 +27,20 @@
     <x-admin.table>
         <x-slot:toolbar>
             <form method="GET" action="{{ route('admin.produk.index') }}" data-auto-filter class="row g-2 align-items-center">
-                <div class="col-12 col-lg">
+                <div class="col-12 col-xl">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
                         <input type="text" name="search" data-debounce="350" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
                     </div>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-sm-5 col-xl-3">
                     <select name="type" class="admin-input form-select w-100">
                         <option value="">Semua Tipe</option>
                         <option value="product" @selected(request('type') === 'product')>Barang Fisik</option>
                         <option value="service" @selected(request('type') === 'service')>Jasa</option>
                     </select>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-sm-5 col-xl-3">
                     <select name="kategori_id" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100">
                         <option value="">Semua Kategori</option>
                         @foreach($kategoris as $kat)
@@ -48,8 +48,8 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-12 col-lg-auto d-flex justify-content-lg-end">
-                    <a href="{{ route('admin.produk.index') }}" class="btn-admin-secondary" data-filter-reset>
+                <div class="col-12 col-sm-2 col-xl-auto d-flex justify-content-sm-end">
+                    <a href="{{ route('admin.produk.index') }}" class="btn-admin-secondary w-100 w-sm-auto" data-filter-reset>
                         <i class="bi bi-arrow-counterclockwise"></i>
                         <span>Reset</span>
                     </a>
@@ -61,9 +61,9 @@
             <tr>
                 <th>Item</th>
                 <th>Tipe &amp; SKU</th>
-                <th>Kategori</th>
+                <th class="d-none d-md-table-cell">Kategori</th>
                 <th class="text-end">Harga Jual</th>
-                <th class="text-end">HPP</th>
+                <th class="d-none d-lg-table-cell text-end">HPP</th>
                 <th class="text-end">Stok</th>
                 <th class="text-end">Aksi</th>
             </tr>
@@ -81,15 +81,16 @@
                                     {{ strtoupper(substr($produk->nama_produk, 0, 2)) }}
                                 </div>
                             @endif
-                            <div>
+                            <div class="min-w-0">
                                 <div class="fw-medium">{{ $produk->nama_produk }}</div>
+                                <div class="d-md-none" style="font-size: 0.72rem; color: var(--admin-muted);">{{ $produk->kategori->nama_kategori ?? 'Tanpa kategori' }}</div>
                                 @if(!$produk->is_active)
                                     <span style="font-size: 0.72rem; color: var(--admin-muted);">Nonaktif di katalog</span>
                                 @endif
                             </div>
                         </div>
                     </td>
-                    <td>
+                    <td class="text-nowrap">
                         @if($produk->isService())
                             <x-admin.badge tone="neutral">Jasa</x-admin.badge>
                         @else
@@ -99,12 +100,12 @@
                             @endif
                         @endif
                     </td>
-                    <td style="color: var(--admin-muted);">{{ $produk->kategori->nama_kategori ?? 'Tanpa kategori' }}</td>
-                    <td class="text-end tabular-nums fw-medium">Rp {{ number_format($produk->harga, 0, ',', '.') }}</td>
-                    <td class="text-end tabular-nums" style="color: var(--admin-muted);">
+                    <td class="d-none d-md-table-cell" style="color: var(--admin-muted);">{{ $produk->kategori->nama_kategori ?? 'Tanpa kategori' }}</td>
+                    <td class="text-end tabular-nums fw-medium text-nowrap">Rp {{ number_format($produk->harga, 0, ',', '.') }}</td>
+                    <td class="d-none d-lg-table-cell text-end tabular-nums text-nowrap" style="color: var(--admin-muted);">
                         {{ $produk->cost_price > 0 ? 'Rp ' . number_format($produk->cost_price, 0, ',', '.') : '—' }}
                     </td>
-                    <td class="text-end tabular-nums">
+                    <td class="text-end tabular-nums text-nowrap">
                         @if($produk->isService())
                             <span style="color: var(--admin-subtle);">—</span>
                         @else
@@ -169,7 +170,7 @@
                         <label class="form-label small fw-medium mb-1">Nama Produk / Jasa *</label>
                         <input type="text" name="nama_produk" class="admin-input w-100" value="{{ $produk->nama_produk }}" required>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-12 col-sm-6 col-md-4">
                         <label class="form-label small fw-medium mb-1">Kategori *</label>
                         <select name="kategori_id" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100" required>
                             @foreach($kategoris as $kategori)
@@ -177,14 +178,14 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-12 col-sm-6 col-md-4">
                         <label class="form-label small fw-medium mb-1">Tipe Item</label>
                         <select name="type" class="admin-input form-select w-100 js-item-type-select" required>
                             <option value="product" @selected(($produk->type ?? 'product') === 'product')>Barang Fisik (Pakai Stok)</option>
                             <option value="service" @selected($produk->type === 'service')>Jasa (Tanpa Stok)</option>
                         </select>
                     </div>
-                    <div class="col-md-4 js-sku-field">
+                    <div class="col-12 col-md-4 js-sku-field">
                         <label class="form-label small fw-medium mb-1">SKU (Opsional)</label>
                         <input type="text" name="sku" class="admin-input font-monospace w-100" value="{{ $produk->sku }}">
                     </div>
@@ -253,7 +254,7 @@
                     <label class="form-label small fw-medium mb-1">Nama Produk / Jasa *</label>
                     <input type="text" name="nama_produk" class="admin-input w-100" required placeholder="Contoh: Tinta Epson 003 Original">
                 </div>
-                <div class="col-md-4">
+                <div class="col-12 col-sm-6 col-md-4">
                     <label class="form-label small fw-medium mb-1">Kategori *</label>
                     <select name="kategori_id" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100" required>
                         <option value="" disabled selected>-- Pilih Kategori --</option>
@@ -262,14 +263,14 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-12 col-sm-6 col-md-4">
                     <label class="form-label small fw-medium mb-1">Tipe Item</label>
                     <select name="type" class="admin-input form-select w-100 js-item-type-select" required>
                         <option value="product" selected>Barang Fisik (Pakai Stok)</option>
                         <option value="service">Jasa (Tanpa Stok)</option>
                     </select>
                 </div>
-                <div class="col-md-4 js-sku-field">
+                <div class="col-12 col-md-4 js-sku-field">
                     <label class="form-label small fw-medium mb-1">SKU (Opsional)</label>
                     <input type="text" name="sku" class="admin-input font-monospace w-100" placeholder="TNT-EPS-003">
                 </div>

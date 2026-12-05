@@ -40,7 +40,7 @@
             </div>
 
             <div>
-                <button type="submit" class="btn-admin-primary">
+                <button type="submit" class="btn-admin-primary w-100 w-sm-auto">
                     <i class="bi bi-check2"></i>
                     <span>Simpan Perubahan</span>
                 </button>

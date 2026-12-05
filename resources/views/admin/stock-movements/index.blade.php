@@ -25,7 +25,7 @@
     <x-admin.table>
         <x-slot:toolbar>
             <form method="GET" action="{{ route('admin.stock-movements.index') }}" data-auto-filter class="row g-2 align-items-center">
-                <div class="col-12 col-lg">
+                <div class="col-12 col-xl-4">
                     <select name="produk_id" data-searchable-select data-search-placeholder="Cari nama produk..." class="admin-input form-select w-100">
                         <option value="">Semua Produk</option>
                         @foreach($produks as $p)
@@ -33,7 +33,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-12 col-sm-6 col-xl-2">
                     <select name="type" class="admin-input form-select w-100">
                         <option value="">Semua Tipe Mutasi</option>
                         @foreach(['restock_in', 'order_out', 'order_cancel_in', 'opname_adjustment', 'manual_adjustment'] as $t)
@@ -41,14 +41,14 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-6 col-lg-2">
+                <div class="col-6 col-sm-3 col-xl-2">
                     <input type="date" name="date_from" class="admin-input w-100" value="{{ request('date_from') }}" title="Dari tanggal">
                 </div>
-                <div class="col-6 col-lg-2">
+                <div class="col-6 col-sm-3 col-xl-2">
                     <input type="date" name="date_to" class="admin-input w-100" value="{{ request('date_to') }}" title="Sampai tanggal">
                 </div>
-                <div class="col-6 col-lg-auto d-flex justify-content-lg-end">
-                    <a href="{{ route('admin.stock-movements.index') }}" class="btn-admin-secondary" data-filter-reset>
+                <div class="col-12 col-xl-auto d-flex justify-content-xl-end">
+                    <a href="{{ route('admin.stock-movements.index') }}" class="btn-admin-secondary w-100 w-xl-auto" data-filter-reset>
                         <i class="bi bi-arrow-counterclockwise"></i>
                         <span>Reset</span>
                     </a>
@@ -63,23 +63,23 @@
                 <th>Tipe</th>
                 <th class="text-end">Perubahan</th>
                 <th class="text-end">Sebelum → Sesudah</th>
-                <th>Petugas</th>
-                <th>Keterangan</th>
+                <th class="d-none d-lg-table-cell">Petugas</th>
+                <th style="min-width: 170px;">Keterangan</th>
             </tr>
         </x-slot:head>
 
         <x-slot:body>
             @forelse($movements as $move)
                 <tr>
-                    <td class="tabular-nums" style="color: var(--admin-muted);">{{ $move->created_at->format('d M Y H:i') }}</td>
+                    <td class="tabular-nums text-nowrap" style="color: var(--admin-muted);">{{ $move->created_at->format('d M Y H:i') }}</td>
                     <td class="fw-medium">{{ $move->produk?->nama_produk }}</td>
-                    <td><x-admin.badge tone="neutral">{{ $move->type }}</x-admin.badge></td>
-                    <td class="text-end tabular-nums fw-semibold" style="color: {{ $move->quantity < 0 ? 'var(--admin-danger-text)' : 'var(--admin-success-text)' }};">
+                    <td class="text-nowrap"><x-admin.badge tone="neutral">{{ $move->type }}</x-admin.badge></td>
+                    <td class="text-end tabular-nums fw-semibold text-nowrap" style="color: {{ $move->quantity < 0 ? 'var(--admin-danger-text)' : 'var(--admin-success-text)' }};">
                         {{ $move->quantity > 0 ? '+' . $move->quantity : $move->quantity }}
                     </td>
-                    <td class="text-end tabular-nums">{{ $move->stock_before }} → <strong>{{ $move->stock_after }}</strong></td>
-                    <td style="color: var(--admin-muted);">{{ $move->user?->name ?? '-' }}</td>
-                    <td style="color: var(--admin-muted);">{{ $move->notes }}</td>
+                    <td class="text-end tabular-nums text-nowrap">{{ $move->stock_before }} → <strong>{{ $move->stock_after }}</strong></td>
+                    <td class="d-none d-lg-table-cell text-nowrap" style="color: var(--admin-muted);">{{ $move->user?->name ?? '-' }}</td>
+                    <td style="color: var(--admin-muted); min-width: 170px;">{{ $move->notes }}</td>
                 </tr>
             @empty
                 <x-admin.empty-state icon="bi-arrow-left-right" title="Belum ada mutasi stok" description="Riwayat restock, penjualan, dan penyesuaian opname akan tercatat di sini." colspan="7" />

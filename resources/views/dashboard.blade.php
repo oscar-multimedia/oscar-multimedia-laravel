@@ -10,21 +10,24 @@
 
     <x-admin.page-header
         title="Ringkasan Operasional"
-        subtitle="Pantau omzet masuk, antrian pesanan, piutang DP, dan stok barang secara real-time">
+        subtitle="Pantau omzet masuk, antrian pesanan, piutang DP, dan stok barang secara real-time"
+        wrapAt="xl">
         <x-slot:actions>
             <div class="admin-period-switch" role="group" aria-label="Pilih periode analitik" id="dashPeriodSwitch">
                 <button type="button" class="admin-period-btn active" data-period="7d">7 Hari</button>
                 <button type="button" class="admin-period-btn" data-period="30d">30 Hari</button>
                 <button type="button" class="admin-period-btn" data-period="month">Bulan Ini</button>
             </div>
-            <a href="{{ route('admin.orders.export') }}" class="btn-admin-secondary">
-                <i class="bi bi-file-earmark-excel"></i>
-                <span>Export Excel</span>
-            </a>
-            <a href="{{ route('admin.orders.create') }}" class="btn-admin-primary">
-                <i class="bi bi-plus-lg"></i>
-                <span>Input Pesanan</span>
-            </a>
+            <div class="d-flex align-items-center gap-2 text-nowrap">
+                <a href="{{ route('admin.orders.export') }}" class="btn-admin-secondary">
+                    <i class="bi bi-file-earmark-excel"></i>
+                    <span>Export Excel</span>
+                </a>
+                <a href="{{ route('admin.orders.create') }}" class="btn-admin-primary">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>Input Pesanan</span>
+                </a>
+            </div>
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -103,8 +106,8 @@
 
     {{-- Row 2: Interactive SVG Charts (Omzet Trend + Payment Method Donut) --}}
     <div class="row g-4 mb-4 align-items-stretch">
-        <div class="col-lg-8">
-            <x-admin.card title="Tren Omzet Pembayaran" subtitle="Arahkan kursor ke titik atau batang grafik untuk melihat nominal & jumlah transaksi" class="h-100">
+        <div class="col-xl-8">
+            <x-admin.card title="Tren Omzet Pembayaran" subtitle="Arahkan kursor atau ketuk titik/batang grafik untuk melihat nominal & jumlah transaksi" class="h-100">
                 <x-slot:headerActions>
                     <div class="admin-inner-tabs" id="dashChartTypeSwitch">
                         <button type="button" class="admin-inner-tab active" data-chart-type="line">Area</button>
@@ -116,7 +119,7 @@
             </x-admin.card>
         </div>
 
-        <div class="col-lg-4">
+        <div class="col-xl-4">
             <x-admin.card title="Metode Pembayaran" class="h-100">
                 <x-slot:headerActions>
                     <x-admin.badge tone="neutral" id="dashPayPeriodBadge">{{ $activePeriodData['label'] }}</x-admin.badge>
@@ -161,7 +164,7 @@
 
     {{-- Row 3: Tabbed Orders Table + Low Stock & Top 3 Items --}}
     <div class="row g-4 align-items-start">
-        <div class="col-lg-8">
+        <div class="col-xl-8">
             <x-admin.card :noPadding="true">
                 <div class="admin-card-header">
                     <div class="admin-inner-tabs" id="dashOrdersTabSwitch">
@@ -215,7 +218,7 @@
                                     };
                                 @endphp
                                 <tr>
-                                    <td class="font-monospace fw-medium">
+                                    <td class="font-monospace fw-medium text-nowrap">
                                         <a href="{{ route('admin.orders.show', $order) }}" class="text-decoration-none" style="color: var(--admin-text);">
                                             {{ $order->order_number }}
                                         </a>
@@ -226,9 +229,9 @@
                                             {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} &middot; {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
                                         </div>
                                     </td>
-                                    <td><x-admin.badge :tone="$statusTone">{{ $statusLabel }}</x-admin.badge></td>
-                                    <td class="text-end tabular-nums fw-medium">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
-                                    <td class="text-end"><x-admin.badge :tone="$payTone">{{ $payLabel }}</x-admin.badge></td>
+                                    <td class="text-nowrap"><x-admin.badge :tone="$statusTone">{{ $statusLabel }}</x-admin.badge></td>
+                                    <td class="text-end tabular-nums fw-medium text-nowrap">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                                    <td class="text-end text-nowrap"><x-admin.badge :tone="$payTone">{{ $payLabel }}</x-admin.badge></td>
                                 </tr>
                             @empty
                                 <x-admin.empty-state
@@ -255,17 +258,17 @@
                         <tbody>
                             @forelse($topUnpaidOrders as $order)
                                 <tr>
-                                    <td class="font-monospace fw-medium">
+                                    <td class="font-monospace fw-medium text-nowrap">
                                         <a href="{{ route('admin.orders.show', $order) }}" class="text-decoration-none" style="color: var(--admin-text);">
                                             {{ $order->order_number }}
                                         </a>
                                     </td>
                                     <td>{{ $order->customer_name }}</td>
-                                    <td class="text-end tabular-nums">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
-                                    <td class="text-end tabular-nums fw-semibold" style="color: var(--admin-danger-text);">
+                                    <td class="text-end tabular-nums text-nowrap">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                                    <td class="text-end tabular-nums fw-semibold text-nowrap" style="color: var(--admin-danger-text);">
                                         Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end text-nowrap">
                                         <a href="{{ route('admin.orders.show', $order) }}" class="btn-admin-secondary btn-admin-sm">
                                             <i class="bi bi-wallet2"></i>
                                             <span>Pelunasan</span>
@@ -285,7 +288,7 @@
             </x-admin.card>
         </div>
 
-        <div class="col-lg-4">
+        <div class="col-xl-4">
             <x-admin.card title="Peringatan Stok Menipis">
                 <x-slot:headerActions>
                     <a href="{{ route('admin.stock-movements.index') }}" class="text-decoration-none small fw-semibold" style="color: var(--admin-gold-text);">
@@ -386,16 +389,30 @@
             }
 
             triggers.forEach((el) => {
-                el.addEventListener('mouseenter', () => {
+                const showTip = () => {
                     tip.innerHTML = el.dataset.tip || '';
                     const cRect = container.getBoundingClientRect();
                     const eRect = el.getBoundingClientRect();
                     tip.style.left = (eRect.left - cRect.left + eRect.width / 2) + 'px';
                     tip.style.top = (eRect.top - cRect.top) + 'px';
                     tip.classList.add('show');
+                };
+
+                el.addEventListener('mouseenter', showTip);
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    showTip();
                 });
                 el.addEventListener('mouseleave', () => tip.classList.remove('show'));
             });
+
+            if (!container.dataset.tipDismissBound) {
+                container.dataset.tipDismissBound = '1';
+                document.addEventListener('click', () => {
+                    const currentTip = container.querySelector('.admin-svg-tooltip');
+                    if (currentTip) currentTip.classList.remove('show');
+                });
+            }
         }
 
         function renderRevenueChart(containerId, labels, values, counts, type) {

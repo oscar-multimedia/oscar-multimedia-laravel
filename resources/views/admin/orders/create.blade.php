@@ -26,8 +26,8 @@
     <form action="{{ route('admin.orders.store') }}" method="POST" id="posOrderForm">
         @csrf
         <div class="row g-4 align-items-stretch">
-            {{-- KOLOM KIRI (7 KOL): Data Pelanggan (Atas) + Katalog Produk & Jasa Paginasi (Bawah) --}}
-            <div class="col-lg-7 d-flex flex-column gap-3">
+            {{-- KOLOM KIRI (7 KOL di Desktop XL, Penuh di Tablet/Mobile): Data Pelanggan + Katalog --}}
+            <div class="col-xl-7 d-flex flex-column gap-3">
                 {{-- Card 1: Data Pelanggan & Pengambilan --}}
                 <div class="admin-card">
                     <div class="admin-card-header py-2 px-3">
@@ -35,41 +35,41 @@
                     </div>
                     <div class="p-3">
                         <div class="row g-2">
-                            <div class="col-md-4">
+                            <div class="col-12 col-sm-6 col-md-4">
                                 <label class="form-label small fw-medium mb-1">Sumber Pesanan</label>
                                 <select name="channel" id="channelSelect" class="admin-input form-select w-100" required>
                                     <option value="walk_in" @selected(old('channel', 'walk_in') === 'walk_in')>Walk-in (Datang ke Toko)</option>
                                     <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp</option>
                                 </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12 col-sm-6 col-md-4">
                                 <label class="form-label small fw-medium mb-1">Nama Pelanggan *</label>
                                 <input type="text" name="customer_name" id="customerNameInput" class="admin-input w-100 @error('customer_name') is-invalid @enderror" value="{{ old('customer_name') }}" placeholder="Nama pemesan..." minlength="2" maxlength="100" required>
                                 @error('customer_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12 col-sm-6 col-md-4">
                                 <label class="form-label small fw-medium mb-1">No. WhatsApp / HP</label>
                                 <input type="tel" inputmode="numeric" data-digits-only maxlength="15" name="customer_phone" id="customerPhoneInput" class="admin-input w-100 @error('customer_phone') is-invalid @enderror" value="{{ old('customer_phone') }}" placeholder="08xxxxxxxxxx">
                                 @error('customer_phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12 col-sm-6 col-md-4">
                                 <label class="form-label small fw-medium mb-1">Metode Pengambilan</label>
                                 <select name="delivery_method" id="deliveryMethodSelect" class="admin-input form-select w-100" required>
                                     <option value="pickup" @selected(old('delivery_method', 'pickup') === 'pickup')>Pick Up di Toko</option>
                                     <option value="delivery" @selected(old('delivery_method') === 'delivery')>Diantar</option>
                                 </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12 col-sm-6 col-md-4">
                                 <label class="form-label small fw-medium mb-1">Estimasi Selesai</label>
                                 <input type="datetime-local" name="due_date" id="dueDateInput" class="admin-input w-100 @error('due_date') is-invalid @enderror" value="{{ old('due_date') }}">
                                 @error('due_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
-                            <div class="col-md-4 d-none" id="shippingCostBox">
+                            <div class="col-12 col-sm-6 col-md-4 d-none" id="shippingCostBox">
                                 <label class="form-label small fw-medium mb-1">Ongkos Kirim (Rp)</label>
                                 <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100 @error('shipping_cost') is-invalid @enderror" min="0" max="1000000000" value="{{ old('shipping_cost', 0) }}">
                                 @error('shipping_cost')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
-                            <div class="col-md-6 d-none" id="shippingAddressBox">
+                            <div class="col-12 col-md-6 d-none" id="shippingAddressBox">
                                 <label class="form-label small fw-medium mb-1">Alamat Pengiriman *</label>
                                 <textarea name="shipping_address" id="shippingAddressInput" class="admin-input admin-auto-grow-textarea w-100 @error('shipping_address') is-invalid @enderror" rows="1" placeholder="Alamat lengkap tujuan pengiriman...">{{ old('shipping_address') }}</textarea>
                                 @error('shipping_address')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -92,13 +92,13 @@
 
                     <div class="admin-table-toolbar py-2 px-3">
                         <div class="row g-2 align-items-center">
-                            <div class="col-12 col-sm">
+                            <div class="col-12 col-md-5">
                                 <div class="admin-search-wrap">
                                     <i class="bi bi-search admin-search-icon"></i>
                                     <input type="text" id="catalogSearchInput" class="admin-input admin-search-input w-100" placeholder="Cari produk, jasa, atau SKU..." autocomplete="off">
                                 </div>
                             </div>
-                            <div class="col-6 col-sm-4">
+                            <div class="col-6 col-md-4">
                                 <select id="catalogCategorySelect" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100">
                                     <option value="all">Semua Kategori</option>
                                     @foreach($catalogCategories as $catName)
@@ -106,7 +106,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-6 col-sm-3">
+                            <div class="col-6 col-md-3">
                                 <select id="catalogTypeSelect" class="admin-input form-select w-100">
                                     <option value="all">Semua Tipe</option>
                                     <option value="product">Barang Fisik</option>
@@ -137,8 +137,8 @@
                 </div>
             </div>
 
-            {{-- KOLOM KANAN (5 KOL): RINGKASAN NOTA (Tinggi Dinamis Mengikuti Dua Card Kiri) --}}
-            <div class="col-lg-5 d-flex">
+            {{-- KOLOM KANAN (5 KOL di Desktop XL): RINGKASAN NOTA --}}
+            <div class="col-xl-5 d-flex" id="posNotaSection">
                 <div class="admin-receipt-card">
                     {{-- Header Nota --}}
                     <div class="admin-receipt-header">
@@ -223,12 +223,12 @@
                         </div>
 
                         <div class="row g-2 mb-3">
-                            <div class="col-6">
+                            <div class="col-12 col-sm-6">
                                 <label class="form-label mb-1" style="font-size: 0.73rem; color: var(--admin-muted);">Nominal Diterima (Rp)</label>
                                 <input type="number" name="initial_payment_amount" id="initialPaymentInput" class="admin-input tabular-nums w-100 @error('initial_payment_amount') is-invalid @enderror" min="0" max="1000000000" value="{{ old('initial_payment_amount', 0) }}">
                                 @error('initial_payment_amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
-                            <div class="col-6">
+                            <div class="col-12 col-sm-6">
                                 <label class="form-label mb-1" style="font-size: 0.73rem; color: var(--admin-muted);">Catatan Pembayaran</label>
                                 <input type="text" name="initial_payment_notes" class="admin-input w-100 @error('initial_payment_notes') is-invalid @enderror" value="{{ old('initial_payment_notes') }}" placeholder="Contoh: DP 50% BCA">
                                 @error('initial_payment_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -247,6 +247,18 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        {{-- Bar Lompat Cepat Ringkasan Nota untuk Layar Tablet & Mobile (< 1200px) --}}
+        <div class="admin-pos-mobile-bar d-xl-none d-flex align-items-center justify-content-between gap-2 mt-3" id="posMobileSummaryBar">
+            <div class="min-w-0">
+                <div style="font-size: 0.72rem; opacity: 0.82;"><span id="posMobileCount">0 item</span> dipilih</div>
+                <div class="fw-bold tabular-nums" style="font-size: 1rem;" id="posMobileTotal">Rp 0</div>
+            </div>
+            <a href="#posNotaSection" class="btn-admin-primary btn-admin-sm text-nowrap">
+                <i class="bi bi-receipt"></i>
+                <span>Lihat Nota</span>
+            </a>
         </div>
     </form>
 @endsection
@@ -349,8 +361,8 @@
                                 <div class="small" style="color: var(--admin-subtle); font-size: 0.72rem;">${safeMeta}</div>
                             </td>
                             <td>${badge}</td>
-                            <td class="text-end fw-semibold tabular-nums">${formatRp(Number(item.harga || 0))}</td>
-                            <td class="text-end">
+                            <td class="text-end fw-semibold tabular-nums text-nowrap">${formatRp(Number(item.harga || 0))}</td>
+                            <td class="text-end text-nowrap">
                                 <button type="button" class="btn-admin-secondary btn-admin-sm" data-catalog-add="${Number(item.id)}" ${outOfStock ? 'disabled' : ''}>
                                     <i class="bi bi-plus-lg"></i><span>Tambah</span>
                                 </button>
@@ -614,6 +626,11 @@
             document.getElementById('summaryShipping').textContent = formatRp(shipping);
             document.getElementById('summaryTotal').textContent = formatRp(total);
             document.getElementById('summaryRemaining').textContent = formatRp(remaining);
+
+            const mobileCount = document.getElementById('posMobileCount');
+            const mobileTotal = document.getElementById('posMobileTotal');
+            if (mobileCount) mobileCount.textContent = lines.length + ' item';
+            if (mobileTotal) mobileTotal.textContent = formatRp(total);
 
             const banner = document.getElementById('remainingBanner');
             const labelText = document.getElementById('remainingLabelText');

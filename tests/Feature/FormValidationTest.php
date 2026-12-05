@@ -687,3 +687,55 @@ test('redesigned concept 1 dashboard renders period analytics, svg chart contain
         ->and($payload['7d']['top_items'][0]['name'])->toBe('Cetak Spanduk Express')
         ->and($payload['7d']['top_items'][0]['qty'])->toBe(4);
 });
+
+test('tablet and mobile responsive layout hooks render across core admin pages', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+    $produk = Produk::create([
+        'nama_produk' => 'Kabel LAN Cat6',
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'sku' => 'LAN-06',
+        'harga' => 25000,
+        'stock' => 5,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Toni',
+        'delivery_method' => 'pickup',
+        'items' => [['produk_id' => $produk->id, 'quantity' => 1]],
+    ])->assertRedirect();
+
+    $order = Order::latest('id')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('syncTabletSidebar', false)
+        ->assertSee('col-xl-8', false);
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.index'))
+        ->assertOk()
+        ->assertSee('d-none d-xl-table-cell', false);
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.create'))
+        ->assertOk()
+        ->assertSee('col-xl-7', false)
+        ->assertSee('posMobileSummaryBar', false)
+        ->assertSee('posNotaSection', false);
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.receipt', $order))
+        ->assertOk()
+        ->assertSee('class="table-responsive"', false);
+
+    Popup::create(['image_path' => 'popups/long-url-sample.png', 'is_active' => false]);
+    $this->actingAs($admin)
+        ->get(route('admin.popup.index'))
+        ->assertOk()
+        ->assertSee('d-none d-md-table-cell text-break', false);
+});

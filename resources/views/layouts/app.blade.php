@@ -83,9 +83,21 @@
             const desktopToggle = document.getElementById('sidebarDesktopToggle');
             const sidebarOverlay = document.getElementById('sidebarOverlay');
 
+            let sidebarManualOverride = false;
+
             function isMobile() {
                 return window.innerWidth < 992;
             }
+
+            function syncTabletSidebar() {
+                if (sidebarManualOverride || isMobile()) return;
+                const isTablet = window.innerWidth >= 992 && window.innerWidth < 1200;
+                sidebar.classList.toggle('collapsed', isTablet);
+                mainContent.classList.toggle('expanded', isTablet);
+            }
+
+            syncTabletSidebar();
+            window.addEventListener('resize', syncTabletSidebar);
 
             function closeMobileSidebar() {
                 sidebar.classList.remove('show');
@@ -105,6 +117,7 @@
                     if (isMobile()) {
                         closeMobileSidebar();
                     } else {
+                        sidebarManualOverride = true;
                         sidebar.classList.toggle('collapsed');
                         mainContent.classList.toggle('expanded');
                     }

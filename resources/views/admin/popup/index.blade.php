@@ -43,7 +43,7 @@
         <x-slot:head>
             <tr>
                 <th>Preview</th>
-                <th>Path File</th>
+                <th class="d-none d-md-table-cell">Path File</th>
                 <th>Status</th>
                 <th class="text-end">Aksi</th>
             </tr>
@@ -55,7 +55,7 @@
                     <td>
                         <img src="{{ cloudinary_url($popup->image_path) }}" alt="Preview" width="120" class="rounded border">
                     </td>
-                    <td><code class="small">{{ $popup->image_path }}</code></td>
+                    <td class="d-none d-md-table-cell text-break"><code class="small">{{ $popup->image_path }}</code></td>
                     <td>
                         @if ($popup->is_active)
                             <x-admin.badge tone="success">Aktif</x-admin.badge>
