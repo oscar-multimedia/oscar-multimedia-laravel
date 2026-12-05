@@ -539,7 +539,14 @@ body.admin-body {
     justify-content: space-between;
     gap: 0.5rem;
     cursor: pointer;
-    min-height: 34px;
+    line-height: 1.5;
+}
+
+.admin-ss-trigger:disabled {
+    background-color: var(--admin-bg);
+    color: var(--admin-muted);
+    cursor: not-allowed;
+    opacity: 0.85;
 }
 
 .admin-ss-trigger-label {

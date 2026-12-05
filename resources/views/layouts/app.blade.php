@@ -90,13 +90,15 @@
                 }
             });
 
-            // Searchable Select Enhancer (dropdown dengan kotak pencarian untuk daftar produk/kategori)
+            // Custom Select Enhancer (semua dropdown memakai desain seragam; tambah data-searchable-select jika perlu kolom pencarian)
             let activeSearchMenuClose = null;
 
-            window.initSearchableSelects = function (root) {
-                (root || document).querySelectorAll('select[data-searchable-select]').forEach(function (select) {
+            window.initAdminSelects = function (root) {
+                (root || document).querySelectorAll('select.form-select:not([data-native-select]), select[data-searchable-select]:not([data-native-select])').forEach(function (select) {
                     if (select.dataset.ssInitialized) return;
                     select.dataset.ssInitialized = '1';
+
+                    const hasSearch = select.hasAttribute('data-searchable-select');
 
                     const wrap = document.createElement('div');
                     wrap.className = 'admin-ss-wrap';
@@ -109,6 +111,7 @@
                     trigger.type = 'button';
                     trigger.className = 'admin-input admin-ss-trigger';
                     trigger.setAttribute('aria-expanded', 'false');
+                    trigger.disabled = select.disabled;
 
                     const labelSpan = document.createElement('span');
                     labelSpan.className = 'admin-ss-trigger-label';
@@ -121,34 +124,38 @@
                     const menu = document.createElement('div');
                     menu.className = 'admin-ss-menu';
 
-                    const searchWrap = document.createElement('div');
-                    searchWrap.className = 'admin-ss-search-wrap';
-                    const searchIcon = document.createElement('i');
-                    searchIcon.className = 'bi bi-search admin-ss-search-icon';
-                    const searchInput = document.createElement('input');
-                    searchInput.type = 'text';
-                    searchInput.className = 'admin-input admin-ss-search-input';
-                    searchInput.placeholder = select.dataset.searchPlaceholder || 'Cari pilihan...';
-                    searchInput.autocomplete = 'off';
-                    searchWrap.appendChild(searchIcon);
-                    searchWrap.appendChild(searchInput);
+                    let searchInput = null;
+                    if (hasSearch) {
+                        const searchWrap = document.createElement('div');
+                        searchWrap.className = 'admin-ss-search-wrap';
+                        const searchIcon = document.createElement('i');
+                        searchIcon.className = 'bi bi-search admin-ss-search-icon';
+                        searchInput = document.createElement('input');
+                        searchInput.type = 'text';
+                        searchInput.className = 'admin-input admin-ss-search-input';
+                        searchInput.placeholder = select.dataset.searchPlaceholder || 'Cari pilihan...';
+                        searchInput.autocomplete = 'off';
+                        searchWrap.appendChild(searchIcon);
+                        searchWrap.appendChild(searchInput);
+                        menu.appendChild(searchWrap);
+                    }
 
                     const list = document.createElement('div');
                     list.className = 'admin-ss-list';
-                    menu.appendChild(searchWrap);
                     menu.appendChild(list);
 
                     const hostContainer = select.closest('.modal') || document.body;
                     hostContainer.appendChild(menu);
 
                     function syncTriggerLabel() {
+                        trigger.disabled = select.disabled;
                         const opt = select.options[select.selectedIndex];
                         const text = opt ? opt.textContent.trim() : '';
                         labelSpan.textContent = text || '-- Pilih --';
                         if (opt && opt.disabled) {
                             labelSpan.style.color = '#A39B90';
                         } else {
-                            labelSpan.style.color = 'var(--admin-text)';
+                            labelSpan.style.color = select.disabled ? 'var(--admin-muted)' : 'var(--admin-text)';
                         }
                     }
 
@@ -202,8 +209,10 @@
                         const rect = trigger.getBoundingClientRect();
                         const spaceBelow = window.innerHeight - rect.bottom;
                         const spaceAbove = rect.top;
+                        const minW = hasSearch ? 220 : 160;
                         menu.style.left = rect.left + 'px';
-                        menu.style.width = Math.max(rect.width, 220) + 'px';
+                        menu.style.width = Math.max(rect.width, minW) + 'px';
+                        menu.style.maxWidth = 'calc(100vw - 1.5rem)';
 
                         if (spaceBelow >= 220 || spaceBelow >= spaceAbove) {
                             menu.style.top = (rect.bottom + 4) + 'px';
@@ -224,16 +233,24 @@
                     }
 
                     function openMenu() {
+                        if (select.disabled) return;
                         if (activeSearchMenuClose && activeSearchMenuClose !== closeMenu) {
                             activeSearchMenuClose();
                         }
-                        searchInput.value = '';
+                        if (searchInput) searchInput.value = '';
                         renderOptions('');
                         menu.classList.add('show');
                         positionMenu();
                         trigger.setAttribute('aria-expanded', 'true');
                         activeSearchMenuClose = closeMenu;
-                        setTimeout(function () { searchInput.focus(); }, 10);
+                        setTimeout(function () {
+                            if (searchInput) {
+                                searchInput.focus();
+                            } else {
+                                const focusTarget = list.querySelector('.admin-ss-option.active') || list.querySelector('.admin-ss-option');
+                                if (focusTarget) focusTarget.focus();
+                            }
+                        }, 10);
                     }
 
                     trigger.addEventListener('click', function (e) {
@@ -245,18 +262,47 @@
                         }
                     });
 
-                    searchInput.addEventListener('input', function () {
-                        renderOptions(searchInput.value);
+                    trigger.addEventListener('keydown', function (e) {
+                        if (e.key === 'Escape') closeMenu();
                     });
 
-                    searchInput.addEventListener('keydown', function (e) {
+                    if (searchInput) {
+                        searchInput.addEventListener('input', function () {
+                            renderOptions(searchInput.value);
+                        });
+
+                        searchInput.addEventListener('keydown', function (e) {
+                            if (e.key === 'Escape') {
+                                closeMenu();
+                                trigger.focus();
+                            } else if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const firstOpt = list.querySelector('.admin-ss-option');
+                                if (firstOpt) firstOpt.click();
+                            } else if (e.key === 'ArrowDown') {
+                                e.preventDefault();
+                                const firstOpt = list.querySelector('.admin-ss-option');
+                                if (firstOpt) firstOpt.focus();
+                            }
+                        });
+                    }
+
+                    list.addEventListener('keydown', function (e) {
+                        const opts = Array.from(list.querySelectorAll('.admin-ss-option'));
+                        const idx = opts.indexOf(document.activeElement);
                         if (e.key === 'Escape') {
                             closeMenu();
                             trigger.focus();
-                        } else if (e.key === 'Enter') {
+                        } else if (e.key === 'ArrowDown') {
                             e.preventDefault();
-                            const firstOpt = list.querySelector('.admin-ss-option');
-                            if (firstOpt) firstOpt.click();
+                            if (opts.length) opts[(idx + 1) % opts.length].focus();
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            if (idx <= 0 && searchInput) {
+                                searchInput.focus();
+                            } else if (opts.length) {
+                                opts[(idx - 1 + opts.length) % opts.length].focus();
+                            }
                         }
                     });
 
@@ -283,7 +329,8 @@
                 });
             };
 
-            window.initSearchableSelects(document);
+            window.initSearchableSelects = window.initAdminSelects;
+            window.initAdminSelects(document);
 
             // Auto-apply filters via live fetch DOM swap (tanpa reload penuh agar mengetik & backspace mulus)
             document.querySelectorAll('form[data-auto-filter]').forEach(function (form) {

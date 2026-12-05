@@ -128,6 +128,7 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         ->assertSee('data-filter-modals', false)
         ->assertSee('data-debounce="350"', false)
         ->assertSee('data-searchable-select', false)
+        ->assertSee('initAdminSelects', false)
         ->assertSee('initSearchableSelects', false)
         ->assertDontSee('>Filter</button>', false)
         ->assertSee('Edit Item: Print &amp; Laminating A3', false);
