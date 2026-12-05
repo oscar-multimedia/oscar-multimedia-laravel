@@ -22,7 +22,13 @@ class ProdukController extends Controller
         $data = $request->validate([
             'nama_produk' => 'required|string|max:255',
             'kategori_id' => 'required|integer|exists:kategoris,id',
+            'type' => 'nullable|in:product,service',
+            'sku' => 'nullable|string|max:64|unique:produks,sku',
             'harga' => 'nullable|numeric|min:0',
+            'cost_price' => 'nullable|integer|min:0',
+            'stock' => 'nullable|integer|min:0',
+            'min_stock' => 'nullable|integer|min:0',
+            'is_active' => 'nullable|boolean',
             'deskripsi' => 'nullable|string',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ], [
@@ -30,7 +36,18 @@ class ProdukController extends Controller
             'foto.mimes' => 'Format foto harus jpeg, png, jpg, atau webp.',
         ]);
 
+        $data['type'] = $data['type'] ?? 'product';
         $data['harga'] = !empty($data['harga']) ? (int)$data['harga'] : 0;
+        $data['cost_price'] = (int)($data['cost_price'] ?? 0);
+        $data['is_active'] = $request->boolean('is_active', true);
+
+        if ($data['type'] === 'service') {
+            $data['stock'] = 0;
+            $data['min_stock'] = 0;
+        } else {
+            $data['stock'] = (int)($data['stock'] ?? 0);
+            $data['min_stock'] = (int)($data['min_stock'] ?? 0);
+        }
 
         if ($request->hasFile('foto')) {
             $data['foto'] = $request->file('foto')->store('produk', 'cloudinary');
@@ -48,7 +65,13 @@ class ProdukController extends Controller
         $data = $request->validate([
             'nama_produk' => 'required|string|max:255',
             'kategori_id' => 'required|integer|exists:kategoris,id',
+            'type' => 'nullable|in:product,service',
+            'sku' => 'nullable|string|max:64|unique:produks,sku,' . $produk->id,
             'harga' => 'nullable|numeric|min:0',
+            'cost_price' => 'nullable|integer|min:0',
+            'stock' => 'nullable|integer|min:0',
+            'min_stock' => 'nullable|integer|min:0',
+            'is_active' => 'nullable|boolean',
             'deskripsi' => 'nullable|string',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ], [
@@ -56,7 +79,18 @@ class ProdukController extends Controller
             'foto.mimes' => 'Format foto harus jpeg, png, jpg, atau webp.',
         ]);
 
+        $data['type'] = $data['type'] ?? $produk->type ?? 'product';
         $data['harga'] = !empty($data['harga']) ? (int)$data['harga'] : 0;
+        $data['cost_price'] = (int)($data['cost_price'] ?? $produk->cost_price ?? 0);
+        $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : $produk->is_active;
+
+        if ($data['type'] === 'service') {
+            $data['stock'] = 0;
+            $data['min_stock'] = 0;
+        } else {
+            $data['stock'] = (int)($data['stock'] ?? $produk->stock ?? 0);
+            $data['min_stock'] = (int)($data['min_stock'] ?? $produk->min_stock ?? 0);
+        }
 
         if ($request->hasFile('foto')) {
             if ($produk->foto) {
@@ -98,7 +132,7 @@ class ProdukController extends Controller
     {
         $kategoris = \Illuminate\Support\Facades\Cache::remember('site_kategoris', 3600, fn() => Kategori::all());
 
-        $query = Produk::with('kategori');
+        $query = Produk::with('kategori')->where('is_active', true);
 
         if ($request->filled('kategori')) {
             $query->where('kategori_id', $request->kategori);
