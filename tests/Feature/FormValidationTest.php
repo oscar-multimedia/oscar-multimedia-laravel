@@ -3,6 +3,7 @@
 use App\Models\Kategori;
 use App\Models\Kontak;
 use App\Models\Order;
+use App\Models\Popup;
 use App\Models\Produk;
 use App\Models\Profile;
 use App\Models\StockOpname;
@@ -584,4 +585,42 @@ test('excel exports produce valid xlsx archives with styled headers and row data
     expect($opnameSheet)
         ->toContain('Stok Sistem')
         ->toContain('Kertas &amp; Tinta Pack');
+});
+
+test('kategori and popup admin lists paginate cleanly at 10 items per page', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    foreach (range(1, 12) as $i) {
+        Kategori::create(['nama_kategori' => sprintf('Kategori Uji %02d', $i)]);
+        Popup::create([
+            'image_path' => sprintf('popups/test-%02d.png', $i),
+            'is_active' => $i === 1,
+        ]);
+    }
+
+    $totalKat = Kategori::count();
+
+    $this->actingAs($admin)
+        ->get(route('admin.kategori.index'))
+        ->assertOk()
+        ->assertSee("Menampilkan 1–10 dari {$totalKat} kategori")
+        ->assertSee('Kategori Uji 12');
+
+    $this->actingAs($admin)
+        ->get(route('admin.kategori.index', ['page' => 2]))
+        ->assertOk()
+        ->assertSee("Menampilkan 11–{$totalKat} dari {$totalKat} kategori")
+        ->assertSee('Kategori Uji 01');
+
+    $this->actingAs($admin)
+        ->get(route('admin.popup.index'))
+        ->assertOk()
+        ->assertSee('Menampilkan 1–10 dari 12 pop-up')
+        ->assertSee('popups/test-12.png');
+
+    $this->actingAs($admin)
+        ->get(route('admin.popup.index', ['page' => 2]))
+        ->assertOk()
+        ->assertSee('Menampilkan 11–12 dari 12 pop-up')
+        ->assertSee('popups/test-01.png');
 });

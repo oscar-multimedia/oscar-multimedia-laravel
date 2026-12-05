@@ -34,7 +34,7 @@
         <x-slot:body>
             @forelse ($kategori as $item)
                 <tr>
-                    <td class="tabular-nums" style="color: var(--admin-muted);">{{ $loop->iteration }}</td>
+                    <td class="tabular-nums" style="color: var(--admin-muted);">{{ $kategori->firstItem() + $loop->index }}</td>
                     <td class="fw-medium">{{ $item->nama_kategori }}</td>
                     <td class="text-end text-nowrap">
                         <div class="d-inline-flex gap-1">
@@ -63,6 +63,15 @@
                 <x-admin.empty-state icon="bi-boxes" title="Belum ada kategori" description="Tambahkan kategori produk pertama Anda." colspan="3" />
             @endforelse
         </x-slot:body>
+
+        @if($kategori->hasPages())
+            <x-slot:footer>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="color: var(--admin-muted);">
+                    <span>Menampilkan {{ $kategori->firstItem() }}–{{ $kategori->lastItem() }} dari {{ $kategori->total() }} kategori</span>
+                    <div>{{ $kategori->links('pagination::bootstrap-4') }}</div>
+                </div>
+            </x-slot:footer>
+        @endif
     </x-admin.table>
 
     @foreach ($kategori as $item)

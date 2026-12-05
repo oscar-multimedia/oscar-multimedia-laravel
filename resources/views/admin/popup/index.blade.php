@@ -96,5 +96,14 @@
                 <x-admin.empty-state colspan="4" icon="bi-bell" title="Belum ada gambar pop-up" description="Unggah banner pop-up baru melalui formulir di atas." />
             @endforelse
         </x-slot:body>
+
+        @if($popups->hasPages())
+            <x-slot:footer>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="color: var(--admin-muted);">
+                    <span>Menampilkan {{ $popups->firstItem() }}–{{ $popups->lastItem() }} dari {{ $popups->total() }} pop-up</span>
+                    <div>{{ $popups->links('pagination::bootstrap-4') }}</div>
+                </div>
+            </x-slot:footer>
+        @endif
     </x-admin.table>
 @endsection

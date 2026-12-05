@@ -9,7 +9,7 @@ class KategoriController extends Controller
 {
     public function index()
     {
-        $kategori = Kategori::latest()->get();
+        $kategori = Kategori::orderByDesc('created_at')->orderByDesc('id')->paginate(10)->withQueryString();
         return view('admin.kategori.index', compact('kategori'));
     }
 

@@ -15,7 +15,7 @@ class PopupController extends Controller
      */
     public function index()
     {
-        $popups = Popup::latest()->get();
+        $popups = Popup::orderByDesc('created_at')->orderByDesc('id')->paginate(10)->withQueryString();
         $activePopup = Popup::where('is_active', true)->first();
         
         return view('admin.popup.index', compact('popups', 'activePopup'));
