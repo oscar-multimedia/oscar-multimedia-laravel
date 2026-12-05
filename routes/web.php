@@ -7,6 +7,8 @@ use App\Http\Controllers\KontakController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\StockMovementController;
+use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KategoriController;
 
@@ -33,12 +35,8 @@ Route::get('/produk/{produk}', [ProdukController::class, 'show'])->name('detail'
 Route::get('/produk', [ProdukController::class, 'katalog'])->name('produk');
 
 Route::middleware(['auth', 'admin'])->group(function () {
-    // Halaman dashboard (statistik)
-    Route::get('/dashboard', function () {
-        $totalProduk = \App\Models\Produk::count();
-        $totalKategori = \App\Models\Kategori::count();
-        return view('dashboard', compact('totalProduk', 'totalKategori'));
-    })->name('dashboard');
+    // Halaman dashboard operasional (KPI & Low Stock)
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     
     // Routes untuk Pop-up Management
     Route::get('/popups', [PopupController::class, 'index'])->name('admin.popup.index');
@@ -74,6 +72,19 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::patch('/admin/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('admin.orders.status');
     Route::post('/admin/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('admin.orders.cancel');
     Route::get('/admin/orders/{order}/receipt', [AdminOrderController::class, 'receipt'])->name('admin.orders.receipt');
+
+    // Kartu Stok & Restock Barang Masuk
+    Route::get('/admin/stock-movements', [StockMovementController::class, 'index'])->name('admin.stock-movements.index');
+    Route::post('/admin/stock-movements/restock', [StockMovementController::class, 'restock'])->name('admin.stock-movements.restock');
+    Route::get('/admin/stock-movements/export', [StockMovementController::class, 'exportCsv'])->name('admin.stock-movements.export');
+
+    // Stock Opname
+    Route::get('/admin/stock-opnames', [StockOpnameController::class, 'index'])->name('admin.stock-opnames.index');
+    Route::post('/admin/stock-opnames', [StockOpnameController::class, 'store'])->name('admin.stock-opnames.store');
+    Route::get('/admin/stock-opnames/{opname}', [StockOpnameController::class, 'show'])->name('admin.stock-opnames.show');
+    Route::put('/admin/stock-opnames/{opname}', [StockOpnameController::class, 'update'])->name('admin.stock-opnames.update');
+    Route::post('/admin/stock-opnames/{opname}/finalize', [StockOpnameController::class, 'finalize'])->name('admin.stock-opnames.finalize');
+    Route::get('/admin/stock-opnames/{opname}/export', [StockOpnameController::class, 'exportCsv'])->name('admin.stock-opnames.export');
 
 });
 
