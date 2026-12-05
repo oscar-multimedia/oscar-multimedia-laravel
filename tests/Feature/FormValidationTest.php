@@ -492,6 +492,8 @@ test('redesigned order receipt renders invoice and thermal 80mm views with store
         ->assertSee('toko@oscar.test')
         ->assertSee('Oscar Multimedia')
         ->assertSee('Mau Cetak Apa Saja Bisa')
+        ->assertSee('Layanan:')
+        ->assertDontSee('Ambil di Toko')
         ->assertDontSee('Solusi Cetak')
         ->assertSee('BELUM LUNAS (DP)')
         ->assertSee('Dina Marlina')
