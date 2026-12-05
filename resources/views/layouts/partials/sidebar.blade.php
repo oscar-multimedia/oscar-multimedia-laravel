@@ -38,6 +38,18 @@
                 <span class="sidebar-text">Pesanan</span>
             </div>
         </a>
+        <a href="{{ route('admin.stock-movements.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.stock-movements.*') ? 'active' : '' }}">
+            <div class="sidebar-link-inner">
+                <i class="bi bi-arrow-left-right fs-5"></i>
+                <span class="sidebar-text">Kartu Stok</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.stock-opnames.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.stock-opnames.*') ? 'active' : '' }}">
+            <div class="sidebar-link-inner">
+                <i class="bi bi-clipboard-check fs-5"></i>
+                <span class="sidebar-text">Stock Opname</span>
+            </div>
+        </a>
         <a href="{{ route('admin.kontak.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.kontak.index') ? 'active' : '' }}">
             <div class="sidebar-link-inner">
                 <i class="bi bi-telephone fs-5"></i>
