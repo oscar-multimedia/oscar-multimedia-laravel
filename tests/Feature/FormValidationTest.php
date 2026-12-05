@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Kategori;
+use App\Models\Kontak;
 use App\Models\Order;
 use App\Models\Produk;
 use App\Models\StockOpname;
@@ -438,4 +439,63 @@ test('order status dropdown allows reversible transitions while keeping complete
     $this->actingAs($admin)->patch(route('admin.orders.status', $order), ['status' => 'ready'])
         ->assertStatus(302)
         ->assertSessionHasErrors('status');
+});
+
+test('redesigned order receipt renders invoice and thermal 80mm views with store contact and payment stamps', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $produk = Produk::create([
+        'nama_produk' => 'Banner Outdoor 2x1m',
+        'kategori_id' => $kat->id,
+        'type' => 'service',
+        'harga' => 100000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    Kontak::updateOrCreate(['id' => 1], [
+        'alamat' => 'Jl. Merdeka No. 45 Solo',
+        'email' => 'toko@oscar.test',
+    ]);
+
+    // Order dengan DP (BELUM LUNAS)
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'whatsapp',
+        'customer_name' => 'Dina Marlina',
+        'customer_phone' => '081234567890',
+        'delivery_method' => 'delivery',
+        'shipping_address' => 'Jl. Melati No. 3',
+        'notes' => 'Kabari via WA kalau sudah selesai',
+        'initial_payment_amount' => 40000,
+        'initial_payment_method' => 'transfer',
+        'items' => [
+            ['produk_id' => $produk->id, 'quantity' => 1],
+        ],
+    ])->assertRedirect();
+
+    $order = Order::latest('id')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.receipt', $order))
+        ->assertOk()
+        ->assertSee('id="receiptInvoiceView"', false)
+        ->assertSee('id="receiptThermalView"', false)
+        ->assertSee('id="btnModeInvoice"', false)
+        ->assertSee('id="btnModeThermal"', false)
+        ->assertSee('Jl. Merdeka No. 45 Solo')
+        ->assertSee('toko@oscar.test')
+        ->assertSee('BELUM LUNAS (DP)')
+        ->assertSee('Dina Marlina')
+        ->assertSee('Kabari via WA kalau sudah selesai');
+
+    // Pelunasan mengubah stempel nota menjadi LUNAS
+    $this->actingAs($admin)->post(route('admin.orders.payments.store', $order), [
+        'amount' => 60000,
+        'method' => 'cash',
+    ])->assertRedirect();
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.receipt', $order))
+        ->assertOk()
+        ->assertSee('LUNAS');
 });

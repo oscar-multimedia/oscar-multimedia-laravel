@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kontak;
 use App\Models\Order;
 use App\Models\Produk;
 use App\Models\Profile;
@@ -194,10 +195,11 @@ class OrderController extends Controller
 
     public function receipt(Order $order)
     {
-        $order->load(['items', 'payments', 'creator']);
+        $order->load(['items', 'payments.receiver', 'creator']);
         $profile = Profile::first();
+        $kontak = Kontak::first();
 
-        return view('admin.orders.receipt', compact('order', 'profile'));
+        return view('admin.orders.receipt', compact('order', 'profile', 'kontak'));
     }
 
     public function exportCsv(Request $request)
