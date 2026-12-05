@@ -166,5 +166,27 @@ test('dashboard renders operational kpis and admin demo seeder is idempotent', f
     $response->assertStatus(200)
         ->assertSee('Omzet Terbayar')
         ->assertSee('Peringatan Stok Menipis')
-        ->assertSee('Flashdisk 32GB USB 3.0');
+        ->assertSee('Flashdisk 32GB USB 3.0')
+        ->assertDontSee('Jasa Desain Logo UMKM')
+        ->assertDontSee('Jasa Install Ulang &amp; Servis Laptop', false);
+
+    // Mengubah produk jadi jasa menormalisasi stok=0 & min_stock=0 dan menghilangkannya dari peringatan stok
+    $flashdisk = Produk::where('nama_produk', 'Flashdisk 32GB USB 3.0')->firstOrFail();
+    $this->actingAs($admin)->put(route('admin.produk.update', $flashdisk), [
+        'nama_produk' => $flashdisk->nama_produk,
+        'kategori_id' => $flashdisk->kategori_id,
+        'type' => 'service',
+        'harga' => $flashdisk->harga,
+        'stock' => 2,
+        'min_stock' => 5,
+    ])->assertRedirect(route('admin.produk.index'));
+
+    expect($flashdisk->fresh()->type)->toBe('service')
+        ->and($flashdisk->fresh()->stock)->toBe(0)
+        ->and($flashdisk->fresh()->min_stock)->toBe(0)
+        ->and($flashdisk->fresh()->isLowStock())->toBeFalse();
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertStatus(200)
+        ->assertDontSee('Flashdisk 32GB USB 3.0');
 });

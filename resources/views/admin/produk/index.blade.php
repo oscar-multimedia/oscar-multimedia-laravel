@@ -166,12 +166,12 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-medium mb-1">Tipe Item</label>
-                        <select name="type" class="admin-input form-select w-100" required>
+                        <select name="type" class="admin-input form-select w-100 js-item-type-select" required>
                             <option value="product" @selected(($produk->type ?? 'product') === 'product')>Barang Fisik (Pakai Stok)</option>
                             <option value="service" @selected($produk->type === 'service')>Jasa (Tanpa Stok)</option>
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-4 js-sku-field">
                         <label class="form-label small fw-medium mb-1">SKU (Opsional)</label>
                         <input type="text" name="sku" class="admin-input font-monospace w-100" value="{{ $produk->sku }}">
                     </div>
@@ -184,17 +184,22 @@
                             <label class="form-label small fw-medium mb-1">Harga Jual</label>
                             <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->harga }}">
                         </div>
-                        <div class="col-6 col-md-3">
+                        <div class="col-6 col-md-3 js-stock-field">
                             <label class="form-label small fw-medium mb-1">HPP / Modal</label>
                             <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->cost_price }}">
                         </div>
-                        <div class="col-6 col-md-3">
+                        <div class="col-6 col-md-3 js-stock-field">
                             <label class="form-label small fw-medium mb-1">Stok</label>
-                            <input type="number" name="stock" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->stock }}">
+                            <input type="number" name="stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="{{ $produk->stock }}">
                         </div>
-                        <div class="col-6 col-md-3">
+                        <div class="col-6 col-md-3 js-stock-field">
                             <label class="form-label small fw-medium mb-1">Min. Stok</label>
-                            <input type="number" name="min_stock" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->min_stock }}">
+                            <input type="number" name="min_stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="{{ $produk->min_stock }}">
+                        </div>
+                        <div class="col-12 col-md-9 d-none align-items-center js-service-stock-note">
+                            <div class="small px-3 py-2 rounded w-100" style="background-color: var(--admin-bg); color: var(--admin-muted); border: 1px solid var(--admin-border);">
+                                Item bertipe <strong>Jasa</strong> tidak memakai stok gudang dan tidak masuk peringatan stok menipis.
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -245,12 +250,12 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-medium mb-1">Tipe Item</label>
-                    <select name="type" class="admin-input form-select w-100" required>
+                    <select name="type" class="admin-input form-select w-100 js-item-type-select" required>
                         <option value="product" selected>Barang Fisik (Pakai Stok)</option>
                         <option value="service">Jasa (Tanpa Stok)</option>
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-4 js-sku-field">
                     <label class="form-label small fw-medium mb-1">SKU (Opsional)</label>
                     <input type="text" name="sku" class="admin-input font-monospace w-100" placeholder="TNT-EPS-003">
                 </div>
@@ -263,17 +268,22 @@
                         <label class="form-label small fw-medium mb-1">Harga Jual</label>
                         <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" placeholder="0">
                     </div>
-                    <div class="col-6 col-md-3">
+                    <div class="col-6 col-md-3 js-stock-field">
                         <label class="form-label small fw-medium mb-1">HPP / Modal</label>
                         <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" value="0">
                     </div>
-                    <div class="col-6 col-md-3">
+                    <div class="col-6 col-md-3 js-stock-field">
                         <label class="form-label small fw-medium mb-1">Stok Awal</label>
-                        <input type="number" name="stock" class="admin-input tabular-nums w-100" min="0" value="0">
+                        <input type="number" name="stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="0">
                     </div>
-                    <div class="col-6 col-md-3">
+                    <div class="col-6 col-md-3 js-stock-field">
                         <label class="form-label small fw-medium mb-1">Min. Stok</label>
-                        <input type="number" name="min_stock" class="admin-input tabular-nums w-100" min="0" value="0">
+                        <input type="number" name="min_stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="0">
+                    </div>
+                    <div class="col-12 col-md-9 d-none align-items-center js-service-stock-note">
+                        <div class="small px-3 py-2 rounded w-100" style="background-color: var(--admin-bg); color: var(--admin-muted); border: 1px solid var(--admin-border);">
+                            Item bertipe <strong>Jasa</strong> tidak memakai stok gudang dan tidak masuk peringatan stok menipis.
+                        </div>
                     </div>
                 </div>
             </div>
@@ -315,5 +325,32 @@
             }
         });
     }
+
+    // Sembunyikan kolom stok & min_stock saat tipe item adalah Jasa (service)
+    document.querySelectorAll('.js-item-type-select').forEach(function (select) {
+        const form = select.closest('form');
+        if (!form) return;
+
+        function syncTypeFields() {
+            const isService = select.value === 'service';
+            form.querySelectorAll('.js-stock-field').forEach(el => {
+                el.classList.toggle('d-none', isService);
+            });
+            form.querySelectorAll('.js-stock-input').forEach(input => {
+                input.disabled = isService;
+                if (isService) input.value = '0';
+            });
+            const skuField = form.querySelector('.js-sku-field');
+            if (skuField) skuField.classList.toggle('d-none', isService);
+            const note = form.querySelector('.js-service-stock-note');
+            if (note) {
+                note.classList.toggle('d-none', !isService);
+                note.classList.toggle('d-flex', isService);
+            }
+        }
+
+        select.addEventListener('change', syncTypeFields);
+        syncTypeFields();
+    });
 </script>
 @endpush
