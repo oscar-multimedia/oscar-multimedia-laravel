@@ -8,8 +8,8 @@
         subtitle="Catatan pesanan offline (walk-in) dan WhatsApp beserta status DP dan pelunasan">
         <x-slot:actions>
             <a href="{{ route('admin.orders.export', request()->query()) }}" data-export-base="{{ route('admin.orders.export') }}" class="btn-admin-secondary">
-                <i class="bi bi-download"></i>
-                <span>Export CSV</span>
+                <i class="bi bi-file-earmark-excel"></i>
+                <span>Export Excel</span>
             </a>
             <a href="{{ route('admin.orders.create') }}" class="btn-admin-primary">
                 <i class="bi bi-plus-lg"></i>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Produk;
 use App\Models\StockMovement;
+use App\Services\ExcelExportService;
 use App\Services\InventoryService;
 use Illuminate\Http\Request;
 
@@ -50,36 +51,31 @@ class StockMovementController extends Controller
             ->with('success', "Restock {$produk->nama_produk} (+{$data['quantity']}) berhasil dicatat.");
     }
 
-    public function exportCsv(Request $request)
+    public function exportExcel(Request $request, ExcelExportService $excel)
     {
         $movements = $this->filteredQuery($request)->get();
-        $filename = 'kartu-stok-' . now()->format('Ymd-His') . '.csv';
+        $filename = 'kartu-stok-' . now()->format('Ymd-His') . '.xlsx';
 
-        return response()->streamDownload(function () use ($movements) {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, ['Waktu', 'Produk', 'SKU', 'Tipe Mutasi', 'Perubahan', 'Stok Sebelum', 'Stok Sesudah', 'HPP', 'Petugas', 'Keterangan']);
-
-            foreach ($movements as $move) {
-                fputcsv($handle, [
-                    $move->created_at->format('Y-m-d H:i:s'),
-                    $move->produk?->nama_produk ?? '-',
-                    $move->produk?->sku ?? '-',
-                    $move->type,
-                    $move->quantity,
-                    $move->stock_before,
-                    $move->stock_after,
-                    $move->unit_cost,
-                    $move->user?->name ?? '-',
-                    $move->notes ?? '',
-                ]);
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+        $rows = $movements->map(fn ($move) => [
+            $move->created_at->format('Y-m-d H:i:s'),
+            (string) ($move->produk?->nama_produk ?? '-'),
+            (string) ($move->produk?->sku ?? '-'),
+            (string) $move->type,
+            (int) $move->quantity,
+            (int) $move->stock_before,
+            (int) $move->stock_after,
+            (int) $move->unit_cost,
+            (string) ($move->user?->name ?? '-'),
+            (string) ($move->notes ?? ''),
         ]);
+
+        return $excel->download(
+            $filename,
+            'Kartu Stok',
+            ['Waktu', 'Produk', 'SKU', 'Tipe Mutasi', 'Perubahan', 'Stok Sebelum', 'Stok Sesudah', 'HPP', 'Petugas', 'Keterangan'],
+            $rows,
+            [4, 5, 6, 7],
+        );
     }
 
     private function filteredQuery(Request $request)

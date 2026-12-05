@@ -8,8 +8,8 @@
         subtitle="Audit seluruh pergerakan barang fisik dan catat penambahan stok masuk">
         <x-slot:actions>
             <a href="{{ route('admin.stock-movements.export', request()->query()) }}" data-export-base="{{ route('admin.stock-movements.export') }}" class="btn-admin-secondary">
-                <i class="bi bi-download"></i>
-                <span>Export CSV</span>
+                <i class="bi bi-file-earmark-excel"></i>
+                <span>Export Excel</span>
             </a>
             <button type="button" class="btn-admin-primary" data-bs-toggle="modal" data-bs-target="#restockModal">
                 <i class="bi bi-plus-lg"></i>

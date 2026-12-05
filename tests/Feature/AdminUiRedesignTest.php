@@ -169,7 +169,7 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         ->assertStatus(200)
         ->assertSee('SO-DEMO-002')
         ->assertSee('Mode Blind Count')
-        ->assertSee('Export CSV')
+        ->assertSee('Export Excel')
         ->assertSee('admin-metric-strip-3', false)
         ->assertSee('Simpan Hitung Fisik');
 

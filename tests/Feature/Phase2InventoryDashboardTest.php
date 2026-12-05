@@ -138,14 +138,18 @@ test('stock opname excludes services, supports delta adjustment with concurrent 
     $this->actingAs($admin)->post(route('admin.stock-opnames.finalize', $opname))
         ->assertSessionHasErrors('status');
 
-    // 6. Export CSV Stock Opname & Kartu Stok
-    $csvOpname = $this->actingAs($admin)->get(route('admin.stock-opnames.export', $opname));
-    $csvOpname->assertStatus(200);
-    expect($csvOpname->headers->get('content-type'))->toContain('text/csv');
+    // 6. Export Excel Stock Opname & Kartu Stok
+    $xlsxOpname = $this->actingAs($admin)->get(route('admin.stock-opnames.export', $opname));
+    $xlsxOpname->assertStatus(200);
+    expect($xlsxOpname->headers->get('content-type'))
+        ->toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->and($xlsxOpname->headers->get('content-disposition'))->toContain('.xlsx');
 
-    $csvMoves = $this->actingAs($admin)->get(route('admin.stock-movements.export'));
-    $csvMoves->assertStatus(200);
-    expect($csvMoves->headers->get('content-type'))->toContain('text/csv');
+    $xlsxMoves = $this->actingAs($admin)->get(route('admin.stock-movements.export'));
+    $xlsxMoves->assertStatus(200);
+    expect($xlsxMoves->headers->get('content-type'))
+        ->toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->and($xlsxMoves->headers->get('content-disposition'))->toContain('.xlsx');
 });
 
 test('dashboard renders operational kpis and admin demo seeder is idempotent', function () {

@@ -133,11 +133,13 @@ test('manual pos order deducts product stock, supports dp and settlement, and en
     $this->actingAs($admin)->patch(route('admin.orders.status', $order), ['status' => 'completed'])->assertRedirect();
     expect($order->fresh()->status)->toBe('completed');
 
-    // Receipt dan Export CSV
+    // Receipt dan Export Excel
     $this->actingAs($admin)->get(route('admin.orders.receipt', $order))->assertStatus(200);
     $export = $this->actingAs($admin)->get(route('admin.orders.export'));
     $export->assertStatus(200);
-    expect($export->headers->get('content-type'))->toContain('text/csv');
+    expect($export->headers->get('content-type'))
+        ->toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->and($export->headers->get('content-disposition'))->toContain('.xlsx');
 });
 
 test('insufficient stock rolls back order and cancel releases product stock', function () {

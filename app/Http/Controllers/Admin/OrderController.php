@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Produk;
 use App\Models\Profile;
 use App\Services\AdminOrderService;
+use App\Services\ExcelExportService;
 use Illuminate\Http\Request;
 
 class OrderController extends Controller
@@ -202,44 +203,38 @@ class OrderController extends Controller
         return view('admin.orders.receipt', compact('order', 'profile', 'kontak'));
     }
 
-    public function exportCsv(Request $request)
+    public function exportExcel(Request $request, ExcelExportService $excel)
     {
         $orders = $this->filteredQuery($request)->get();
-        $filename = 'pesanan-oscar-' . now()->format('Ymd-His') . '.csv';
+        $filename = 'pesanan-oscar-' . now()->format('Ymd-His') . '.xlsx';
 
-        return response()->streamDownload(function () use ($orders) {
-            $handle = fopen('php://output', 'w');
-            // UTF-8 BOM agar kolom terbuka rapi di Excel
-            fwrite($handle, "\xEF\xBB\xBF");
+        $rows = $orders->map(fn ($order) => [
+            (string) $order->order_number,
+            $order->created_at->format('Y-m-d H:i'),
+            (string) $order->channel,
+            (string) $order->customer_name,
+            (string) ($order->customer_phone ?? '-'),
+            (string) $order->delivery_method,
+            (string) $order->status,
+            (string) $order->payment_status,
+            (int) $order->subtotal,
+            (int) $order->discount,
+            (int) $order->shipping_cost,
+            (int) $order->total,
+            (int) $order->paid_amount,
+            (int) $order->remaining_amount,
+        ]);
 
-            fputcsv($handle, [
+        return $excel->download(
+            $filename,
+            'Pesanan Oscar',
+            [
                 'No Order', 'Tanggal', 'Channel', 'Pelanggan', 'No HP', 'Metode',
                 'Status', 'Status Bayar', 'Subtotal', 'Diskon', 'Ongkir', 'Total', 'Terbayar', 'Sisa',
-            ]);
-
-            foreach ($orders as $order) {
-                fputcsv($handle, [
-                    $order->order_number,
-                    $order->created_at->format('Y-m-d H:i'),
-                    $order->channel,
-                    $order->customer_name,
-                    $order->customer_phone ?? '-',
-                    $order->delivery_method,
-                    $order->status,
-                    $order->payment_status,
-                    $order->subtotal,
-                    $order->discount,
-                    $order->shipping_cost,
-                    $order->total,
-                    $order->paid_amount,
-                    $order->remaining_amount,
-                ]);
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+            ],
+            $rows,
+            [8, 9, 10, 11, 12, 13],
+        );
     }
 
     private function filteredQuery(Request $request)

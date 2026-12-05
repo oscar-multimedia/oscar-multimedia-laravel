@@ -510,3 +510,78 @@ test('redesigned order receipt renders invoice and thermal 80mm views with store
         ->assertOk()
         ->assertSee('LUNAS');
 });
+
+test('excel exports produce valid xlsx archives with styled headers and row data across orders, stock movements, and opnames', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+    $product = Produk::create([
+        'nama_produk' => 'Kertas & Tinta Pack',
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'sku' => 'PCK-01',
+        'harga' => 125000,
+        'cost_price' => 90000,
+        'stock' => 10,
+        'min_stock' => 2,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'whatsapp',
+        'customer_name' => 'Budi & Rekan',
+        'customer_phone' => '081234567890',
+        'delivery_method' => 'pickup',
+        'items' => [
+            ['produk_id' => $product->id, 'quantity' => 2],
+        ],
+    ])->assertRedirect();
+
+    $order = Order::latest('id')->firstOrFail();
+
+    $this->actingAs($admin)->post(route('admin.stock-opnames.store'), [
+        'opname_date' => now()->toDateString(),
+        'scope' => 'full',
+    ])->assertRedirect();
+
+    $opname = StockOpname::latest('id')->firstOrFail();
+
+    $readSheetXml = function (string $binary): string {
+        $tmp = tempnam(sys_get_temp_dir(), 'test_xlsx_');
+        file_put_contents($tmp, $binary);
+        $zip = new ZipArchive();
+        expect($zip->open($tmp))->toBeTrue();
+        expect($zip->locateName('[Content_Types].xml'))->not->toBeFalse();
+        expect($zip->locateName('xl/styles.xml'))->not->toBeFalse();
+        expect($zip->locateName('xl/workbook.xml'))->not->toBeFalse();
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($tmp);
+
+        return (string) $sheetXml;
+    };
+
+    $orderExport = $this->actingAs($admin)->get(route('admin.orders.export'));
+    $orderExport->assertOk();
+    $orderSheet = $readSheetXml($orderExport->streamedContent());
+    expect($orderSheet)
+        ->toContain('No Order')
+        ->toContain($order->order_number)
+        ->toContain('Budi &amp; Rekan')
+        ->toContain('081234567890')
+        ->toContain('<v>250000</v>');
+
+    $moveExport = $this->actingAs($admin)->get(route('admin.stock-movements.export'));
+    $moveExport->assertOk();
+    $moveSheet = $readSheetXml($moveExport->streamedContent());
+    expect($moveSheet)
+        ->toContain('Waktu')
+        ->toContain('Kertas &amp; Tinta Pack')
+        ->toContain('PCK-01');
+
+    $opnameExport = $this->actingAs($admin)->get(route('admin.stock-opnames.export', $opname));
+    $opnameExport->assertOk();
+    $opnameSheet = $readSheetXml($opnameExport->streamedContent());
+    expect($opnameSheet)
+        ->toContain('Stok Sistem')
+        ->toContain('Kertas &amp; Tinta Pack');
+});

@@ -64,7 +64,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     // Input Pesanan Manual & Pembayaran (POS / Job Ticket)
     Route::get('/admin/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
-    Route::get('/admin/orders/export', [AdminOrderController::class, 'exportCsv'])->name('admin.orders.export');
+    Route::get('/admin/orders/export', [AdminOrderController::class, 'exportExcel'])->name('admin.orders.export');
     Route::get('/admin/orders/create', [AdminOrderController::class, 'create'])->name('admin.orders.create');
     Route::post('/admin/orders', [AdminOrderController::class, 'store'])->name('admin.orders.store');
     Route::get('/admin/orders/{order}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
@@ -77,7 +77,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     // Kartu Stok & Restock Barang Masuk
     Route::get('/admin/stock-movements', [StockMovementController::class, 'index'])->name('admin.stock-movements.index');
     Route::post('/admin/stock-movements/restock', [StockMovementController::class, 'restock'])->name('admin.stock-movements.restock');
-    Route::get('/admin/stock-movements/export', [StockMovementController::class, 'exportCsv'])->name('admin.stock-movements.export');
+    Route::get('/admin/stock-movements/export', [StockMovementController::class, 'exportExcel'])->name('admin.stock-movements.export');
 
     // Stock Opname
     Route::get('/admin/stock-opnames', [StockOpnameController::class, 'index'])->name('admin.stock-opnames.index');
@@ -85,7 +85,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/stock-opnames/{opname}', [StockOpnameController::class, 'show'])->name('admin.stock-opnames.show');
     Route::put('/admin/stock-opnames/{opname}', [StockOpnameController::class, 'update'])->name('admin.stock-opnames.update');
     Route::post('/admin/stock-opnames/{opname}/finalize', [StockOpnameController::class, 'finalize'])->name('admin.stock-opnames.finalize');
-    Route::get('/admin/stock-opnames/{opname}/export', [StockOpnameController::class, 'exportCsv'])->name('admin.stock-opnames.export');
+    Route::get('/admin/stock-opnames/{opname}/export', [StockOpnameController::class, 'exportExcel'])->name('admin.stock-opnames.export');
 
 });
 

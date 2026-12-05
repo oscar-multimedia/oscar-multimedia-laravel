@@ -76,8 +76,8 @@
                                 <span>Buka</span>
                             </a>
                             <a href="{{ route('admin.stock-opnames.export', $opname) }}" class="btn-admin-secondary btn-admin-sm">
-                                <i class="bi bi-download"></i>
-                                <span>CSV</span>
+                                <i class="bi bi-file-earmark-excel"></i>
+                                <span>Excel</span>
                             </a>
                         </div>
                     </td>

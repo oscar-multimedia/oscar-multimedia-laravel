@@ -8,8 +8,8 @@
         subtitle="Data real-time transaksi kasir, piutang DP, dan peringatan stok gudang">
         <x-slot:actions>
             <a href="{{ route('admin.orders.export') }}" class="btn-admin-secondary">
-                <i class="bi bi-download"></i>
-                <span>Export Laporan</span>
+                <i class="bi bi-file-earmark-excel"></i>
+                <span>Export Excel</span>
             </a>
             <a href="{{ route('admin.orders.create') }}" class="btn-admin-primary">
                 <i class="bi bi-plus-lg"></i>

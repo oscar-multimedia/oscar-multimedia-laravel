@@ -15,8 +15,8 @@
                 </div>
             @endif
             <a href="{{ route('admin.stock-opnames.export', $opname) }}" class="btn-admin-secondary btn-admin-sm">
-                <i class="bi bi-download"></i>
-                <span>Export CSV</span>
+                <i class="bi bi-file-earmark-excel"></i>
+                <span>Export Excel</span>
             </a>
             <x-admin.badge :tone="$opname->isFinalized() ? 'success' : 'warning'">
                 {{ strtoupper($opname->status) }}

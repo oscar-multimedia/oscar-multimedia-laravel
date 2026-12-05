@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Kategori;
 use App\Models\Produk;
 use App\Models\StockOpname;
+use App\Services\ExcelExportService;
 use App\Services\StockOpnameService;
 use Illuminate\Http\Request;
 
@@ -81,36 +82,29 @@ class StockOpnameController extends Controller
             ->with('success', 'Stock Opname difinalisasi dan stok barang telah disesuaikan.');
     }
 
-    public function exportCsv(StockOpname $opname)
+    public function exportExcel(StockOpname $opname, ExcelExportService $excel)
     {
         $opname->load('items.produk');
-        $filename = "stock-opname-{$opname->opname_number}.csv";
+        $filename = "stock-opname-{$opname->opname_number}.xlsx";
 
-        return response()->streamDownload(function () use ($opname) {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, [
-                'Produk', 'SKU', 'Stok Sistem', 'Stok Fisik', 'Selisih', 'HPP', 'Nilai Selisih', 'Alasan', 'Catatan',
-            ]);
-
-            foreach ($opname->items as $item) {
-                fputcsv($handle, [
-                    $item->produk?->nama_produk ?? '-',
-                    $item->produk?->sku ?? '-',
-                    $item->system_stock,
-                    $item->physical_stock,
-                    $item->difference,
-                    $item->unit_cost,
-                    $item->variance_value,
-                    $item->reason ?? '-',
-                    $item->notes ?? '',
-                ]);
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+        $rows = $opname->items->map(fn ($item) => [
+            (string) ($item->produk?->nama_produk ?? '-'),
+            (string) ($item->produk?->sku ?? '-'),
+            (int) $item->system_stock,
+            $item->physical_stock !== null ? (int) $item->physical_stock : '-',
+            (int) $item->difference,
+            (int) $item->unit_cost,
+            (int) $item->variance_value,
+            (string) ($item->reason ?? '-'),
+            (string) ($item->notes ?? ''),
         ]);
+
+        return $excel->download(
+            $filename,
+            'Stock Opname',
+            ['Produk', 'SKU', 'Stok Sistem', 'Stok Fisik', 'Selisih', 'HPP', 'Nilai Selisih', 'Alasan', 'Catatan'],
+            $rows,
+            [2, 3, 4, 5, 6],
+        );
     }
 }
