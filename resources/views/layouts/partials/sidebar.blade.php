@@ -1,74 +1,115 @@
-<div class="sidebar bg-light text-black d-flex flex-column" id="sidebar">
-    {{-- Logo --}}
-    <div class="text-center py-3 border-bottom">
-        <a href="{{ route('dashboard') }}" class="d-block px-3">
-            <img src="{{ asset('logo_oscar_old.png') }}" alt="Logo" class="logo-img mx-auto d-block">
+<aside class="admin-sidebar" id="sidebar">
+    {{-- Brand --}}
+    <div class="sidebar-brand">
+        <a href="{{ route('dashboard') }}" class="d-flex align-items-center gap-2 text-decoration-none min-w-0">
+            <span class="sidebar-brand-mark">OM</span>
+            <span class="sidebar-brand-title fw-semibold text-truncate" style="color: var(--admin-text); font-size: 0.875rem;">
+                Oscar Multimedia
+            </span>
         </a>
+        <button type="button" id="sidebarDesktopToggle" class="btn btn-sm p-1 border-0 text-secondary" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+            <i class="bi bi-layout-sidebar-inset"></i>
+        </button>
     </div>
 
-    {{-- Menu utama --}}
-    <div class="pt-3 px-3 flex-grow-1 d-flex flex-column gap-1 align-items-stretch">
-        <a href="{{ route('dashboard') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-speedometer2 fs-5"></i>
-                <span class="sidebar-text">Dashboard</span>
+    {{-- Menu Utama --}}
+    <div class="flex-grow-1 overflow-auto px-2 py-3 d-flex flex-column gap-4">
+        <div>
+            <div class="sidebar-section-label">Ringkasan</div>
+            <a href="{{ route('dashboard') }}" class="admin-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+                <div class="admin-nav-inner">
+                    <i class="bi bi-house-door"></i>
+                    <span class="sidebar-text">Dashboard</span>
+                </div>
+            </a>
+        </div>
+
+        <div>
+            <div class="sidebar-section-label">Operasional</div>
+            <div class="d-flex flex-column gap-1">
+                <a href="{{ route('admin.orders.index') }}" class="admin-nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-receipt"></i>
+                        <span class="sidebar-text">Pesanan</span>
+                    </div>
+                </a>
+                <a href="{{ route('admin.stock-movements.index') }}" class="admin-nav-link {{ request()->routeIs('admin.stock-movements.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-arrow-left-right"></i>
+                        <span class="sidebar-text">Kartu Stok</span>
+                    </div>
+                </a>
+                <a href="{{ route('admin.stock-opnames.index') }}" class="admin-nav-link {{ request()->routeIs('admin.stock-opnames.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-clipboard-check"></i>
+                        <span class="sidebar-text">Stock Opname</span>
+                    </div>
+                </a>
             </div>
-        </a>
-        <a href="{{ route('admin.popup.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.popup.index') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-bell fs-5"></i>
-                <span class="sidebar-text">Popups</span>
+        </div>
+
+        <div>
+            <div class="sidebar-section-label">Katalog &amp; Konten</div>
+            <div class="d-flex flex-column gap-1">
+                <a href="{{ route('admin.kategori.index') }}" class="admin-nav-link {{ request()->routeIs('admin.kategori.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-boxes"></i>
+                        <span class="sidebar-text">Kategori Produk</span>
+                    </div>
+                </a>
+                <a href="{{ route('admin.produk.index') }}" class="admin-nav-link {{ request()->routeIs('admin.produk.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-box-seam"></i>
+                        <span class="sidebar-text">Produk &amp; Jasa</span>
+                    </div>
+                </a>
+                <a href="{{ route('admin.popup.index') }}" class="admin-nav-link {{ request()->routeIs('admin.popup.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-bell"></i>
+                        <span class="sidebar-text">Popups</span>
+                    </div>
+                </a>
             </div>
-        </a>
-        <a href="{{ route('admin.kategori.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.kategori.index') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-boxes fs-5"></i>
-                <span class="sidebar-text">Kategori Produk</span>
+        </div>
+
+        <div>
+            <div class="sidebar-section-label">Pengaturan</div>
+            <div class="d-flex flex-column gap-1">
+                <a href="{{ route('admin.kontak.index') }}" class="admin-nav-link {{ request()->routeIs('admin.kontak.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-telephone"></i>
+                        <span class="sidebar-text">Kontak</span>
+                    </div>
+                </a>
+                <a href="{{ route('admin.profile.index') }}" class="admin-nav-link {{ request()->routeIs('admin.profile.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-building-gear"></i>
+                        <span class="sidebar-text">Profile</span>
+                    </div>
+                </a>
             </div>
-        </a>
-        <a href="{{ route('admin.produk.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.produk.index') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-box fs-5"></i>
-                <span class="sidebar-text">Produk</span>
-            </div>
-        </a>
-        <a href="{{ route('admin.orders.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-receipt fs-5"></i>
-                <span class="sidebar-text">Pesanan</span>
-            </div>
-        </a>
-        <a href="{{ route('admin.stock-movements.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.stock-movements.*') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-arrow-left-right fs-5"></i>
-                <span class="sidebar-text">Kartu Stok</span>
-            </div>
-        </a>
-        <a href="{{ route('admin.stock-opnames.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.stock-opnames.*') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-clipboard-check fs-5"></i>
-                <span class="sidebar-text">Stock Opname</span>
-            </div>
-        </a>
-        <a href="{{ route('admin.kontak.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.kontak.index') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-telephone fs-5"></i>
-                <span class="sidebar-text">Kontak</span>
-            </div>
-        </a>
-        <a href="{{ route('admin.profile.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.profile.index') ? 'active' : '' }}">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-building-gear fs-5"></i>
-                <span class="sidebar-text">Profile</span>
-            </div>
-        </a>
+        </div>
     </div>
 
-    {{-- Logout di bagian bawah --}}
-    <div class="px-3 py-3 border-top">
-        <a href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded logout-link">
-            <div class="sidebar-link-inner">
-                <i class="bi bi-box-arrow-left fs-5"></i>
+    {{-- User & Logout Footer --}}
+    <div class="sidebar-footer">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2 sidebar-user-meta">
+            <div class="min-w-0">
+                <div class="fw-semibold text-truncate" style="font-size: 0.8rem; color: var(--admin-text);">
+                    {{ Auth::check() ? Auth::user()->name : 'Admin' }}
+                </div>
+                <div class="text-truncate" style="font-size: 0.72rem; color: var(--admin-muted);">
+                    {{ Auth::check() ? Auth::user()->email : '' }}
+                </div>
+            </div>
+            @if(Auth::check())
+                <span class="admin-badge admin-badge-neutral text-capitalize sidebar-badge">{{ Auth::user()->role ?? 'admin' }}</span>
+            @endif
+        </div>
+
+        <a href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="admin-nav-link" style="color: var(--admin-danger-text);">
+            <div class="admin-nav-inner">
+                <i class="bi bi-box-arrow-left"></i>
                 <span class="sidebar-text">Logout</span>
             </div>
         </a>
@@ -76,4 +117,4 @@
             @csrf
         </form>
     </div>
-</div>
+</aside>

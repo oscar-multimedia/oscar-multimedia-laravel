@@ -1,300 +1,317 @@
 @extends('layouts.app')
 
-@section('title', 'Produk')
+@section('title', 'Produk & Jasa')
 
 @section('content')
-<div class="py-2">
-    <h3 class="mb-4">Data Produk Oscar Multimedia</h3>
+    <x-admin.page-header
+        title="Produk &amp; Jasa"
+        subtitle="Kelola barang fisik berstok dan layanan cetak atau desain">
+        <x-slot:actions>
+            <button type="button" class="btn-admin-primary" data-bs-toggle="modal" data-bs-target="#createModal">
+                <i class="bi bi-plus-lg"></i>
+                <span>Tambah Item</span>
+            </button>
+        </x-slot:actions>
+    </x-admin.page-header>
 
-    {{-- Tombol Tambah --}}
-    <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createModal">
-        + Tambah Produk
-    </button>
+    @if($errors->any())
+        <div class="alert alert-danger py-2 small mb-3">
+            <ul class="mb-0">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
-    {{-- Tabel Produk --}}
-    <div class="table-responsive">
-        <table class="table table-hover">
-            <thead>
+    <x-admin.table>
+        <x-slot:toolbar>
+            <form method="GET" action="{{ route('admin.produk.index') }}" class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <div class="position-relative">
+                        <i class="bi bi-search position-absolute top-50 translate-middle-y ms-2" style="color: var(--admin-subtle); left: 4px;"></i>
+                        <input type="text" name="search" class="admin-input w-100 ps-4" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="type" class="admin-input form-select w-100">
+                        <option value="">Semua Tipe</option>
+                        <option value="product" @selected(request('type') === 'product')>Barang Fisik</option>
+                        <option value="service" @selected(request('type') === 'service')>Jasa</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="kategori_id" class="admin-input form-select w-100">
+                        <option value="">Semua Kategori</option>
+                        @foreach($kategoris as $kat)
+                            <option value="{{ $kat->id }}" @selected((int) request('kategori_id') === $kat->id)>{{ $kat->nama_kategori }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex justify-content-md-end gap-2">
+                    <button type="submit" class="btn-admin-secondary flex-grow-1">Filter</button>
+                    <a href="{{ route('admin.produk.index') }}" class="btn-admin-secondary">Reset</a>
+                </div>
+            </form>
+        </x-slot:toolbar>
+
+        <x-slot:head>
+            <tr>
+                <th>Item</th>
+                <th>Tipe &amp; SKU</th>
+                <th>Kategori</th>
+                <th class="text-end">Harga Jual</th>
+                <th class="text-end">HPP</th>
+                <th class="text-end">Stok</th>
+                <th class="text-end">Aksi</th>
+            </tr>
+        </x-slot:head>
+
+        <x-slot:body>
+            @forelse($produks as $produk)
                 <tr>
-                    <th>No</th>
-                    <th>Foto</th>
-                    <th>Nama Produk</th>
-                    <th>Tipe / SKU</th>
-                    <th>Kategori</th>
-                    <th>Harga / HPP</th>
-                    <th>Stok</th>
-                    <th>Deskripsi</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                {{-- MENGGUNAKAN @forelse untuk menangani data kosong --}}
-                @forelse ($produks as $produk)
-                <tr>
-                    <td>{{ $loop->iteration }}</td>
                     <td>
-                        @if ($produk->foto)
-                            <img src="{{ cloudinary_url($produk->foto) }}" class="img-thumbnail" style="max-width: 100px;">
-                        @else
-                            <span class="text-muted fst-italic">Belum ada foto</span>
-                        @endif
-                    </td>
-                    <td>
-                        {{ $produk->nama_produk }}
-                        @if(!$produk->is_active)
-                            <span class="badge bg-light text-muted border ms-1">Nonaktif</span>
-                        @endif
+                        <div class="d-flex align-items-center gap-2">
+                            @if($produk->foto)
+                                <img src="{{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_80,h_80,c_fill') }}" alt="{{ $produk->nama_produk }}" class="rounded border flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover; border-color: var(--admin-border) !important;">
+                            @else
+                                <div class="rounded border d-flex align-items-center justify-content-center fw-semibold flex-shrink-0" style="width: 38px; height: 38px; background-color: var(--admin-bg); border-color: var(--admin-border) !important; color: var(--admin-muted); font-size: 0.72rem;">
+                                    {{ strtoupper(substr($produk->nama_produk, 0, 2)) }}
+                                </div>
+                            @endif
+                            <div>
+                                <div class="fw-medium">{{ $produk->nama_produk }}</div>
+                                @if(!$produk->is_active)
+                                    <span style="font-size: 0.72rem; color: var(--admin-muted);">Nonaktif di katalog</span>
+                                @endif
+                            </div>
+                        </div>
                     </td>
                     <td>
                         @if($produk->isService())
-                            <span class="badge bg-info text-dark">Jasa</span>
+                            <x-admin.badge tone="neutral">Jasa</x-admin.badge>
                         @else
-                            <span class="badge bg-secondary">Barang</span>
+                            <x-admin.badge tone="warning">Barang</x-admin.badge>
                             @if($produk->sku)
-                                <div class="small text-muted">{{ $produk->sku }}</div>
+                                <span class="font-monospace ms-1" style="font-size: 0.74rem; color: var(--admin-muted);">{{ $produk->sku }}</span>
                             @endif
                         @endif
                     </td>
-                    {{-- DIPERBAIKI: Menggunakan relasi untuk menampilkan nama kategori --}}
-                    <td>{{ $produk->kategori->nama_kategori ?? 'Tidak ada kategori' }}</td>
-                    <td>
-                        Rp {{ number_format($produk->harga, 0, ',', '.') }}
-                        @if($produk->cost_price > 0)
-                            <div class="small text-muted">HPP: Rp {{ number_format($produk->cost_price, 0, ',', '.') }}</div>
-                        @endif
+                    <td style="color: var(--admin-muted);">{{ $produk->kategori->nama_kategori ?? 'Tanpa kategori' }}</td>
+                    <td class="text-end tabular-nums fw-medium">Rp {{ number_format($produk->harga, 0, ',', '.') }}</td>
+                    <td class="text-end tabular-nums" style="color: var(--admin-muted);">
+                        {{ $produk->cost_price > 0 ? 'Rp ' . number_format($produk->cost_price, 0, ',', '.') : '—' }}
                     </td>
-                    <td>
+                    <td class="text-end tabular-nums">
                         @if($produk->isService())
-                            <span class="text-muted small">-</span>
+                            <span style="color: var(--admin-subtle);">—</span>
                         @else
-                            <span class="fw-semibold {{ $produk->isLowStock() ? 'text-danger' : '' }}">{{ $produk->stock }}</span>
-                            @if($produk->isLowStock())
-                                <div class="small text-danger">Min: {{ $produk->min_stock }}</div>
-                            @endif
+                            <span class="fw-semibold" style="color: {{ $produk->isLowStock() ? 'var(--admin-danger-text)' : 'var(--admin-text)' }};">
+                                {{ $produk->stock }}
+                            </span>
                         @endif
                     </td>
-                    <td>{{ $produk->deskripsi }}</td>
-                    <td>
-                        <button class="btn btn-sm btn-warning" data-bs-toggle="modal"
-                            data-bs-target="#editModal{{ $produk->id }}">Edit</button>
-
-                        <form action="{{ route('admin.produk.destroy', $produk) }}" method="POST" class="d-inline"
-                            onsubmit="return confirm('Yakin ingin menghapus produk ini?')">
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn-admin-secondary btn-admin-sm" data-bs-toggle="modal" data-bs-target="#editModal{{ $produk->id }}">
+                            Edit
+                        </button>
+                        <form action="{{ route('admin.produk.destroy', $produk) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus item ini?')">
                             @csrf
                             @method('DELETE')
-                            <button class="btn btn-sm btn-danger">Hapus</button>
+                            <button type="submit" class="btn-admin-danger btn-admin-sm">Hapus</button>
                         </form>
                     </td>
                 </tr>
+            @empty
+                <x-admin.empty-state
+                    icon="bi-box-seam"
+                    title="Belum ada produk atau jasa"
+                    description="Tambahkan item barang fisik atau layanan jasa pertama Anda."
+                    colspan="7" />
+            @endforelse
+        </x-slot:body>
 
-                {{-- Modal Edit (Kode ini sudah benar karena ada di dalam loop) --}}
-                <div class="modal fade" id="editModal{{ $produk->id }}" tabindex="-1">
-                    <div class="modal-dialog">
-                        <div class="modal-content">
-                            <form method="POST" action="{{ route('admin.produk.update', $produk) }}"
-                                enctype="multipart/form-data">
-                                @csrf
-                                @method('PUT')
-                                <div class="modal-header">
-                                    <h5 class="modal-title">Edit Produk</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <div class="mb-2">
-                                        <label>Nama Produk</label>
-                                        <input type="text" name="nama_produk" class="form-control"
-                                            value="{{ $produk->nama_produk }}" required>
-                                    </div>
-                                    <div class="mb-2">
-                                        <label>Kategori</label>
-                                        <select name="kategori_id" class="form-select" required>
-                                            @foreach ($kategoris as $kategori)
-                                                <option value="{{ $kategori->id }}" {{ $produk->kategori_id == $kategori->id ? 'selected' : '' }}>
-                                                    {{ $kategori->nama_kategori }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="row g-2 mb-2">
-                                        <div class="col-6">
-                                            <label>Tipe Item</label>
-                                            <select name="type" class="form-select" required>
-                                                <option value="product" {{ ($produk->type ?? 'product') === 'product' ? 'selected' : '' }}>Barang Fisik (Pakai Stok)</option>
-                                                <option value="service" {{ $produk->type === 'service' ? 'selected' : '' }}>Jasa (Tanpa Stok)</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-6">
-                                            <label>SKU (Opsional)</label>
-                                            <input type="text" name="sku" class="form-control" value="{{ $produk->sku }}">
-                                        </div>
-                                    </div>
-                                    <div class="row g-2 mb-2">
-                                        <div class="col-6">
-                                            <label>Harga Jual</label>
-                                            <input type="number" name="harga" class="form-control" value="{{ $produk->harga }}">
-                                        </div>
-                                        <div class="col-6">
-                                            <label>HPP / Modal</label>
-                                            <input type="number" name="cost_price" class="form-control" min="0" value="{{ $produk->cost_price }}">
-                                        </div>
-                                    </div>
-                                    <div class="row g-2 mb-2">
-                                        <div class="col-6">
-                                            <label>Stok</label>
-                                            <input type="number" name="stock" class="form-control" min="0" value="{{ $produk->stock }}">
-                                        </div>
-                                        <div class="col-6">
-                                            <label>Min. Stok</label>
-                                            <input type="number" name="min_stock" class="form-control" min="0" value="{{ $produk->min_stock }}">
-                                        </div>
-                                    </div>
-                                    <div class="form-check mb-2">
-                                        <input type="hidden" name="is_active" value="0">
-                                        <input class="form-check-input" type="checkbox" name="is_active" value="1" id="activeEdit{{ $produk->id }}" {{ $produk->is_active ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="activeEdit{{ $produk->id }}">Aktif di Katalog &amp; POS</label>
-                                    </div>
-                                    <div class="mb-2">
-                                        <label>Deskripsi</label>
-                                        <textarea name="deskripsi" class="form-control">{{ $produk->deskripsi }}</textarea>
-                                    </div>
-                                    <div class="mb-2">
-                                        <label>Ganti Foto</label>
-                                        <input type="file" name="foto" class="form-control">
-                                    </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button class="btn btn-primary">Simpan</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
+        @if($produks->hasPages())
+            <x-slot:footer>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="color: var(--admin-muted);">
+                    <span>Menampilkan {{ $produks->firstItem() }}–{{ $produks->lastItem() }} dari {{ $produks->total() }} item</span>
+                    <div>{{ $produks->links('pagination::bootstrap-4') }}</div>
                 </div>
-                @empty
-                <tr>
-                    <td colspan="9" class="text-center">Belum ada data produk.</td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    <div class="d-flex justify-content-between align-items-center mt-4">
-        {{-- Info di kiri --}}
-        <div class="pagination-info">
-            @if($produks->total() > 0)
-                <span class="text-muted small">
-                    Showing {{ $produks->firstItem() }} to {{ $produks->lastItem() }} of {{ $produks->total() }} entries
-                </span>
-            @else
-                <span class="text-muted small">No entries found</span>
-            @endif
-        </div>
-        
-        {{-- Pagination di kanan --}}
-        <div class="pagination-nav">
-            @if($produks->hasPages())
-                {{ $produks->appends(request()->query())->links('pagination::bootstrap-4') }}
-            @endif
-        </div>
-    </div>
-</div>
+            </x-slot:footer>
+        @endif
+    </x-admin.table>
 
-{{-- Modal Tambah --}}
-<div class="modal fade" id="createModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="POST" action="{{ route('admin.produk.store') }}" enctype="multipart/form-data">
+    {{-- Modal Edit per Produk (di luar table agar HTML valid) --}}
+    @foreach($produks as $produk)
+        <x-admin.modal :id="'editModal' . $produk->id" title="Edit Item: {{ $produk->nama_produk }}" :formId="'editForm' . $produk->id" submitLabel="Simpan Perubahan">
+            <form id="editForm{{ $produk->id }}" method="POST" action="{{ route('admin.produk.update', $produk) }}" enctype="multipart/form-data">
                 @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title">Tambah Produk</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-2">
-                        <label>Nama Produk</label>
-                        <input type="text" name="nama_produk" class="form-control" required placeholder="Masukkan nama produk">
+                @method('PUT')
+
+                <div class="admin-section-title">1. Informasi Dasar</div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-medium mb-1">Nama Produk / Jasa *</label>
+                        <input type="text" name="nama_produk" class="admin-input w-100" value="{{ $produk->nama_produk }}" required>
                     </div>
-                    <div class="mb-2">
-                        <label>Kategori</label>
-                        <select name="kategori_id" class="form-select" required>
-                            {{-- DITAMBAHKAN: Opsi default --}}
-                            <option value="" disabled selected>-- Pilih Kategori --</option>
-                            @foreach ($kategoris as $kategori)
-                                {{-- DIPERBAIKI: Menghapus logika perbandingan dengan $produk --}}
-                                <option value="{{ $kategori->id }}">
-                                    {{ $kategori->nama_kategori }}
-                                </option>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-medium mb-1">Kategori *</label>
+                        <select name="kategori_id" class="admin-input form-select w-100" required>
+                            @foreach($kategoris as $kategori)
+                                <option value="{{ $kategori->id }}" @selected($produk->kategori_id == $kategori->id)>{{ $kategori->nama_kategori }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-6">
-                            <label>Tipe Item</label>
-                            <select name="type" class="form-select" required>
-                                <option value="product" selected>Barang Fisik (Pakai Stok)</option>
-                                <option value="service">Jasa (Tanpa Stok)</option>
-                            </select>
-                        </div>
-                        <div class="col-6">
-                            <label>SKU (Opsional)</label>
-                            <input type="text" name="sku" class="form-control" placeholder="Contoh: TNT-EPS-003">
-                        </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-medium mb-1">Tipe Item</label>
+                        <select name="type" class="admin-input form-select w-100" required>
+                            <option value="product" @selected(($produk->type ?? 'product') === 'product')>Barang Fisik (Pakai Stok)</option>
+                            <option value="service" @selected($produk->type === 'service')>Jasa (Tanpa Stok)</option>
+                        </select>
                     </div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-6">
-                            <label>Harga Jual</label>
-                            <input type="number" name="harga" class="form-control" placeholder="Masukkan harga jual">
-                        </div>
-                        <div class="col-6">
-                            <label>HPP / Modal</label>
-                            <input type="number" name="cost_price" class="form-control" min="0" value="0">
-                        </div>
-                    </div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-6">
-                            <label>Stok Awal</label>
-                            <input type="number" name="stock" class="form-control" min="0" value="0">
-                        </div>
-                        <div class="col-6">
-                            <label>Min. Stok</label>
-                            <input type="number" name="min_stock" class="form-control" min="0" value="0">
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <label>Deskripsi</label>
-                        <textarea name="deskripsi" class="form-control" placeholder="Masukkan deskripsi singkat"></textarea>
-                    </div>
-                    <div class="mb-2">
-                        <label>Foto</label>
-                        <input type="file" name="foto" id="foto" class="form-control">
-                        <img id="previewFoto" src="#" alt="Preview Foto" class="mt-2" style="max-width: 100%; display: none;"/>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-medium mb-1">SKU (Opsional)</label>
+                        <input type="text" name="sku" class="admin-input font-monospace w-100" value="{{ $produk->sku }}">
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary">Simpan</button>
+
+                <div class="admin-section-divider">
+                    <div class="admin-section-title">2. Harga &amp; Inventaris</div>
+                    <div class="row g-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium mb-1">Harga Jual</label>
+                            <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->harga }}">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium mb-1">HPP / Modal</label>
+                            <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->cost_price }}">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium mb-1">Stok</label>
+                            <input type="number" name="stock" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->stock }}">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium mb-1">Min. Stok</label>
+                            <input type="number" name="min_stock" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->min_stock }}">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="admin-section-divider">
+                    <div class="admin-section-title">3. Deskripsi &amp; Media</div>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label small fw-medium mb-1">Deskripsi</label>
+                            <textarea name="deskripsi" rows="2" class="admin-input w-100">{{ $produk->deskripsi }}</textarea>
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small fw-medium mb-1">Ganti Foto (Opsional)</label>
+                            <input type="file" name="foto" class="admin-input w-100">
+                        </div>
+                        <div class="col-md-5 d-flex align-items-end">
+                            <div class="form-check">
+                                <input type="hidden" name="is_active" value="0">
+                                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="activeEdit{{ $produk->id }}" @checked($produk->is_active)>
+                                <label class="form-check-label small" for="activeEdit{{ $produk->id }}">Aktif di Katalog &amp; POS</label>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </form>
-        </div>
-    </div>
-</div>
+        </x-admin.modal>
+    @endforeach
 
-{{-- SCRIPT SUDAH BENAR --}}
+    {{-- Modal Tambah Item --}}
+    <x-admin.modal id="createModal" title="Tambah Produk / Jasa Baru" formId="createForm" submitLabel="Simpan Item">
+        <form id="createForm" method="POST" action="{{ route('admin.produk.store') }}" enctype="multipart/form-data">
+            @csrf
+
+            <div class="admin-section-title">1. Informasi Dasar</div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label small fw-medium mb-1">Nama Produk / Jasa *</label>
+                    <input type="text" name="nama_produk" class="admin-input w-100" required placeholder="Contoh: Tinta Epson 003 Original">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-medium mb-1">Kategori *</label>
+                    <select name="kategori_id" class="admin-input form-select w-100" required>
+                        <option value="" disabled selected>-- Pilih Kategori --</option>
+                        @foreach($kategoris as $kategori)
+                            <option value="{{ $kategori->id }}">{{ $kategori->nama_kategori }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-medium mb-1">Tipe Item</label>
+                    <select name="type" class="admin-input form-select w-100" required>
+                        <option value="product" selected>Barang Fisik (Pakai Stok)</option>
+                        <option value="service">Jasa (Tanpa Stok)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-medium mb-1">SKU (Opsional)</label>
+                    <input type="text" name="sku" class="admin-input font-monospace w-100" placeholder="TNT-EPS-003">
+                </div>
+            </div>
+
+            <div class="admin-section-divider">
+                <div class="admin-section-title">2. Harga &amp; Inventaris</div>
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-medium mb-1">Harga Jual</label>
+                        <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" placeholder="0">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-medium mb-1">HPP / Modal</label>
+                        <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" value="0">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-medium mb-1">Stok Awal</label>
+                        <input type="number" name="stock" class="admin-input tabular-nums w-100" min="0" value="0">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-medium mb-1">Min. Stok</label>
+                        <input type="number" name="min_stock" class="admin-input tabular-nums w-100" min="0" value="0">
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-section-divider">
+                <div class="admin-section-title">3. Deskripsi &amp; Foto</div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-medium mb-1">Deskripsi</label>
+                        <textarea name="deskripsi" rows="2" class="admin-input w-100" placeholder="Spesifikasi singkat produk atau jasa"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-medium mb-1">Foto Produk</label>
+                        <input type="file" name="foto" id="foto" class="admin-input w-100">
+                        <img id="previewFoto" src="#" alt="Preview Foto" class="mt-2 rounded border" style="max-width: 140px; display: none;"/>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </x-admin.modal>
+@endsection
+
+@push('scripts')
 <script>
     const inputFoto = document.getElementById('foto');
     const previewFoto = document.getElementById('previewFoto');
-
-    inputFoto.addEventListener('change', function() {
-        const file = this.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                previewFoto.src = e.target.result;
-                previewFoto.style.display = 'block';
+    if (inputFoto && previewFoto) {
+        inputFoto.addEventListener('change', function () {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    previewFoto.src = e.target.result;
+                    previewFoto.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                previewFoto.style.display = 'none';
             }
-            reader.readAsDataURL(file);
-        } else {
-            previewFoto.src = '#';
-            previewFoto.style.display = 'none';
-        }
-    });
+        });
+    }
 </script>
-@endsection
+@endpush
