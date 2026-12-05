@@ -20,14 +20,14 @@
 
     <x-admin.table>
         <x-slot:toolbar>
-            <form method="GET" action="{{ route('admin.orders.index') }}" class="row g-2 align-items-center">
-                <div class="col-md-4">
+            <form method="GET" action="{{ route('admin.orders.index') }}" data-auto-filter class="row g-2 align-items-center">
+                <div class="col-12 col-lg">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" name="search" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari No. Order, nama, atau HP...">
+                        <input type="text" name="search" data-debounce="450" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari No. Order, nama, atau HP...">
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-6 col-lg-3">
                     <select name="status" class="admin-input form-select w-100">
                         <option value="">Semua Status Pengerjaan</option>
                         @foreach(['new' => 'Baru', 'in_progress' => 'Diproses', 'ready' => 'Siap Diambil/Kirim', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $key => $label)
@@ -35,7 +35,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-6 col-lg-3">
                     <select name="payment_status" class="admin-input form-select w-100">
                         <option value="">Semua Status Bayar</option>
                         @foreach(['unpaid' => 'Belum Bayar', 'partial' => 'DP / Sebagian', 'paid' => 'Lunas'] as $key => $label)
@@ -43,9 +43,11 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-2 d-flex justify-content-md-end gap-2">
-                    <button type="submit" class="btn-admin-secondary flex-grow-1">Filter</button>
-                    <a href="{{ route('admin.orders.index') }}" class="btn-admin-secondary">Reset</a>
+                <div class="col-12 col-lg-auto d-flex justify-content-lg-end">
+                    <a href="{{ route('admin.orders.index') }}" class="btn-admin-secondary" data-filter-reset>
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <span>Reset</span>
+                    </a>
                 </div>
             </form>
         </x-slot:toolbar>

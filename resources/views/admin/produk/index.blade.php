@@ -26,21 +26,21 @@
 
     <x-admin.table>
         <x-slot:toolbar>
-            <form method="GET" action="{{ route('admin.produk.index') }}" class="row g-2 align-items-center">
-                <div class="col-md-5">
+            <form method="GET" action="{{ route('admin.produk.index') }}" data-auto-filter class="row g-2 align-items-center">
+                <div class="col-12 col-lg">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" name="search" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
+                        <input type="text" name="search" data-debounce="450" class="admin-input admin-search-input w-100" value="{{ request('search') }}" placeholder="Cari nama item atau SKU...">
                     </div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-6 col-lg-3">
                     <select name="type" class="admin-input form-select w-100">
                         <option value="">Semua Tipe</option>
                         <option value="product" @selected(request('type') === 'product')>Barang Fisik</option>
                         <option value="service" @selected(request('type') === 'service')>Jasa</option>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-lg-3">
                     <select name="kategori_id" class="admin-input form-select w-100">
                         <option value="">Semua Kategori</option>
                         @foreach($kategoris as $kat)
@@ -48,9 +48,11 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-2 d-flex justify-content-md-end gap-2">
-                    <button type="submit" class="btn-admin-secondary flex-grow-1">Filter</button>
-                    <a href="{{ route('admin.produk.index') }}" class="btn-admin-secondary">Reset</a>
+                <div class="col-12 col-lg-auto d-flex justify-content-lg-end">
+                    <a href="{{ route('admin.produk.index') }}" class="btn-admin-secondary" data-filter-reset>
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <span>Reset</span>
+                    </a>
                 </div>
             </form>
         </x-slot:toolbar>

@@ -89,6 +89,78 @@
                     closeMobileSidebar();
                 }
             });
+
+            // Auto-apply filters (immediate for select/date, debounced for text search)
+            const autoFilterForms = document.querySelectorAll('form[data-auto-filter]');
+            const rawFocus = sessionStorage.getItem('adminFilterFocus');
+            if (rawFocus) {
+                sessionStorage.removeItem('adminFilterFocus');
+                try {
+                    const parsed = JSON.parse(rawFocus);
+                    if (parsed && parsed.path === window.location.pathname && parsed.name) {
+                        const target = Array.from(document.querySelectorAll('form[data-auto-filter] input[data-debounce]'))
+                            .find(el => el.name === parsed.name);
+                        if (target) {
+                            target.focus();
+                            const len = target.value.length;
+                            target.setSelectionRange(len, len);
+                        }
+                    }
+                } catch (err) {}
+            }
+
+            autoFilterForms.forEach(function (form) {
+                let debounceTimer = null;
+
+                function submitFilter() {
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                }
+
+                form.querySelectorAll('select, input[type="date"]').forEach(function (el) {
+                    el.addEventListener('change', function () {
+                        clearTimeout(debounceTimer);
+                        submitFilter();
+                    });
+                });
+
+                form.querySelectorAll('input[data-debounce]').forEach(function (input) {
+                    const delay = parseInt(input.dataset.debounce || '450', 10);
+                    function saveFocusTarget() {
+                        if (input.name) {
+                            sessionStorage.setItem('adminFilterFocus', JSON.stringify({
+                                path: window.location.pathname,
+                                name: input.name
+                            }));
+                        }
+                    }
+
+                    input.addEventListener('input', function () {
+                        clearTimeout(debounceTimer);
+                        debounceTimer = setTimeout(function () {
+                            saveFocusTarget();
+                            submitFilter();
+                        }, delay);
+                    });
+
+                    input.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter') {
+                            clearTimeout(debounceTimer);
+                            saveFocusTarget();
+                        }
+                    });
+                });
+
+                form.querySelectorAll('[data-filter-reset]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        clearTimeout(debounceTimer);
+                        sessionStorage.removeItem('adminFilterFocus');
+                    });
+                });
+            });
         });
 
         @if (session('success'))

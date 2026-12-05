@@ -24,8 +24,8 @@
 
     <x-admin.table>
         <x-slot:toolbar>
-            <form method="GET" action="{{ route('admin.stock-movements.index') }}" class="row g-2 align-items-center">
-                <div class="col-md-3">
+            <form method="GET" action="{{ route('admin.stock-movements.index') }}" data-auto-filter class="row g-2 align-items-center">
+                <div class="col-12 col-lg">
                     <select name="produk_id" class="admin-input form-select w-100">
                         <option value="">Semua Produk</option>
                         @foreach($produks as $p)
@@ -33,7 +33,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-6 col-lg-3">
                     <select name="type" class="admin-input form-select w-100">
                         <option value="">Semua Tipe Mutasi</option>
                         @foreach(['restock_in', 'order_out', 'order_cancel_in', 'opname_adjustment', 'manual_adjustment'] as $t)
@@ -41,15 +41,17 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <input type="date" name="date_from" class="admin-input w-100" value="{{ request('date_from') }}">
+                <div class="col-6 col-lg-2">
+                    <input type="date" name="date_from" class="admin-input w-100" value="{{ request('date_from') }}" title="Dari tanggal">
                 </div>
-                <div class="col-md-2">
-                    <input type="date" name="date_to" class="admin-input w-100" value="{{ request('date_to') }}">
+                <div class="col-6 col-lg-2">
+                    <input type="date" name="date_to" class="admin-input w-100" value="{{ request('date_to') }}" title="Sampai tanggal">
                 </div>
-                <div class="col-md-2 d-flex gap-2">
-                    <button type="submit" class="btn-admin-secondary flex-grow-1">Filter</button>
-                    <a href="{{ route('admin.stock-movements.index') }}" class="btn-admin-secondary">Reset</a>
+                <div class="col-6 col-lg-auto d-flex justify-content-lg-end">
+                    <a href="{{ route('admin.stock-movements.index') }}" class="btn-admin-secondary" data-filter-reset>
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <span>Reset</span>
+                    </a>
                 </div>
             </form>
         </x-slot:toolbar>
