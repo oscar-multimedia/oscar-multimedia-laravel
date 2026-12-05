@@ -110,10 +110,13 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
     $this->actingAs($admin)
         ->get(route('admin.orders.create'))
         ->assertStatus(200)
-        ->assertSee('Input Pesanan Baru')
+        ->assertSee('Buat Pesanan Baru')
         ->assertSee('Tinta Epson 003 Hitam 65ml')
-        ->assertSee('admin-card-overflow', false)
-        ->assertSee('admin-search-results', false);
+        ->assertSee('catalogCategorySelect', false)
+        ->assertSee('catalogPagination', false)
+        ->assertSee('admin-receipt-card', false)
+        ->assertSee('admin-auto-grow-textarea', false)
+        ->assertSee('Ringkasan Nota');
 
     $this->actingAs($admin)
         ->get(route('admin.kategori.index'))

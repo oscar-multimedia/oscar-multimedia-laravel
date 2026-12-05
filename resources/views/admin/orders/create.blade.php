@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Input Pesanan Baru (POS)')
+@section('title', 'Buat Pesanan Baru (POS)')
 
 @section('content')
     <x-admin.page-header
-        title="Input Pesanan Manual (POS / Job Ticket)"
-        subtitle="Catat pesanan walk-in atau WhatsApp dengan DP dan pemotongan stok otomatis"
+        title="Buat Pesanan Baru"
+        subtitle="Isi data pelanggan, pilih produk atau jasa dari katalog, lalu periksa ringkasan nota di kanan"
         :backUrl="route('admin.orders.index')" />
 
     @if($errors->any())
@@ -20,139 +20,218 @@
 
     <form action="{{ route('admin.orders.store') }}" method="POST" id="posOrderForm">
         @csrf
-        <div class="row g-4 align-items-start">
-            {{-- Kolom Kiri: Cari Item & Keranjang POS --}}
-            <div class="col-lg-8 d-flex flex-column gap-4">
-                <x-admin.card title="1. Tambah Barang / Jasa" class="admin-card-overflow">
-                    <div class="position-relative">
-                        <div class="admin-search-wrap">
-                            <i class="bi bi-search admin-search-icon"></i>
-                            <input type="text" id="productSearchInput" class="admin-input admin-search-input w-100" placeholder="Ketik Nama Produk / Jasa atau SKU untuk menambahkan..." autocomplete="off">
-                        </div>
-                        <div id="productSearchResults" class="list-group position-absolute w-100 mt-1 admin-search-results" style="display: none;"></div>
+        <div class="row g-4 align-items-stretch">
+            {{-- KOLOM KIRI (7 KOL): Data Pelanggan (Atas) + Katalog Produk & Jasa Paginasi (Bawah) --}}
+            <div class="col-lg-7 d-flex flex-column gap-3">
+                {{-- Card 1: Data Pelanggan & Pengambilan --}}
+                <div class="admin-card">
+                    <div class="admin-card-header py-2 px-3">
+                        <h2 class="mb-0 fw-semibold" style="font-size: 0.9rem; color: var(--admin-text);">Data Pelanggan & Pengambilan</h2>
                     </div>
-                </x-admin.card>
+                    <div class="p-3">
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-medium mb-1">Sumber Pesanan</label>
+                                <select name="channel" id="channelSelect" class="admin-input form-select w-100" required>
+                                    <option value="walk_in" @selected(old('channel', 'walk_in') === 'walk_in')>Walk-in (Datang ke Toko)</option>
+                                    <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-medium mb-1">Nama Pelanggan *</label>
+                                <input type="text" name="customer_name" id="customerNameInput" class="admin-input w-100" value="{{ old('customer_name') }}" placeholder="Nama pemesan..." required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-medium mb-1">No. WhatsApp / HP</label>
+                                <input type="text" name="customer_phone" id="customerPhoneInput" class="admin-input w-100" value="{{ old('customer_phone') }}" placeholder="08xxxxxxxxxx">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-medium mb-1">Metode Pengambilan</label>
+                                <select name="delivery_method" id="deliveryMethodSelect" class="admin-input form-select w-100" required>
+                                    <option value="pickup" @selected(old('delivery_method', 'pickup') === 'pickup')>Pick Up di Toko</option>
+                                    <option value="delivery" @selected(old('delivery_method') === 'delivery')>Diantar</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-medium mb-1">Estimasi Selesai</label>
+                                <input type="datetime-local" name="due_date" id="dueDateInput" class="admin-input w-100" value="{{ old('due_date') }}">
+                            </div>
+                            <div class="col-md-4 d-none" id="shippingCostBox">
+                                <label class="form-label small fw-medium mb-1">Ongkos Kirim (Rp)</label>
+                                <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('shipping_cost', 0) }}">
+                            </div>
+                            <div class="col-md-6 d-none" id="shippingAddressBox">
+                                <label class="form-label small fw-medium mb-1">Alamat Pengiriman *</label>
+                                <textarea name="shipping_address" id="shippingAddressInput" class="admin-input admin-auto-grow-textarea w-100" rows="1" placeholder="Alamat lengkap tujuan pengiriman...">{{ old('shipping_address') }}</textarea>
+                            </div>
+                            <div class="col-12" id="notesColWrap">
+                                <label class="form-label small fw-medium mb-1">Catatan Umum Pesanan</label>
+                                <textarea name="notes" id="generalNotesInput" class="admin-input admin-auto-grow-textarea w-100" rows="1" placeholder="Catatan tambahan pesanan...">{{ old('notes') }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
-                <x-admin.card title="Daftar Item Pesanan" :noPadding="true">
-                    <div class="table-responsive">
-                        <table class="table admin-table align-middle" id="posItemsTable">
+                {{-- Card 2: Katalog Produk & Jasa (Tabel + Pagination 5 Item/Halaman + Dropdown Filter 1 Baris) --}}
+                <div class="admin-card flex-grow-1 d-flex flex-column">
+                    <div class="admin-card-header py-2 px-3">
+                        <h2 class="mb-0 fw-semibold" style="font-size: 0.9rem; color: var(--admin-text);">Katalog Produk & Jasa</h2>
+                        <span class="small tabular-nums" id="catalogTotalCount" style="color: var(--admin-subtle);">0 item</span>
+                    </div>
+
+                    <div class="admin-table-toolbar py-2 px-3">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-12 col-sm">
+                                <div class="admin-search-wrap">
+                                    <i class="bi bi-search admin-search-icon"></i>
+                                    <input type="text" id="catalogSearchInput" class="admin-input admin-search-input w-100" placeholder="Cari produk, jasa, atau SKU..." autocomplete="off">
+                                </div>
+                            </div>
+                            <div class="col-6 col-sm-4">
+                                <select id="catalogCategorySelect" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100">
+                                    <option value="all">Semua Kategori</option>
+                                    @foreach($catalogCategories as $catName)
+                                        <option value="{{ $catName }}">{{ $catName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <select id="catalogTypeSelect" class="admin-input form-select w-100">
+                                    <option value="all">Semua Tipe</option>
+                                    <option value="product">Barang Fisik</option>
+                                    <option value="service">Jasa</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive flex-grow-1">
+                        <table class="table admin-table align-middle">
                             <thead>
                                 <tr>
-                                    <th>Item</th>
-                                    <th style="width: 140px;">Harga Satuan</th>
-                                    <th style="width: 100px;">Qty</th>
-                                    <th class="text-end" style="width: 130px;">Subtotal</th>
-                                    <th style="width: 50px;"></th>
+                                    <th>Produk / Jasa</th>
+                                    <th>Tipe & Stok</th>
+                                    <th class="text-end">Harga</th>
+                                    <th class="text-end" style="width: 108px;">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody id="posItemsBody">
-                                <tr id="emptyItemsRow">
-                                    <td colspan="5" class="text-center py-4" style="color: var(--admin-muted);">
-                                        Belum ada item dipilih. Cari produk atau jasa di atas.
-                                    </td>
-                                </tr>
-                            </tbody>
+                            <tbody id="catalogTbody"></tbody>
                         </table>
                     </div>
-                </x-admin.card>
 
-                <x-admin.card title="2. Data Pelanggan & Pengambilan">
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label small fw-medium mb-1">Sumber Pesanan</label>
-                            <select name="channel" class="admin-input form-select w-100" required>
-                                <option value="walk_in" @selected(old('channel', 'walk_in') === 'walk_in')>Walk-in (Datang ke Toko)</option>
-                                <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-medium mb-1">Nama Pelanggan *</label>
-                            <input type="text" name="customer_name" class="admin-input w-100" value="{{ old('customer_name') }}" required>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-medium mb-1">No. WhatsApp / HP</label>
-                            <input type="text" name="customer_phone" class="admin-input w-100" value="{{ old('customer_phone') }}" placeholder="08xxxxxxxxxx">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-medium mb-1">Metode Pengambilan</label>
-                            <select name="delivery_method" id="deliveryMethodSelect" class="admin-input form-select w-100" required>
-                                <option value="pickup" @selected(old('delivery_method', 'pickup') === 'pickup')>Pick Up di Toko</option>
-                                <option value="delivery" @selected(old('delivery_method') === 'delivery')>Diantar</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-medium mb-1">Estimasi Selesai</label>
-                            <input type="datetime-local" name="due_date" class="admin-input w-100" value="{{ old('due_date') }}">
-                        </div>
-                        <div class="col-md-4" id="shippingCostBox" style="display: none;">
-                            <label class="form-label small fw-medium mb-1">Ongkos Kirim (Rp)</label>
-                            <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('shipping_cost', 0) }}">
-                        </div>
-                        <div class="col-12" id="shippingAddressBox" style="display: none;">
-                            <label class="form-label small fw-medium mb-1">Alamat Pengiriman *</label>
-                            <textarea name="shipping_address" class="admin-input w-100" rows="2">{{ old('shipping_address') }}</textarea>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label small fw-medium mb-1">Catatan Umum Pesanan</label>
-                            <textarea name="notes" class="admin-input w-100" rows="2" placeholder="Catatan tambahan...">{{ old('notes') }}</textarea>
-                        </div>
+                    <div class="admin-catalog-footer mt-auto">
+                        <span class="small" id="catalogPageInfo" style="color: var(--admin-muted); font-size: 0.76rem;">Menampilkan 0 item</span>
+                        <div class="d-flex align-items-center gap-1" id="catalogPagination"></div>
                     </div>
-                </x-admin.card>
+                </div>
             </div>
 
-            {{-- Kolom Kanan: Ringkasan Tagihan & DP Awal --}}
-            <div class="col-lg-4">
-                <x-admin.card title="Ringkasan & Pembayaran" class="sticky-top" style="top: 20px;">
-                    <div class="d-flex justify-content-between small mb-2">
-                        <span style="color: var(--admin-muted);">Subtotal</span>
-                        <span class="fw-semibold tabular-nums" id="summarySubtotal">Rp 0</span>
-                    </div>
-
-                    <div class="mb-2">
-                        <label class="form-label small fw-medium mb-1">Diskon (Rp)</label>
-                        <input type="number" name="discount" id="discountInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('discount', 0) }}">
-                    </div>
-
-                    <div class="d-flex justify-content-between small mb-2">
-                        <span style="color: var(--admin-muted);">Ongkos Kirim</span>
-                        <span class="tabular-nums" id="summaryShipping">Rp 0</span>
-                    </div>
-
-                    <div class="d-flex justify-content-between fw-semibold border-top pt-2 mb-3" style="border-color: var(--admin-border) !important; font-size: 1rem;">
-                        <span>Total Tagihan</span>
-                        <span class="tabular-nums" id="summaryTotal">Rp 0</span>
-                    </div>
-
-                    <div class="admin-section-divider">
-                        <div class="admin-section-title">Pembayaran Awal / DP (Opsional)</div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-medium mb-1">Nominal Diterima (Rp)</label>
-                            <input type="number" name="initial_payment_amount" id="initialPaymentInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('initial_payment_amount', 0) }}">
+            {{-- KOLOM KANAN (5 KOL): RINGKASAN NOTA (Tinggi Dinamis Mengikuti Dua Card Kiri) --}}
+            <div class="col-lg-5 d-flex">
+                <div class="admin-receipt-card">
+                    {{-- Header Nota --}}
+                    <div class="admin-receipt-header">
+                        <div>
+                            <h2 class="mb-0 fw-semibold" style="font-size: 0.92rem; color: var(--admin-text);">Ringkasan Nota</h2>
+                            <div class="small" style="color: var(--admin-subtle); font-size: 0.73rem;">Pratinjau pesanan sebelum disimpan</div>
                         </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-medium mb-1">Metode Bayar</label>
-                            <select name="initial_payment_method" class="admin-input form-select w-100">
-                                <option value="cash">Cash / Tunai</option>
-                                <option value="transfer">Transfer Bank</option>
-                                <option value="qris">QRIS</option>
-                            </select>
+                        <x-admin.badge tone="warning" id="notaItemCountBadge">0 item</x-admin.badge>
+                    </div>
+
+                    {{-- Strip Konteks Pelanggan (Ala Nota Asli) --}}
+                    <div class="admin-receipt-customer-bar">
+                        <div class="d-flex justify-content-between align-items-baseline gap-2">
+                            <div class="min-w-0">
+                                <span class="fw-semibold" id="notaCustomerName" style="color: var(--admin-text);">Pelanggan belum diisi</span>
+                                <span class="mx-1" style="color: var(--admin-border);">&bull;</span>
+                                <span id="notaCustomerPhone" style="color: var(--admin-muted);">-</span>
+                            </div>
+                            <span class="small fw-medium flex-shrink-0" id="notaMetaTag" style="color: var(--admin-muted); font-size: 0.74rem;">Walk-in &middot; Pick Up</span>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-medium mb-1">Catatan Pembayaran</label>
-                            <input type="text" name="initial_payment_notes" class="admin-input w-100" placeholder="Contoh: DP 50% BCA">
+                        <div class="mt-1 text-truncate d-none" id="notaAddressWrap" style="color: var(--admin-muted); font-size: 0.74rem;">
+                            <i class="bi bi-geo-alt me-1"></i><span id="notaAddressText"></span>
+                        </div>
+                        <div class="mt-1 d-none" id="notaDueWrap" style="color: var(--admin-muted); font-size: 0.74rem;">
+                            <i class="bi bi-clock me-1"></i>Estimasi: <span id="notaDueText"></span>
+                        </div>
+                        <div class="mt-1 d-none" id="notaNotesWrap" style="color: var(--admin-muted); font-size: 0.74rem;">
+                            <i class="bi bi-sticky me-1"></i><span id="notaNotesText"></span>
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-between fw-semibold p-2 rounded mb-3 small" style="background-color: var(--admin-danger-bg); color: var(--admin-danger-text);">
-                        <span>Sisa Tagihan</span>
-                        <span class="tabular-nums" id="summaryRemaining">Rp 0</span>
+                    {{-- Daftar Item Pesanan (Flat Hairline Rows + Collapsible Edit Drawer) --}}
+                    <div class="admin-receipt-items" id="receiptItemsContainer">
+                        <div id="emptyItemsState" class="py-4 text-center small" style="color: var(--admin-subtle);">
+                            Belum ada item dipilih. Klik <strong>Tambah</strong> pada tabel katalog di kiri.
+                        </div>
                     </div>
 
-                    <button type="submit" class="btn-admin-primary w-100 py-2">
-                        <i class="bi bi-check2"></i>
-                        <span>Simpan Pesanan</span>
-                    </button>
-                </x-admin.card>
+                    {{-- Kalkulasi Ledger --}}
+                    <div class="admin-receipt-ledger">
+                        <div class="admin-ledger-row">
+                            <span>Subtotal</span>
+                            <span class="fw-medium tabular-nums" id="summarySubtotal" style="color: var(--admin-text);">Rp 0</span>
+                        </div>
+                        <div class="admin-ledger-row">
+                            <label for="discountInput" class="mb-0">Diskon (Rp)</label>
+                            <input type="number" name="discount" id="discountInput" class="admin-input tabular-nums admin-ledger-inline-input" min="0" value="{{ old('discount', 0) }}">
+                        </div>
+                        <div class="admin-ledger-row mb-0">
+                            <span>Ongkos Kirim</span>
+                            <span class="fw-medium tabular-nums" id="summaryShipping" style="color: var(--admin-text);">Rp 0</span>
+                        </div>
+
+                        <div class="admin-receipt-grand-total">
+                            <span class="fw-semibold" style="font-size: 0.92rem;">Total Tagihan</span>
+                            <span class="fw-bold tabular-nums" id="summaryTotal" style="font-size: 1.28rem; letter-spacing: -0.02em; color: var(--admin-text);">Rp 0</span>
+                        </div>
+                    </div>
+
+                    {{-- Band Pembayaran Awal / DP (Warm Linen Separation) --}}
+                    <div class="admin-receipt-payment-band">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="admin-section-title mb-0">Pembayaran Awal / DP</span>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="admin-quick-pay-chip" id="btnPayHalf">DP 50%</button>
+                                <button type="button" class="admin-quick-pay-chip" id="btnPayFull">Lunas</button>
+                            </div>
+                        </div>
+
+                        <input type="hidden" name="initial_payment_method" id="initialPaymentMethodInput" value="{{ old('initial_payment_method', 'cash') }}">
+                        <div class="admin-pay-method-group mb-2" id="payMethodGroup">
+                            <button type="button" class="admin-pay-method-btn {{ old('initial_payment_method', 'cash') === 'cash' ? 'active' : '' }}" data-pay-method="cash">
+                                <i class="bi bi-cash"></i><span>Cash</span>
+                            </button>
+                            <button type="button" class="admin-pay-method-btn {{ old('initial_payment_method') === 'transfer' ? 'active' : '' }}" data-pay-method="transfer">
+                                <i class="bi bi-bank"></i><span>Transfer</span>
+                            </button>
+                            <button type="button" class="admin-pay-method-btn {{ old('initial_payment_method') === 'qris' ? 'active' : '' }}" data-pay-method="qris">
+                                <i class="bi bi-qr-code"></i><span>QRIS</span>
+                            </button>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label mb-1" style="font-size: 0.73rem; color: var(--admin-muted);">Nominal Diterima (Rp)</label>
+                                <input type="number" name="initial_payment_amount" id="initialPaymentInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('initial_payment_amount', 0) }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" style="font-size: 0.73rem; color: var(--admin-muted);">Catatan Pembayaran</label>
+                                <input type="text" name="initial_payment_notes" class="admin-input w-100" value="{{ old('initial_payment_notes') }}" placeholder="Contoh: DP 50% BCA">
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center px-2 py-2 rounded mb-3 small fw-semibold" id="remainingBanner" style="background-color: var(--admin-danger-bg); color: var(--admin-danger-text);">
+                            <span id="remainingLabelText">Sisa Tagihan</span>
+                            <span class="tabular-nums" id="summaryRemaining">Rp 0</span>
+                        </div>
+
+                        <button type="submit" class="btn-admin-primary w-100 py-2">
+                            <i class="bi bi-check2"></i>
+                            <span>Simpan Pesanan</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </form>
@@ -162,18 +241,39 @@
 <script>
     (function () {
         const catalog = @json($catalogItems);
+        const oldItems = @json(old('items', []));
+        const PAGE_SIZE = 5;
 
         let rowIdx = 0;
-        const searchInput = document.getElementById('productSearchInput');
-        const resultsBox = document.getElementById('productSearchResults');
-        const tbody = document.getElementById('posItemsBody');
-        const emptyRow = document.getElementById('emptyItemsRow');
+        let currentPage = 1;
+        let activeCategory = 'all';
+        let activeType = 'all';
+
+        const catalogSearchInput = document.getElementById('catalogSearchInput');
+        const catalogCategorySelect = document.getElementById('catalogCategorySelect');
+        const catalogTypeSelect = document.getElementById('catalogTypeSelect');
+        const catalogTbody = document.getElementById('catalogTbody');
+        const catalogTotalCount = document.getElementById('catalogTotalCount');
+        const catalogPageInfo = document.getElementById('catalogPageInfo');
+        const catalogPagination = document.getElementById('catalogPagination');
+
+        const receiptItemsContainer = document.getElementById('receiptItemsContainer');
+        const emptyItemsState = document.getElementById('emptyItemsState');
+
+        const channelSelect = document.getElementById('channelSelect');
+        const customerNameInput = document.getElementById('customerNameInput');
+        const customerPhoneInput = document.getElementById('customerPhoneInput');
         const deliverySelect = document.getElementById('deliveryMethodSelect');
+        const dueDateInput = document.getElementById('dueDateInput');
         const shippingCostBox = document.getElementById('shippingCostBox');
         const shippingAddressBox = document.getElementById('shippingAddressBox');
+        const notesColWrap = document.getElementById('notesColWrap');
         const shippingCostInput = document.getElementById('shippingCostInput');
+        const shippingAddressInput = document.getElementById('shippingAddressInput');
+        const generalNotesInput = document.getElementById('generalNotesInput');
         const discountInput = document.getElementById('discountInput');
         const initialPaymentInput = document.getElementById('initialPaymentInput');
+        const initialPaymentMethodInput = document.getElementById('initialPaymentMethodInput');
 
         function escapeHtml(str) {
             return String(str ?? '')
@@ -188,125 +288,426 @@
             return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, val));
         }
 
-        function renderSearch(term) {
-            const q = term.trim().toLowerCase();
-            const matches = catalog.filter(item =>
-                item.nama_produk.toLowerCase().includes(q) ||
-                (item.sku && item.sku.toLowerCase().includes(q))
-            ).slice(0, 12);
+        function autoGrowTextarea(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = el.scrollHeight + 'px';
+        }
 
-            resultsBox.innerHTML = '';
-            if (matches.length === 0) {
-                resultsBox.innerHTML = '<div class="list-group-item text-muted small">Item tidak ditemukan.</div>';
+        function renderCatalog() {
+            const q = (catalogSearchInput.value || '').trim().toLowerCase();
+            const filtered = catalog.filter(item => {
+                if (activeCategory !== 'all' && item.kategori !== activeCategory) return false;
+                if (activeType !== 'all' && item.type !== activeType) return false;
+                if (!q) return true;
+                return item.nama_produk.toLowerCase().includes(q)
+                    || (item.sku && item.sku.toLowerCase().includes(q))
+                    || (item.kategori && item.kategori.toLowerCase().includes(q));
+            });
+
+            const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = totalPages;
+            const start = (currentPage - 1) * PAGE_SIZE;
+            const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+            catalogTotalCount.textContent = filtered.length + ' item';
+            catalogPageInfo.textContent = filtered.length === 0
+                ? '0 item ditemukan'
+                : `Menampilkan ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} dari ${filtered.length} item`;
+
+            if (pageItems.length === 0) {
+                catalogTbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 small" style="color: var(--admin-subtle);">Produk atau jasa tidak ditemukan.</td></tr>';
             } else {
-                matches.forEach(item => {
+                catalogTbody.innerHTML = pageItems.map(item => {
                     const outOfStock = item.type === 'product' && Number(item.stock) <= 0;
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.disabled = outOfStock;
-                    btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center' + (outOfStock ? ' opacity-75' : '');
                     const badge = item.type === 'service'
                         ? '<span class="admin-badge admin-badge-neutral">Jasa</span>'
                         : (outOfStock
                             ? '<span class="admin-badge admin-badge-danger">Stok Habis</span>'
-                            : `<span class="admin-badge admin-badge-warning">Stok: ${Number(item.stock)}</span>`);
+                            : `<span class="admin-badge ${Number(item.stock) <= 5 ? 'admin-badge-danger' : 'admin-badge-warning'}">Stok: ${Number(item.stock)}</span>`);
                     const safeName = escapeHtml(item.nama_produk);
-                    const safeMeta = escapeHtml(item.sku || item.kategori || '');
-                    btn.innerHTML = `<div><div class="fw-semibold">${safeName}</div><small class="text-muted">${safeMeta}</small></div><div class="text-end">${badge}<div class="small fw-semibold tabular-nums mt-1">${formatRp(Number(item.harga || 0))}</div></div>`;
-                    if (!outOfStock) {
-                        btn.addEventListener('click', () => {
-                            addRow(item);
-                            searchInput.value = '';
-                            resultsBox.style.display = 'none';
-                        });
-                    }
-                    resultsBox.appendChild(btn);
-                });
+                    const safeMeta = escapeHtml((item.sku ? item.sku + ' • ' : '') + item.kategori);
+
+                    return `
+                        <tr>
+                            <td>
+                                <div class="fw-medium">${safeName}</div>
+                                <div class="small" style="color: var(--admin-subtle); font-size: 0.72rem;">${safeMeta}</div>
+                            </td>
+                            <td>${badge}</td>
+                            <td class="text-end fw-semibold tabular-nums">${formatRp(Number(item.harga || 0))}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn-admin-secondary btn-admin-sm" data-catalog-add="${Number(item.id)}" ${outOfStock ? 'disabled' : ''}>
+                                    <i class="bi bi-plus-lg"></i><span>Tambah</span>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
             }
-            resultsBox.style.display = 'block';
+
+            let pgHtml = `<button type="button" class="admin-pg-btn" data-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} aria-label="Sebelumnya"><i class="bi bi-chevron-left"></i></button>`;
+            for (let p = 1; p <= totalPages; p++) {
+                pgHtml += `<button type="button" class="admin-pg-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`;
+            }
+            pgHtml += `<button type="button" class="admin-pg-btn" data-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled' : ''} aria-label="Berikutnya"><i class="bi bi-chevron-right"></i></button>`;
+            catalogPagination.innerHTML = pgHtml;
         }
 
-        function addRow(item) {
-            emptyRow.style.display = 'none';
+        function addOrIncrementItem(item, preset) {
+            if (item.type === 'product' && Number(item.stock) <= 0 && !preset) {
+                return;
+            }
+
+            // Gabungkan qty barang fisik yang sama (hingga batas stok), kecuali saat restore old()
+            if (!preset && item.type === 'product') {
+                const existingLine = receiptItemsContainer.querySelector(`.admin-receipt-line[data-produk-id="${Number(item.id)}"]`);
+                if (existingLine) {
+                    const qtyInput = existingLine.querySelector('.row-qty');
+                    const curQty = parseInt(qtyInput.value || 1, 10);
+                    const maxStock = Number(item.stock);
+                    if (curQty < maxStock) {
+                        qtyInput.value = curQty + 1;
+                        syncLineView(existingLine, item);
+                        recalc();
+                    }
+                    existingLine.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    return;
+                }
+            }
+
+            emptyItemsState.classList.add('d-none');
             const idx = rowIdx++;
-            const tr = document.createElement('tr');
             const isProduct = item.type === 'product';
-            const unitHarga = Number(item.harga || 0);
+            const unitHarga = preset && preset.unit_price !== undefined && preset.unit_price !== null
+                ? Number(preset.unit_price)
+                : Number(item.harga || 0);
+            const initQty = preset && preset.quantity ? Number(preset.quantity) : 1;
+            const initNotes = preset && preset.notes ? escapeHtml(preset.notes) : '';
             const safeName = escapeHtml(item.nama_produk);
-            tr.innerHTML = `
-                <td>
-                    <input type="hidden" name="items[${idx}][produk_id]" value="${Number(item.id)}">
-                    <div class="fw-medium">${safeName}</div>
-                    <div class="small text-muted mb-1">${isProduct ? 'Barang Fisik (Stok: ' + Number(item.stock) + ')' : 'Jasa (Harga dapat disesuaikan)'}</div>
-                    <input type="text" name="items[${idx}][notes]" class="admin-input w-100" placeholder="Catatan/spesifikasi item (opsional)">
-                </td>
-                <td>
-                    <input type="number" name="items[${idx}][unit_price]" class="admin-input tabular-nums w-100 row-price" min="0" value="${unitHarga}" ${isProduct ? 'readonly' : ''} required>
-                </td>
-                <td>
-                    <input type="number" name="items[${idx}][quantity]" class="admin-input tabular-nums w-100 row-qty" min="1" ${isProduct ? 'max="' + Number(item.stock) + '"' : ''} value="1" required>
-                </td>
-                <td class="text-end fw-semibold tabular-nums row-subtotal">${formatRp(unitHarga)}</td>
-                <td class="text-end">
-                    <button type="button" class="btn-admin-danger btn-admin-sm remove-row" aria-label="Hapus item"><i class="bi bi-trash"></i></button>
-                </td>
+            const unitLabel = isProduct ? 'pcs' : 'satuan';
+            const maxAttr = isProduct ? `max="${Number(item.stock)}"` : '';
+
+            const line = document.createElement('div');
+            line.className = 'admin-receipt-line';
+            line.dataset.produkId = Number(item.id);
+            line.dataset.itemType = item.type;
+            line.dataset.unitLabel = unitLabel;
+            line.dataset.maxStock = Number(item.stock);
+
+            line.innerHTML = `
+                <input type="hidden" name="items[${idx}][produk_id]" value="${Number(item.id)}">
+
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div class="fw-semibold" style="font-size: 0.85rem; color: var(--admin-text); line-height: 1.35;">${safeName}</div>
+                    <div class="d-inline-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button" class="admin-receipt-icon-btn toggle-edit-drawer" title="${isProduct ? 'Tambah / ubah catatan' : 'Ubah harga / catatan'}">
+                            <i class="bi bi-pencil-square"></i>
+                        </button>
+                        <button type="button" class="admin-receipt-icon-btn danger remove-row" title="Hapus item" aria-label="Hapus item">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="admin-receipt-meta-row">
+                    <span class="tabular-nums meta-unit-price">${formatRp(unitHarga)} / ${unitLabel}</span>
+                    <span class="meta-note-sep ${initNotes ? '' : 'd-none'}" style="color: var(--admin-border);">&bull;</span>
+                    <span class="text-truncate meta-note-text ${initNotes ? '' : 'd-none'}" style="color: var(--admin-subtle);">${initNotes}</span>
+                </div>
+
+                <div class="admin-receipt-bottom-row">
+                    <div class="admin-receipt-stepper">
+                        <button type="button" class="qty-dec" aria-label="Kurangi">-</button>
+                        <input type="number" name="items[${idx}][quantity]" class="tabular-nums row-qty" min="1" ${maxAttr} value="${initQty}" required>
+                        <button type="button" class="qty-inc" aria-label="Tambah">+</button>
+                    </div>
+                    <div class="fw-bold tabular-nums row-subtotal" style="font-size: 0.9rem; color: var(--admin-text);">${formatRp(unitHarga * initQty)}</div>
+                </div>
+
+                <div class="admin-receipt-edit-drawer d-none">
+                    <div class="row g-2">
+                        ${isProduct ? `
+                            <input type="hidden" name="items[${idx}][unit_price]" class="row-price" value="${unitHarga}">
+                            <div class="col-12">
+                                <label class="form-label mb-1" style="font-size: 0.72rem; color: var(--admin-muted);">Catatan Item (Opsional)</label>
+                                <input type="text" name="items[${idx}][notes]" class="admin-input w-100 row-notes" style="padding: 0.35rem 0.6rem; font-size: 0.78rem;" value="${initNotes}" placeholder="Catatan tambahan item...">
+                            </div>
+                        ` : `
+                            <div class="col-5">
+                                <label class="form-label mb-1" style="font-size: 0.72rem; color: var(--admin-muted);">Harga Satuan (Rp)</label>
+                                <input type="number" name="items[${idx}][unit_price]" class="admin-input tabular-nums w-100 row-price" style="padding: 0.35rem 0.6rem; font-size: 0.78rem;" min="0" value="${unitHarga}" required>
+                            </div>
+                            <div class="col-7">
+                                <label class="form-label mb-1" style="font-size: 0.72rem; color: var(--admin-muted);">Catatan / Spesifikasi</label>
+                                <input type="text" name="items[${idx}][notes]" class="admin-input w-100 row-notes" style="padding: 0.35rem 0.6rem; font-size: 0.78rem;" value="${initNotes}" placeholder="Contoh: 4x1m mata ayam">
+                            </div>
+                        `}
+                    </div>
+                    <div class="text-end mt-2">
+                        <button type="button" class="btn-admin-secondary btn-admin-sm close-edit-drawer">
+                            <i class="bi bi-check2"></i><span>Selesai</span>
+                        </button>
+                    </div>
+                </div>
             `;
-            tbody.appendChild(tr);
-            tr.querySelector('.row-price').addEventListener('input', recalc);
-            tr.querySelector('.row-qty').addEventListener('input', recalc);
-            tr.querySelector('.remove-row').addEventListener('click', () => {
-                tr.remove();
-                if (tbody.querySelectorAll('tr:not(#emptyItemsRow)').length === 0) {
-                    emptyRow.style.display = '';
+
+            receiptItemsContainer.appendChild(line);
+
+            const qtyInput = line.querySelector('.row-qty');
+            const decBtn = line.querySelector('.qty-dec');
+            const incBtn = line.querySelector('.qty-inc');
+            const priceInput = line.querySelector('.row-price');
+            const notesInput = line.querySelector('.row-notes');
+            const drawer = line.querySelector('.admin-receipt-edit-drawer');
+            const toggleBtn = line.querySelector('.toggle-edit-drawer');
+
+            function syncDecState() {
+                decBtn.disabled = parseInt(qtyInput.value || 1, 10) <= 1;
+            }
+
+            decBtn.addEventListener('click', () => {
+                qtyInput.value = Math.max(1, parseInt(qtyInput.value || 1, 10) - 1);
+                syncDecState();
+                syncLineView(line);
+                recalc();
+            });
+
+            incBtn.addEventListener('click', () => {
+                const next = parseInt(qtyInput.value || 1, 10) + 1;
+                qtyInput.value = isProduct ? Math.min(Number(item.stock), next) : next;
+                syncDecState();
+                syncLineView(line);
+                recalc();
+            });
+
+            qtyInput.addEventListener('input', () => {
+                syncDecState();
+                syncLineView(line);
+                recalc();
+            });
+
+            priceInput.addEventListener('input', () => {
+                syncLineView(line);
+                recalc();
+            });
+
+            notesInput.addEventListener('input', () => {
+                syncLineView(line);
+            });
+
+            toggleBtn.addEventListener('click', () => {
+                const isOpen = !drawer.classList.contains('d-none');
+                drawer.classList.toggle('d-none', isOpen);
+                toggleBtn.classList.toggle('active', !isOpen);
+            });
+
+            line.querySelector('.close-edit-drawer').addEventListener('click', () => {
+                drawer.classList.add('d-none');
+                toggleBtn.classList.remove('active');
+            });
+
+            line.querySelector('.remove-row').addEventListener('click', () => {
+                line.remove();
+                if (receiptItemsContainer.querySelectorAll('.admin-receipt-line').length === 0) {
+                    emptyItemsState.classList.remove('d-none');
                 }
                 recalc();
             });
+
+            syncDecState();
             recalc();
+        }
+
+        function syncLineView(line) {
+            const price = Math.max(0, parseInt(line.querySelector('.row-price').value || 0, 10));
+            const qty = Math.max(1, parseInt(line.querySelector('.row-qty').value || 1, 10));
+            const notes = (line.querySelector('.row-notes').value || '').trim();
+            const unitLabel = line.dataset.unitLabel || 'pcs';
+
+            line.querySelector('.meta-unit-price').textContent = `${formatRp(price)} / ${unitLabel}`;
+            line.querySelector('.row-subtotal').textContent = formatRp(price * qty);
+
+            const sep = line.querySelector('.meta-note-sep');
+            const noteEl = line.querySelector('.meta-note-text');
+            if (notes) {
+                noteEl.textContent = notes;
+                sep.classList.remove('d-none');
+                noteEl.classList.remove('d-none');
+            } else {
+                sep.classList.add('d-none');
+                noteEl.classList.add('d-none');
+            }
+        }
+
+        function syncNotaCustomer() {
+            const nameVal = (customerNameInput.value || '').trim();
+            const phoneVal = (customerPhoneInput.value || '').trim();
+            const chLabel = channelSelect.value === 'whatsapp' ? 'WhatsApp' : 'Walk-in';
+            const isDelivery = deliverySelect.value === 'delivery';
+            const addrVal = (shippingAddressInput.value || '').trim();
+            const dueVal = (dueDateInput.value || '').trim();
+            const notesVal = (generalNotesInput.value || '').trim();
+
+            document.getElementById('notaCustomerName').textContent = nameVal || 'Pelanggan belum diisi';
+            document.getElementById('notaCustomerPhone').textContent = phoneVal || '-';
+            document.getElementById('notaMetaTag').textContent = `${chLabel} · ${isDelivery ? 'Diantar' : 'Pick Up'}`;
+
+            const addrWrap = document.getElementById('notaAddressWrap');
+            if (isDelivery && addrVal) {
+                document.getElementById('notaAddressText').textContent = addrVal;
+                addrWrap.classList.remove('d-none');
+            } else {
+                addrWrap.classList.add('d-none');
+            }
+
+            const dueWrap = document.getElementById('notaDueWrap');
+            if (dueVal) {
+                document.getElementById('notaDueText').textContent = dueVal.replace('T', ' ');
+                dueWrap.classList.remove('d-none');
+            } else {
+                dueWrap.classList.add('d-none');
+            }
+
+            const notesWrap = document.getElementById('notaNotesWrap');
+            if (notesVal) {
+                document.getElementById('notaNotesText').textContent = notesVal;
+                notesWrap.classList.remove('d-none');
+            } else {
+                notesWrap.classList.add('d-none');
+            }
         }
 
         function recalc() {
             let subtotal = 0;
-            tbody.querySelectorAll('tr:not(#emptyItemsRow)').forEach(tr => {
-                const price = parseInt(tr.querySelector('.row-price').value || 0, 10);
-                const qty = parseInt(tr.querySelector('.row-qty').value || 0, 10);
-                const line = Math.max(0, price * qty);
-                tr.querySelector('.row-subtotal').textContent = formatRp(line);
-                subtotal += line;
+            const lines = receiptItemsContainer.querySelectorAll('.admin-receipt-line');
+            lines.forEach(line => {
+                const price = Math.max(0, parseInt(line.querySelector('.row-price').value || 0, 10));
+                const qty = Math.max(1, parseInt(line.querySelector('.row-qty').value || 1, 10));
+                subtotal += price * qty;
             });
 
-            const discount = parseInt(discountInput.value || 0, 10);
+            document.getElementById('notaItemCountBadge').textContent = lines.length + ' item';
+
+            const discount = Math.max(0, parseInt(discountInput.value || 0, 10));
             const isDelivery = deliverySelect.value === 'delivery';
-            const shipping = isDelivery ? parseInt(shippingCostInput.value || 0, 10) : 0;
+            const shipping = isDelivery ? Math.max(0, parseInt(shippingCostInput.value || 0, 10)) : 0;
             const total = Math.max(0, subtotal - discount + shipping);
-            const paid = parseInt(initialPaymentInput.value || 0, 10);
+            const paid = Math.max(0, parseInt(initialPaymentInput.value || 0, 10));
             const remaining = Math.max(0, total - paid);
 
             document.getElementById('summarySubtotal').textContent = formatRp(subtotal);
             document.getElementById('summaryShipping').textContent = formatRp(shipping);
             document.getElementById('summaryTotal').textContent = formatRp(total);
             document.getElementById('summaryRemaining').textContent = formatRp(remaining);
+
+            const banner = document.getElementById('remainingBanner');
+            const labelText = document.getElementById('remainingLabelText');
+            if (total > 0 && remaining === 0) {
+                banner.style.backgroundColor = 'var(--admin-success-bg)';
+                banner.style.color = 'var(--admin-success-text)';
+                labelText.textContent = 'Status Pembayaran (Lunas)';
+            } else {
+                banner.style.backgroundColor = 'var(--admin-danger-bg)';
+                banner.style.color = 'var(--admin-danger-text)';
+                labelText.textContent = 'Sisa Tagihan';
+            }
+
+            return total;
         }
 
         function toggleDelivery() {
             const isDelivery = deliverySelect.value === 'delivery';
-            shippingCostBox.style.display = isDelivery ? '' : 'none';
-            shippingAddressBox.style.display = isDelivery ? '' : 'none';
+            shippingCostBox.classList.toggle('d-none', !isDelivery);
+            shippingAddressBox.classList.toggle('d-none', !isDelivery);
+            notesColWrap.classList.toggle('col-md-6', isDelivery);
+            notesColWrap.classList.toggle('col-12', !isDelivery);
+            shippingAddressInput.required = isDelivery;
+            if (isDelivery) autoGrowTextarea(shippingAddressInput);
+            syncNotaCustomer();
             recalc();
         }
 
-        searchInput.addEventListener('focus', () => renderSearch(searchInput.value));
-        searchInput.addEventListener('input', () => renderSearch(searchInput.value));
+        // Catalog table & pagination events
         document.addEventListener('click', (e) => {
-            if (!searchInput.contains(e.target) && !resultsBox.contains(e.target)) {
-                resultsBox.style.display = 'none';
+            const addBtn = e.target.closest('[data-catalog-add]');
+            if (addBtn && !addBtn.disabled) {
+                const id = Number(addBtn.getAttribute('data-catalog-add'));
+                const item = catalog.find(p => Number(p.id) === id);
+                if (item) addOrIncrementItem(item);
+            }
+
+            const pgBtn = e.target.closest('#catalogPagination [data-page]');
+            if (pgBtn && !pgBtn.disabled) {
+                currentPage = Number(pgBtn.getAttribute('data-page'));
+                renderCatalog();
+            }
+
+            const methodBtn = e.target.closest('#payMethodGroup [data-pay-method]');
+            if (methodBtn) {
+                document.querySelectorAll('#payMethodGroup .admin-pay-method-btn').forEach(b => b.classList.remove('active'));
+                methodBtn.classList.add('active');
+                initialPaymentMethodInput.value = methodBtn.getAttribute('data-pay-method');
             }
         });
+
+        catalogSearchInput.addEventListener('input', () => {
+            currentPage = 1;
+            renderCatalog();
+        });
+
+        catalogCategorySelect.addEventListener('change', function () {
+            activeCategory = this.value || 'all';
+            currentPage = 1;
+            renderCatalog();
+        });
+
+        catalogTypeSelect.addEventListener('change', function () {
+            activeType = this.value || 'all';
+            currentPage = 1;
+            renderCatalog();
+        });
+
+        document.querySelectorAll('.admin-auto-grow-textarea').forEach(ta => {
+            ta.addEventListener('input', () => autoGrowTextarea(ta));
+            autoGrowTextarea(ta);
+        });
+
+        [channelSelect, customerNameInput, customerPhoneInput, dueDateInput, shippingAddressInput, generalNotesInput]
+            .forEach(el => {
+                if (el) {
+                    el.addEventListener('input', syncNotaCustomer);
+                    el.addEventListener('change', syncNotaCustomer);
+                }
+            });
 
         deliverySelect.addEventListener('change', toggleDelivery);
         shippingCostInput.addEventListener('input', recalc);
         discountInput.addEventListener('input', recalc);
         initialPaymentInput.addEventListener('input', recalc);
+
+        document.getElementById('btnPayHalf').addEventListener('click', () => {
+            initialPaymentInput.value = Math.round(recalc() / 2);
+            recalc();
+        });
+
+        document.getElementById('btnPayFull').addEventListener('click', () => {
+            initialPaymentInput.value = recalc();
+            recalc();
+        });
+
+        // Restore old items jika validasi gagal
+        if (Array.isArray(oldItems) && oldItems.length > 0) {
+            oldItems.forEach(oldRow => {
+                const item = catalog.find(p => Number(p.id) === Number(oldRow.produk_id));
+                if (item) addOrIncrementItem(item, oldRow);
+            });
+        }
+
+        renderCatalog();
         toggleDelivery();
+        syncNotaCustomer();
+        recalc();
     })();
 </script>
 @endpush

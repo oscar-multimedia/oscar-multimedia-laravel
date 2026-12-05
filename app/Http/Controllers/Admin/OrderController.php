@@ -32,10 +32,12 @@ class OrderController extends Controller
             'type' => $p->type,
             'harga' => $p->harga,
             'stock' => $p->stock,
-            'kategori' => $p->kategori?->nama_kategori ?? '',
+            'kategori' => $p->kategori?->nama_kategori ?? 'Lainnya',
         ])->values();
 
-        return view('admin.orders.create', compact('produks', 'catalogItems'));
+        $catalogCategories = $catalogItems->pluck('kategori')->filter()->unique()->values();
+
+        return view('admin.orders.create', compact('produks', 'catalogItems', 'catalogCategories'));
     }
 
     public function store(Request $request, AdminOrderService $service)

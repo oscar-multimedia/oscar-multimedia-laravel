@@ -390,6 +390,300 @@ body.admin-body {
     border: 1px solid #f0dc9e;
 }
 
+/* ==================== POS Order Create (Catalog Table + Receipt Nota) ==================== */
+.admin-auto-grow-textarea {
+    resize: none;
+    overflow-y: hidden;
+    min-height: 35px;
+    line-height: 1.45;
+}
+
+.admin-catalog-footer {
+    padding: 0.65rem 1rem;
+    border-top: 1px solid var(--admin-border);
+    background-color: var(--admin-bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.admin-pg-btn {
+    border: 1px solid var(--admin-border);
+    background: var(--admin-surface);
+    color: var(--admin-text);
+    border-radius: 6px;
+    padding: 0.22rem 0.6rem;
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
+.admin-pg-btn:hover:not(:disabled):not(.active) {
+    background-color: var(--admin-sidebar-hover);
+}
+
+.admin-pg-btn.active {
+    background-color: var(--admin-gold);
+    border-color: var(--admin-gold-hover);
+    font-weight: 600;
+}
+
+.admin-pg-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.admin-receipt-card {
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(37, 35, 33, 0.06), 0 1px 3px rgba(37, 35, 33, 0.04);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+}
+
+.admin-receipt-header {
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid var(--admin-divider);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
+.admin-receipt-customer-bar {
+    padding: 0.75rem 1.25rem;
+    background-color: var(--admin-sidebar);
+    border-bottom: 1px dashed var(--admin-border);
+    font-size: 0.78rem;
+    flex-shrink: 0;
+}
+
+.admin-receipt-items {
+    padding: 0 1.25rem;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    min-height: 120px;
+}
+
+.admin-receipt-line {
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--admin-divider);
+}
+
+.admin-receipt-line:last-child {
+    border-bottom: 0;
+}
+
+.admin-receipt-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    color: var(--admin-muted);
+}
+
+.admin-receipt-icon-btn {
+    border: 0;
+    background: transparent;
+    color: var(--admin-subtle);
+    padding: 0.18rem 0.34rem;
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1;
+    font-size: 0.82rem;
+}
+
+.admin-receipt-icon-btn:hover {
+    background: var(--admin-bg);
+    color: var(--admin-text);
+}
+
+.admin-receipt-icon-btn.active {
+    background: var(--admin-gold-soft);
+    color: var(--admin-gold-text);
+}
+
+.admin-receipt-icon-btn.danger:hover {
+    background: var(--admin-danger-bg);
+    color: var(--admin-danger-text);
+}
+
+.admin-receipt-bottom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.55rem;
+}
+
+.admin-receipt-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--admin-border);
+    border-radius: 6px;
+    background: var(--admin-surface);
+    overflow: hidden;
+    height: 28px;
+}
+
+.admin-receipt-stepper button {
+    border: 0;
+    background: var(--admin-table-head);
+    color: var(--admin-text);
+    width: 26px;
+    height: 28px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.admin-receipt-stepper button:hover:not(:disabled) {
+    background: var(--admin-sidebar-hover);
+}
+
+.admin-receipt-stepper button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.admin-receipt-stepper input {
+    width: 38px;
+    height: 28px;
+    border: 0;
+    border-left: 1px solid var(--admin-divider);
+    border-right: 1px solid var(--admin-divider);
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--admin-text);
+    padding: 0 2px;
+    background: var(--admin-surface);
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.admin-receipt-stepper input::-webkit-outer-spin-button,
+.admin-receipt-stepper input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.admin-receipt-stepper input:focus {
+    outline: none;
+}
+
+.admin-receipt-edit-drawer {
+    margin-top: 0.65rem;
+    padding: 0.7rem 0.8rem;
+    background-color: var(--admin-sidebar);
+    border: 1px solid var(--admin-border);
+    border-radius: 6px;
+}
+
+.admin-receipt-ledger {
+    padding: 0.95rem 1.25rem;
+    border-top: 1px solid var(--admin-border);
+    background-color: var(--admin-surface);
+    flex-shrink: 0;
+}
+
+.admin-ledger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.8125rem;
+    margin-bottom: 0.55rem;
+    color: var(--admin-muted);
+}
+
+.admin-ledger-inline-input {
+    width: 120px;
+    text-align: right;
+    padding: 0.25rem 0.55rem !important;
+    font-size: 0.8rem !important;
+}
+
+.admin-receipt-grand-total {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-top: 0.7rem;
+    margin-top: 0.45rem;
+    border-top: 1px solid var(--admin-divider);
+}
+
+.admin-receipt-payment-band {
+    padding: 1rem 1.25rem 1.15rem;
+    background-color: var(--admin-sidebar);
+    border-top: 1px solid var(--admin-border);
+    flex-shrink: 0;
+}
+
+.admin-pay-method-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+}
+
+.admin-pay-method-btn {
+    border: 1px solid var(--admin-border);
+    background: var(--admin-surface);
+    color: var(--admin-muted);
+    border-radius: 6px;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.76rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.admin-pay-method-btn:hover {
+    background-color: var(--admin-sidebar-hover);
+    color: var(--admin-text);
+}
+
+.admin-pay-method-btn.active {
+    background-color: var(--admin-gold-soft);
+    border-color: var(--admin-gold-accent);
+    color: var(--admin-gold-text);
+    font-weight: 600;
+}
+
+.admin-quick-pay-chip {
+    border: 1px solid var(--admin-border);
+    background: var(--admin-surface);
+    color: var(--admin-muted);
+    border-radius: 4px;
+    padding: 0.14rem 0.48rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.admin-quick-pay-chip:hover {
+    background: var(--admin-gold-soft);
+    border-color: var(--admin-gold-accent);
+    color: var(--admin-gold-text);
+}
+
 .btn-admin-sm {
     padding: 0.25rem 0.55rem !important;
     font-size: 0.75rem !important;
