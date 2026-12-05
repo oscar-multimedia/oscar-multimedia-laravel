@@ -301,3 +301,80 @@ test('kontak inline errors render correctly and order create renders client vali
         ->assertSee('data-digits-only', false)
         ->assertSee('posClientErrorBox', false);
 });
+
+test('admin can edit order customer info including phone recovery, validates inputs, blocks cancelled orders, and renders copy receipt action', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $produk = Produk::create([
+        'nama_produk' => 'Cetak Stiker A3',
+        'kategori_id' => $kat->id,
+        'type' => 'service',
+        'harga' => 20000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    // Buat order awal tanpa nomor WA (human error scenario)
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Rina',
+        'customer_phone' => null,
+        'delivery_method' => 'delivery',
+        'shipping_address' => 'Jl. Merpati No. 1',
+        'items' => [
+            ['produk_id' => $produk->id, 'quantity' => 2],
+        ],
+    ])->assertRedirect();
+
+    $order = Order::latest('id')->firstOrFail();
+
+    // Show page renders edit modal + copy WA nota button even without customer_phone
+    $this->actingAs($admin)
+        ->get(route('admin.orders.show', $order))
+        ->assertOk()
+        ->assertSee('id="editCustomerModal"', false)
+        ->assertSee('id="copyWaNotaBtn"', false)
+        ->assertSee('id="waNotaPayload"', false);
+
+    // Invalid phone letters & missing address for delivery rejected
+    $this->actingAs($admin)->patch(route('admin.orders.customer.update', $order), [
+        'customer_name' => 'Rina Permata',
+        'customer_phone' => '08abc123',
+        'shipping_address' => '   ',
+    ])->assertStatus(302)->assertSessionHasErrors(['customer_phone', 'shipping_address']);
+
+    expect(session('errors')->first('customer_phone'))->toBe('No. WhatsApp / HP harus berupa angka saja (8–15 digit).')
+        ->and(session('errors')->first('shipping_address'))->toBe('Alamat pengiriman wajib diisi jika metode pengambilan Diantar.');
+
+    // Valid edit succeeds and updates WA summary URL
+    $this->actingAs($admin)->patch(route('admin.orders.customer.update', $order), [
+        'customer_name' => 'Rina Permata',
+        'customer_phone' => '081298765432',
+        'shipping_address' => 'Jl. Elang No. 8',
+        'notes' => 'Tolong kabari sebelum kurir berangkat',
+    ])->assertRedirect(route('admin.orders.show', $order));
+
+    $order->refresh();
+    expect($order->customer_name)->toBe('Rina Permata')
+        ->and($order->customer_phone)->toBe('081298765432')
+        ->and($order->shipping_address)->toBe('Jl. Elang No. 8')
+        ->and($order->notes)->toBe('Tolong kabari sebelum kurir berangkat')
+        ->and($order->whatsappSummaryUrl())->toContain('https://wa.me/6281298765432')
+        ->and($order->whatsappSummaryText())->toContain($order->order_number);
+
+    // Cancelled order rejects customer edits and hides edit modal
+    $this->actingAs($admin)->post(route('admin.orders.cancel', $order), [
+        'reason' => 'Batal pesan',
+    ])->assertRedirect();
+
+    $this->actingAs($admin)->patch(route('admin.orders.customer.update', $order), [
+        'customer_name' => 'Rina Baru',
+        'customer_phone' => '081234567890',
+        'shipping_address' => 'Jl. Elang No. 8',
+    ])->assertStatus(302)->assertSessionHasErrors('customer');
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.show', $order))
+        ->assertOk()
+        ->assertDontSee('id="editCustomerModal"', false);
+});

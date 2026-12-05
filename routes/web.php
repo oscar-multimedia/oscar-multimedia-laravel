@@ -68,6 +68,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/orders/create', [AdminOrderController::class, 'create'])->name('admin.orders.create');
     Route::post('/admin/orders', [AdminOrderController::class, 'store'])->name('admin.orders.store');
     Route::get('/admin/orders/{order}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
+    Route::patch('/admin/orders/{order}/customer', [AdminOrderController::class, 'updateCustomer'])->name('admin.orders.customer.update');
     Route::post('/admin/orders/{order}/payments', [AdminOrderController::class, 'storePayment'])->name('admin.orders.payments.store');
     Route::patch('/admin/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('admin.orders.status');
     Route::post('/admin/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('admin.orders.cancel');

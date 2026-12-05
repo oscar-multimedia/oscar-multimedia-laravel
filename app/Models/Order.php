@@ -71,17 +71,26 @@ class Order extends Model
         return $this->delivery_method === 'delivery';
     }
 
-    public function whatsappSummaryUrl(): ?string
+    private function formattedWhatsappPhone(): ?string
     {
         if (empty($this->customer_phone)) {
             return null;
         }
 
         $phone = preg_replace('/\D+/', '', $this->customer_phone);
+        if ($phone === '') {
+            return null;
+        }
+
         if (str_starts_with($phone, '0')) {
             $phone = '62' . substr($phone, 1);
         }
 
+        return $phone;
+    }
+
+    public function whatsappSummaryText(): string
+    {
         $lines = [
             "*NOTA PESANAN OSCAR MULTIMEDIA*",
             "No. Order: *{$this->order_number}*",
@@ -100,18 +109,24 @@ class Order extends Model
         $lines[] = "Sudah Dibayar: Rp " . number_format($this->paid_amount, 0, ',', '.');
         $lines[] = "Sisa Tagihan: *Rp " . number_format($this->remaining_amount, 0, ',', '.') . "*";
 
-        return 'https://wa.me/' . $phone . '?text=' . urlencode(implode("\n", $lines));
+        return implode("\n", $lines);
+    }
+
+    public function whatsappSummaryUrl(): ?string
+    {
+        $phone = $this->formattedWhatsappPhone();
+        if (! $phone) {
+            return null;
+        }
+
+        return 'https://wa.me/' . $phone . '?text=' . urlencode($this->whatsappSummaryText());
     }
 
     public function whatsappReadyUrl(): ?string
     {
-        if (empty($this->customer_phone)) {
+        $phone = $this->formattedWhatsappPhone();
+        if (! $phone) {
             return null;
-        }
-
-        $phone = preg_replace('/\D+/', '', $this->customer_phone);
-        if (str_starts_with($phone, '0')) {
-            $phone = '62' . substr($phone, 1);
         }
 
         $actionText = $this->isPickup()

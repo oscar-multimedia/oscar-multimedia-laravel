@@ -20,6 +20,10 @@
                     <span>Kabari Siap</span>
                 </a>
             @endif
+            <button type="button" id="copyWaNotaBtn" class="btn-admin-secondary" title="Salin teks nota WhatsApp ke clipboard">
+                <i class="bi bi-clipboard"></i>
+                <span>Salin Teks Nota</span>
+            </button>
             <a href="{{ route('admin.orders.receipt', $order) }}" target="_blank" class="btn-admin-primary">
                 <i class="bi bi-printer"></i>
                 <span>Cetak Nota</span>
@@ -149,8 +153,25 @@
 
         <div class="col-lg-4 d-flex flex-column gap-4">
             <x-admin.card title="Informasi Pelanggan">
+                @if($order->status !== 'cancelled')
+                    <x-slot:headerActions>
+                        <button type="button"
+                                class="btn-admin-secondary py-1 px-2"
+                                style="font-size: 0.78rem;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#editCustomerModal">
+                            <i class="bi bi-pencil-square"></i>
+                            <span>Edit</span>
+                        </button>
+                    </x-slot:headerActions>
+                @endif
                 <div class="d-flex flex-column gap-2 small">
                     <div><span style="color: var(--admin-muted);">Pelanggan:</span> <strong>{{ $order->customer_name }}</strong> ({{ $order->customer_phone ?: '-' }})</div>
+                    @if(empty($order->customer_phone) && $order->status !== 'cancelled')
+                        <div class="rounded px-2 py-1" style="background-color: var(--admin-bg); color: var(--admin-muted); font-size: 0.74rem;">
+                            Nomor WA belum diisi. Klik <strong>Edit</strong> untuk menambahkan agar bisa kirim nota langsung ke WA, atau pakai <strong>Salin Teks Nota</strong>.
+                        </div>
+                    @endif
                     <div><span style="color: var(--admin-muted);">Sumber:</span> {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }}</div>
                     <div><span style="color: var(--admin-muted);">Pengambilan:</span> {{ $order->isPickup() ? 'Pick Up di Toko' : 'Diantar' }}</div>
                     @if($order->isDelivery() && $order->shipping_address)
@@ -261,4 +282,150 @@
             @endif
         </div>
     </div>
+
+    @if($order->status !== 'cancelled')
+        <x-admin.modal id="editCustomerModal" title="Edit Informasi Pelanggan" size="md" formId="editCustomerForm" submitLabel="Simpan Perubahan">
+            <form id="editCustomerForm" action="{{ route('admin.orders.customer.update', $order) }}" method="POST" class="d-flex flex-column gap-3">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="_customer_edit" value="1">
+                <div>
+                    <label for="editCustomerName" class="form-label small fw-medium mb-1">Nama Pelanggan <span class="text-danger">*</span></label>
+                    <input type="text"
+                           id="editCustomerName"
+                           name="customer_name"
+                           class="admin-input w-100 @if(old('_customer_edit')) @error('customer_name') is-invalid @enderror @endif"
+                           value="{{ old('_customer_edit') ? old('customer_name', $order->customer_name) : $order->customer_name }}"
+                           required
+                           minlength="2"
+                           maxlength="100"
+                           placeholder="Nama pembeli / instansi">
+                    @if(old('_customer_edit'))
+                        @error('customer_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    @endif
+                </div>
+
+                <div>
+                    <label for="editCustomerPhone" class="form-label small fw-medium mb-1">No. WhatsApp / HP</label>
+                    <input type="tel"
+                           id="editCustomerPhone"
+                           name="customer_phone"
+                           class="admin-input w-100 @if(old('_customer_edit')) @error('customer_phone') is-invalid @enderror @endif"
+                           value="{{ old('_customer_edit') ? old('customer_phone', $order->customer_phone) : $order->customer_phone }}"
+                           inputmode="numeric"
+                           data-digits-only
+                           maxlength="15"
+                           placeholder="Contoh: 081234567890 (hanya angka)">
+                    <div class="form-text" style="font-size: 0.74rem; color: var(--admin-muted);">Kosongkan jika tidak ada. Hanya angka 8–15 digit.</div>
+                    @if(old('_customer_edit'))
+                        @error('customer_phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    @endif
+                </div>
+
+                @if($order->isDelivery())
+                    <div>
+                        <label for="editShippingAddress" class="form-label small fw-medium mb-1">Alamat Pengiriman <span class="text-danger">*</span></label>
+                        <textarea id="editShippingAddress"
+                                  name="shipping_address"
+                                  rows="2"
+                                  required
+                                  maxlength="1000"
+                                  class="admin-input w-100 @if(old('_customer_edit')) @error('shipping_address') is-invalid @enderror @endif"
+                                  placeholder="Alamat lengkap pengiriman">{{ old('_customer_edit') ? old('shipping_address', $order->shipping_address) : $order->shipping_address }}</textarea>
+                        @if(old('_customer_edit'))
+                            @error('shipping_address')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        @endif
+                    </div>
+                @endif
+
+                <div>
+                    <label for="editOrderNotes" class="form-label small fw-medium mb-1">Catatan Pesanan</label>
+                    <textarea id="editOrderNotes"
+                              name="notes"
+                              rows="2"
+                              maxlength="1000"
+                              class="admin-input w-100 @if(old('_customer_edit')) @error('notes') is-invalid @enderror @endif"
+                              placeholder="Catatan tambahan pesanan (opsional)">{{ old('_customer_edit') ? old('notes', $order->notes) : $order->notes }}</textarea>
+                    @if(old('_customer_edit'))
+                        @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    @endif
+                </div>
+            </form>
+        </x-admin.modal>
+    @endif
+
+    <script type="application/json" id="waNotaPayload">@json($order->whatsappSummaryText())</script>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const copyBtn = document.getElementById('copyWaNotaBtn');
+        const payloadEl = document.getElementById('waNotaPayload');
+        if (copyBtn && payloadEl) {
+            const defaultHtml = copyBtn.innerHTML;
+            copyBtn.addEventListener('click', async function () {
+                let text = '';
+                try {
+                    text = JSON.parse(payloadEl.textContent || '""');
+                } catch (_) {
+                    text = '';
+                }
+                if (!text) return;
+
+                let copied = false;
+                if (navigator.clipboard && window.isSecureContext) {
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        copied = true;
+                    } catch (_) {
+                        copied = false;
+                    }
+                }
+
+                if (!copied) {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try {
+                        copied = document.execCommand('copy');
+                    } catch (_) {
+                        copied = false;
+                    }
+                    document.body.removeChild(ta);
+                }
+
+                if (copied) {
+                    copyBtn.innerHTML = '<i class="bi bi-check2" style="color: var(--admin-success-text);"></i><span>Tersalin!</span>';
+                    setTimeout(() => {
+                        copyBtn.innerHTML = defaultHtml;
+                    }, 2000);
+
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'success',
+                            title: 'Teks nota berhasil disalin.',
+                            showConfirmButton: false,
+                            timer: 2000,
+                            timerProgressBar: true
+                        });
+                    }
+                }
+            });
+        }
+
+        @if(old('_customer_edit') && $errors->any())
+            const editModalEl = document.getElementById('editCustomerModal');
+            if (editModalEl && typeof bootstrap !== 'undefined') {
+                bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+            }
+        @endif
+    })();
+</script>
+@endpush
