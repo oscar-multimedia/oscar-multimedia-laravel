@@ -148,7 +148,10 @@
                         <span class="tabular-nums" id="summaryRemaining">Rp 0</span>
                     </div>
 
-                    <button type="submit" class="btn-admin-primary w-100 py-2">Simpan Pesanan</button>
+                    <button type="submit" class="btn-admin-primary w-100 py-2">
+                        <i class="bi bi-check2"></i>
+                        <span>Simpan Pesanan</span>
+                    </button>
                 </x-admin.card>
             </div>
         </div>

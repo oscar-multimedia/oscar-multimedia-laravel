@@ -196,7 +196,10 @@
                             <label class="form-label small fw-medium mb-1">Catatan (Opsional)</label>
                             <input type="text" name="notes" class="admin-input w-100" placeholder="Contoh: Pelunasan cash">
                         </div>
-                        <button type="submit" class="btn-admin-primary w-100 mt-1">Simpan Pembayaran</button>
+                        <button type="submit" class="btn-admin-primary w-100 mt-1">
+                            <i class="bi bi-check2"></i>
+                            <span>Simpan Pembayaran</span>
+                        </button>
                     </form>
                 </x-admin.card>
             @endif
@@ -208,7 +211,10 @@
                             <form action="{{ route('admin.orders.status', $order) }}" method="POST">
                                 @csrf @method('PATCH')
                                 <input type="hidden" name="status" value="in_progress">
-                                <button type="submit" class="btn-admin-secondary w-100">Mulai Kerjakan</button>
+                                <button type="submit" class="btn-admin-secondary w-100">
+                                    <i class="bi bi-play-circle"></i>
+                                    <span>Mulai Kerjakan</span>
+                                </button>
                             </form>
                         @endif
 
@@ -216,7 +222,10 @@
                             <form action="{{ route('admin.orders.status', $order) }}" method="POST">
                                 @csrf @method('PATCH')
                                 <input type="hidden" name="status" value="ready">
-                                <button type="submit" class="btn-admin-secondary w-100">Tandai Siap Diambil/Kirim</button>
+                                <button type="submit" class="btn-admin-secondary w-100">
+                                    <i class="bi bi-box-seam"></i>
+                                    <span>Tandai Siap Diambil/Kirim</span>
+                                </button>
                             </form>
                         @endif
 
@@ -225,7 +234,8 @@
                                 @csrf @method('PATCH')
                                 <input type="hidden" name="status" value="completed">
                                 <button type="submit" class="btn-admin-primary w-100" @disabled($order->payment_status !== 'paid')>
-                                    Selesaikan Pesanan {{ $order->payment_status !== 'paid' ? '(Wajib Lunas)' : '' }}
+                                    <i class="bi bi-check2-circle"></i>
+                                    <span>Selesaikan Pesanan {{ $order->payment_status !== 'paid' ? '(Wajib Lunas)' : '' }}</span>
                                 </button>
                             </form>
                         @endif
@@ -234,7 +244,8 @@
                             @csrf
                             <input type="text" name="reason" class="admin-input w-100 mb-2" placeholder="Alasan pembatalan..." required>
                             <button type="submit" class="btn-admin-danger w-100 justify-content-center border" style="border-color: var(--admin-danger-bg) !important;">
-                                Batalkan Pesanan
+                                <i class="bi bi-x-circle"></i>
+                                <span>Batalkan Pesanan</span>
                             </button>
                         </form>
                     </div>

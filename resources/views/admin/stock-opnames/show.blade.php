@@ -96,7 +96,10 @@
 
         @if($opname->isDraft())
             <div class="d-flex flex-wrap gap-2">
-                <button type="submit" class="btn-admin-primary">Simpan Hitung Fisik</button>
+                <button type="submit" class="btn-admin-primary">
+                    <i class="bi bi-check2"></i>
+                    <span>Simpan Hitung Fisik</span>
+                </button>
             </div>
         @endif
     </form>

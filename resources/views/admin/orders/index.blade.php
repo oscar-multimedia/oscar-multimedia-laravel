@@ -8,7 +8,7 @@
         subtitle="Catatan pesanan offline (walk-in) dan WhatsApp beserta status DP dan pelunasan">
         <x-slot:actions>
             <a href="{{ route('admin.orders.export', request()->query()) }}" data-export-base="{{ route('admin.orders.export') }}" class="btn-admin-secondary">
-                <i class="bi bi-file-earmark-spreadsheet"></i>
+                <i class="bi bi-download"></i>
                 <span>Export CSV</span>
             </a>
             <a href="{{ route('admin.orders.create') }}" class="btn-admin-primary">
@@ -116,10 +116,16 @@
                         <x-admin.badge :tone="$statusTone">{{ $statusLabel }}</x-admin.badge>
                     </td>
                     <td class="text-end text-nowrap">
-                        <a href="{{ route('admin.orders.show', $order) }}" class="btn-admin-secondary btn-admin-sm">Detail</a>
-                        <a href="{{ route('admin.orders.receipt', $order) }}" target="_blank" class="btn-admin-secondary btn-admin-sm" title="Cetak Nota">
-                            <i class="bi bi-printer"></i>
-                        </a>
+                        <div class="d-inline-flex gap-1">
+                            <a href="{{ route('admin.orders.show', $order) }}" class="btn-admin-secondary btn-admin-sm">
+                                <i class="bi bi-eye"></i>
+                                <span>Detail</span>
+                            </a>
+                            <a href="{{ route('admin.orders.receipt', $order) }}" target="_blank" class="btn-admin-secondary btn-admin-sm" title="Cetak Nota">
+                                <i class="bi bi-printer"></i>
+                                <span>Nota</span>
+                            </a>
+                        </div>
                     </td>
                 </tr>
             @empty

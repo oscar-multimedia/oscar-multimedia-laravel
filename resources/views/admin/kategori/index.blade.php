@@ -37,14 +37,20 @@
                     <td class="tabular-nums" style="color: var(--admin-muted);">{{ $loop->iteration }}</td>
                     <td class="fw-medium">{{ $item->nama_kategori }}</td>
                     <td class="text-end text-nowrap">
-                        <button type="button" class="btn-admin-secondary btn-admin-sm" data-bs-toggle="modal" data-bs-target="#editModal{{ $item->id }}">
-                            Edit
-                        </button>
-                        <form action="{{ route('admin.kategori.destroy', $item) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus kategori ini?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn-admin-danger btn-admin-sm">Hapus</button>
-                        </form>
+                        <div class="d-inline-flex gap-1">
+                            <button type="button" class="btn-admin-secondary btn-admin-sm" data-bs-toggle="modal" data-bs-target="#editModal{{ $item->id }}">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Edit</span>
+                            </button>
+                            <form action="{{ route('admin.kategori.destroy', $item) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus kategori ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn-admin-danger btn-admin-sm">
+                                    <i class="bi bi-trash"></i>
+                                    <span>Hapus</span>
+                                </button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
             @empty

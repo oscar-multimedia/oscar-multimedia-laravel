@@ -71,8 +71,14 @@
                     </td>
                     <td class="text-end text-nowrap">
                         <div class="d-inline-flex gap-1">
-                            <a href="{{ route('admin.stock-opnames.show', $opname) }}" class="btn-admin-primary btn-admin-sm">Buka</a>
-                            <a href="{{ route('admin.stock-opnames.export', $opname) }}" class="btn-admin-secondary btn-admin-sm">CSV</a>
+                            <a href="{{ route('admin.stock-opnames.show', $opname) }}" class="btn-admin-secondary btn-admin-sm">
+                                <i class="bi bi-eye"></i>
+                                <span>Buka</span>
+                            </a>
+                            <a href="{{ route('admin.stock-opnames.export', $opname) }}" class="btn-admin-secondary btn-admin-sm">
+                                <i class="bi bi-download"></i>
+                                <span>CSV</span>
+                            </a>
                         </div>
                     </td>
                 </tr>

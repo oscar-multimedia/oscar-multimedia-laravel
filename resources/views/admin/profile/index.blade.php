@@ -37,7 +37,10 @@
             </div>
 
             <div>
-                <button type="submit" class="btn-admin-primary">Simpan Perubahan</button>
+                <button type="submit" class="btn-admin-primary">
+                    <i class="bi bi-check2"></i>
+                    <span>Simpan Perubahan</span>
+                </button>
             </div>
         </form>
     </x-admin.card>

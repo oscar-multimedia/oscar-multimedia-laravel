@@ -26,8 +26,14 @@
                 @isset($footer)
                     {{ $footer }}
                 @else
-                    <button type="button" class="btn-admin-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" @if($formId) form="{{ $formId }}" @endif class="btn-admin-primary">{{ $submitLabel }}</button>
+                    <button type="button" class="btn-admin-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg"></i>
+                        <span>Batal</span>
+                    </button>
+                    <button type="submit" @if($formId) form="{{ $formId }}" @endif class="btn-admin-primary">
+                        <i class="bi bi-check2"></i>
+                        <span>{{ $submitLabel }}</span>
+                    </button>
                 @endisset
             </div>
         </div>

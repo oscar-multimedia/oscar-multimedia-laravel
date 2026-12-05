@@ -93,6 +93,13 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
                 expect($html)->toContain('id="' . $formId . '"');
             }
         }
+
+        // Pastikan seluruh tombol aksi .btn-admin-* konsisten memiliki ikon Bootstrap Icons
+        if (preg_match_all('/<(button|a)\b[^>]*class="[^"]*\bbtn-admin-(?:primary|secondary|danger)\b[^"]*"[^>]*>(.*?)<\/\1>/is', $html, $btnMatches)) {
+            foreach ($btnMatches[2] as $innerHtml) {
+                expect($innerHtml)->toContain('<i class="bi ');
+            }
+        }
     }
 
     $this->actingAs($admin)
