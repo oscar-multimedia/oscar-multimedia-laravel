@@ -32,6 +32,12 @@
                 <span class="sidebar-text">Produk</span>
             </div>
         </a>
+        <a href="{{ route('admin.orders.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
+            <div class="sidebar-link-inner">
+                <i class="bi bi-receipt fs-5"></i>
+                <span class="sidebar-text">Pesanan</span>
+            </div>
+        </a>
         <a href="{{ route('admin.kontak.index') }}" class="sidebar-link text-black text-decoration-none py-2 px-2 rounded {{ request()->routeIs('admin.kontak.index') ? 'active' : '' }}">
             <div class="sidebar-link-inner">
                 <i class="bi bi-telephone fs-5"></i>

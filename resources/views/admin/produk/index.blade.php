@@ -19,8 +19,10 @@
                     <th>No</th>
                     <th>Foto</th>
                     <th>Nama Produk</th>
+                    <th>Tipe / SKU</th>
                     <th>Kategori</th>
-                    <th>Harga</th>
+                    <th>Harga / HPP</th>
+                    <th>Stok</th>
                     <th>Deskripsi</th>
                     <th>Aksi</th>
                 </tr>
@@ -37,10 +39,40 @@
                             <span class="text-muted fst-italic">Belum ada foto</span>
                         @endif
                     </td>
-                    <td>{{ $produk->nama_produk }}</td>
+                    <td>
+                        {{ $produk->nama_produk }}
+                        @if(!$produk->is_active)
+                            <span class="badge bg-light text-muted border ms-1">Nonaktif</span>
+                        @endif
+                    </td>
+                    <td>
+                        @if($produk->isService())
+                            <span class="badge bg-info text-dark">Jasa</span>
+                        @else
+                            <span class="badge bg-secondary">Barang</span>
+                            @if($produk->sku)
+                                <div class="small text-muted">{{ $produk->sku }}</div>
+                            @endif
+                        @endif
+                    </td>
                     {{-- DIPERBAIKI: Menggunakan relasi untuk menampilkan nama kategori --}}
                     <td>{{ $produk->kategori->nama_kategori ?? 'Tidak ada kategori' }}</td>
-                    <td>Rp {{ number_format($produk->harga, 0, ',', '.') }}</td>
+                    <td>
+                        Rp {{ number_format($produk->harga, 0, ',', '.') }}
+                        @if($produk->cost_price > 0)
+                            <div class="small text-muted">HPP: Rp {{ number_format($produk->cost_price, 0, ',', '.') }}</div>
+                        @endif
+                    </td>
+                    <td>
+                        @if($produk->isService())
+                            <span class="text-muted small">-</span>
+                        @else
+                            <span class="fw-semibold {{ $produk->isLowStock() ? 'text-danger' : '' }}">{{ $produk->stock }}</span>
+                            @if($produk->isLowStock())
+                                <div class="small text-danger">Min: {{ $produk->min_stock }}</div>
+                            @endif
+                        @endif
+                    </td>
                     <td>{{ $produk->deskripsi }}</td>
                     <td>
                         <button class="btn btn-sm btn-warning" data-bs-toggle="modal"
@@ -83,10 +115,43 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="mb-2">
-                                        <label>Harga</label>
-                                        <input type="number" name="harga" class="form-control"
-                                            value="{{ $produk->harga }}">
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6">
+                                            <label>Tipe Item</label>
+                                            <select name="type" class="form-select" required>
+                                                <option value="product" {{ ($produk->type ?? 'product') === 'product' ? 'selected' : '' }}>Barang Fisik (Pakai Stok)</option>
+                                                <option value="service" {{ $produk->type === 'service' ? 'selected' : '' }}>Jasa (Tanpa Stok)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6">
+                                            <label>SKU (Opsional)</label>
+                                            <input type="text" name="sku" class="form-control" value="{{ $produk->sku }}">
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6">
+                                            <label>Harga Jual</label>
+                                            <input type="number" name="harga" class="form-control" value="{{ $produk->harga }}">
+                                        </div>
+                                        <div class="col-6">
+                                            <label>HPP / Modal</label>
+                                            <input type="number" name="cost_price" class="form-control" min="0" value="{{ $produk->cost_price }}">
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6">
+                                            <label>Stok</label>
+                                            <input type="number" name="stock" class="form-control" min="0" value="{{ $produk->stock }}">
+                                        </div>
+                                        <div class="col-6">
+                                            <label>Min. Stok</label>
+                                            <input type="number" name="min_stock" class="form-control" min="0" value="{{ $produk->min_stock }}">
+                                        </div>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input type="hidden" name="is_active" value="0">
+                                        <input class="form-check-input" type="checkbox" name="is_active" value="1" id="activeEdit{{ $produk->id }}" {{ $produk->is_active ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="activeEdit{{ $produk->id }}">Aktif di Katalog &amp; POS</label>
                                     </div>
                                     <div class="mb-2">
                                         <label>Deskripsi</label>
@@ -106,7 +171,7 @@
                 </div>
                 @empty
                 <tr>
-                    <td colspan="7" class="text-center">Belum ada data produk.</td>
+                    <td colspan="9" class="text-center">Belum ada data produk.</td>
                 </tr>
                 @endforelse
             </tbody>
@@ -161,9 +226,38 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="mb-2">
-                        <label>Harga</label>
-                        <input type="number" name="harga" class="form-control" placeholder="Masukkan harga">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label>Tipe Item</label>
+                            <select name="type" class="form-select" required>
+                                <option value="product" selected>Barang Fisik (Pakai Stok)</option>
+                                <option value="service">Jasa (Tanpa Stok)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label>SKU (Opsional)</label>
+                            <input type="text" name="sku" class="form-control" placeholder="Contoh: TNT-EPS-003">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label>Harga Jual</label>
+                            <input type="number" name="harga" class="form-control" placeholder="Masukkan harga jual">
+                        </div>
+                        <div class="col-6">
+                            <label>HPP / Modal</label>
+                            <input type="number" name="cost_price" class="form-control" min="0" value="0">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label>Stok Awal</label>
+                            <input type="number" name="stock" class="form-control" min="0" value="0">
+                        </div>
+                        <div class="col-6">
+                            <label>Min. Stok</label>
+                            <input type="number" name="min_stock" class="form-control" min="0" value="0">
+                        </div>
                     </div>
                     <div class="mb-2">
                         <label>Deskripsi</label>

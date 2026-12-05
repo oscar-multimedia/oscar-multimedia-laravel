@@ -6,6 +6,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KontakController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KategoriController;
 
@@ -31,11 +32,11 @@ Route::get('/produk/{produk}', [ProdukController::class, 'show'])->name('detail'
 
 Route::get('/produk', [ProdukController::class, 'katalog'])->name('produk');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'admin'])->group(function () {
     // Halaman dashboard (statistik)
     Route::get('/dashboard', function () {
         $totalProduk = \App\Models\Produk::count();
-        $totalKategori = \App\Models\Produk::select('kategori')->distinct()->count();
+        $totalKategori = \App\Models\Kategori::count();
         return view('dashboard', compact('totalProduk', 'totalKategori'));
     })->name('dashboard');
     
@@ -62,6 +63,17 @@ Route::middleware('auth')->group(function () {
     // Admin profil
     Route::get('/admin/profile', [ProfileController::class, 'form'])->name('admin.profile.index');
     Route::post('/admin/profile', [ProfileController::class, 'storeOrUpdate'])->name('admin.profile.update');
+
+    // Input Pesanan Manual & Pembayaran (POS / Job Ticket)
+    Route::get('/admin/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
+    Route::get('/admin/orders/export', [AdminOrderController::class, 'exportCsv'])->name('admin.orders.export');
+    Route::get('/admin/orders/create', [AdminOrderController::class, 'create'])->name('admin.orders.create');
+    Route::post('/admin/orders', [AdminOrderController::class, 'store'])->name('admin.orders.store');
+    Route::get('/admin/orders/{order}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
+    Route::post('/admin/orders/{order}/payments', [AdminOrderController::class, 'storePayment'])->name('admin.orders.payments.store');
+    Route::patch('/admin/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('admin.orders.status');
+    Route::post('/admin/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('admin.orders.cancel');
+    Route::get('/admin/orders/{order}/receipt', [AdminOrderController::class, 'receipt'])->name('admin.orders.receipt');
 
 });
 
