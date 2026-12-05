@@ -161,7 +161,10 @@ class OrderController extends Controller
     public function updateStatus(Request $request, Order $order, AdminOrderService $service)
     {
         $data = $request->validate([
-            'status' => 'required|in:in_progress,ready,completed',
+            'status' => 'required|in:new,in_progress,ready,completed',
+        ], [
+            'status.required' => 'Tahap pesanan wajib dipilih.',
+            'status.in' => 'Tahap pesanan tidak valid.',
         ]);
 
         $service->updateStatus($order, $data['status']);

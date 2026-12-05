@@ -3,6 +3,35 @@
 @section('title', 'Detail Pesanan ' . $order->order_number)
 
 @section('content')
+    @php
+        $statusLabels = [
+            'new' => 'Baru',
+            'in_progress' => 'Diproses',
+            'ready' => $order->isPickup() ? 'Siap Diambil' : 'Siap Diantar',
+            'completed' => 'Selesai',
+            'cancelled' => 'Dibatalkan',
+        ];
+        $statusTones = [
+            'new' => 'neutral',
+            'in_progress' => 'warning',
+            'ready' => 'warning',
+            'completed' => 'success',
+            'cancelled' => 'danger',
+        ];
+        $payLabels = [
+            'paid' => 'Lunas',
+            'partial' => 'DP (Sisa Rp ' . number_format($order->remaining_amount, 0, ',', '.') . ')',
+            'unpaid' => 'Belum Bayar',
+        ];
+        $payTones = [
+            'paid' => 'success',
+            'partial' => 'warning',
+            'unpaid' => 'danger',
+        ];
+        $workflowKeys = ['new', 'in_progress', 'ready', 'completed'];
+        $currentStepIndex = array_search($order->status, $workflowKeys, true);
+    @endphp
+
     <x-admin.page-header
         :title="$order->order_number"
         :subtitle="'Dibuat ' . $order->created_at->format('d M Y H:i') . ' oleh ' . ($order->creator?->name ?? 'Admin')"
@@ -35,254 +64,268 @@
         <div class="alert alert-danger py-2 small mb-3">{{ $errors->first() }}</div>
     @endif
 
-    {{-- Status Stepper Strip --}}
-    @if($order->status !== 'cancelled')
-        @php
-            $steps = ['new' => 'Baru', 'in_progress' => 'Diproses', 'ready' => 'Siap Diambil/Kirim', 'completed' => 'Selesai'];
-            $keys = array_keys($steps);
-            $currentIndex = array_search($order->status, $keys, true);
-        @endphp
-        <div class="admin-card p-3 mb-4">
-            <div class="row g-2 text-center">
-                @foreach($steps as $sKey => $sLabel)
-                    @php
-                        $idx = array_search($sKey, $keys, true);
-                        $isDone = $currentIndex !== false && $idx <= $currentIndex;
-                    @endphp
-                    <div class="col-6 col-md-3">
-                        <div class="py-2 px-2 rounded border small {{ $isDone ? 'fw-semibold' : '' }}"
-                             style="background-color: {{ $isDone ? 'var(--admin-gold-soft)' : 'var(--admin-bg)' }}; border-color: {{ $isDone ? 'var(--admin-gold-accent)' : 'var(--admin-border)' }} !important; color: {{ $isDone ? 'var(--admin-gold-text)' : 'var(--admin-muted)' }};">
-                            {{ $loop->iteration }}. {{ $sLabel }}
+    {{-- Single Unified Order Sheet (Variant 2A) --}}
+    <div class="admin-card overflow-hidden">
+
+        {{-- Bar 1: Status Auto-Save Dropdown + Cancel Modal Trigger --}}
+        @if($order->status !== 'cancelled')
+            <div class="admin-order-toolbar">
+                <div class="d-flex flex-wrap align-items-center gap-2 gap-md-3">
+                    <form id="orderStatusForm" action="{{ route('admin.orders.status', $order) }}" method="POST" class="d-flex flex-wrap align-items-center gap-2">
+                        @csrf
+                        @method('PATCH')
+                        <label for="orderStatusSelect" class="small fw-semibold mb-0" style="color: var(--admin-muted);">Tahap Pesanan:</label>
+                        <select name="status"
+                                id="orderStatusSelect"
+                                class="form-select admin-order-status-select"
+                                data-current-status="{{ $order->status }}"
+                                data-is-paid="{{ $order->payment_status === 'paid' ? '1' : '0' }}">
+                            <option value="new" @selected($order->status === 'new')>1. Baru</option>
+                            <option value="in_progress" @selected($order->status === 'in_progress')>2. Diproses</option>
+                            <option value="ready" @selected($order->status === 'ready')>3. {{ $order->isPickup() ? 'Siap Diambil' : 'Siap Diantar' }}</option>
+                            <option value="completed" @selected($order->status === 'completed') @disabled($order->payment_status !== 'paid')>
+                                4. Selesai{{ $order->payment_status !== 'paid' ? ' (Wajib Lunas)' : '' }}
+                            </option>
+                        </select>
+                    </form>
+
+                    @if($currentStepIndex !== false)
+                        <div class="admin-order-mini-dots" title="Progres tahap pesanan">
+                            @foreach($workflowKeys as $idx => $key)
+                                <span class="{{ $idx < $currentStepIndex ? 'done' : ($idx === $currentStepIndex ? 'current' : '') }}"></span>
+                            @endforeach
                         </div>
-                    </div>
-                @endforeach
+                    @endif
+
+                    <span class="d-none d-sm-inline" style="font-size: 0.74rem; color: var(--admin-muted);">
+                        · Otomatis tersimpan saat diganti
+                    </span>
+                </div>
+
+                @if(in_array($order->status, ['new', 'in_progress', 'ready'], true))
+                    <button type="button"
+                            class="btn-admin-danger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#cancelOrderModal">
+                        <i class="bi bi-x-circle"></i>
+                        <span>Batalkan Pesanan</span>
+                    </button>
+                @endif
+            </div>
+        @else
+            <div class="admin-order-toolbar admin-order-toolbar-cancelled">
+                <div class="d-flex align-items-center gap-2 small fw-semibold" style="color: var(--admin-danger-text);">
+                    <i class="bi bi-x-octagon-fill"></i>
+                    <span>Pesanan Dibatalkan</span>
+                    @if($order->cancelled_at)
+                        <span class="fw-normal">pada {{ $order->cancelled_at->format('d M Y H:i') }}</span>
+                    @endif
+                </div>
+                <x-admin.badge tone="danger">Dibatalkan</x-admin.badge>
+            </div>
+        @endif
+
+        {{-- Bar 2: Meta Info Pelanggan & Ringkasan Status --}}
+        <div class="admin-order-meta-strip">
+            <div>
+                <div class="admin-order-meta-label">Pelanggan &amp; WA</div>
+                <div class="fw-semibold" style="color: var(--admin-text);">{{ $order->customer_name }}</div>
+                <div style="font-size: 0.76rem; color: var(--admin-muted);">
+                    @if($order->customer_phone)
+                        <span class="tabular-nums">{{ $order->customer_phone }}</span>
+                    @else
+                        <span>WA belum diisi</span>
+                        @if($order->status !== 'cancelled')
+                            · <a href="#" class="text-decoration-none fw-semibold" style="color: var(--admin-gold-text);" data-bs-toggle="modal" data-bs-target="#editCustomerModal">Isi WA</a>
+                        @endif
+                    @endif
+                </div>
+            </div>
+
+            <div>
+                <div class="admin-order-meta-label">Sumber Order</div>
+                <div class="fw-semibold" style="color: var(--admin-text);">{{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }}</div>
+                <div style="font-size: 0.76rem; color: var(--admin-muted);">Kasir: {{ $order->creator?->name ?? 'Admin' }}</div>
+            </div>
+
+            <div>
+                <div class="admin-order-meta-label">Pengambilan{{ $order->isDelivery() ? ' & Alamat' : '' }}</div>
+                <div class="fw-semibold" style="color: var(--admin-text);">{{ $order->isPickup() ? 'Ambil di Toko' : 'Diantar' }}</div>
+                @if($order->isDelivery() && $order->shipping_address)
+                    <div style="font-size: 0.76rem; color: var(--admin-muted);">{{ $order->shipping_address }}</div>
+                @endif
+                @if($order->notes)
+                    <div style="font-size: 0.75rem; color: var(--admin-muted);" class="mt-1">Catatan: {{ $order->notes }}</div>
+                @endif
+            </div>
+
+            <div class="d-flex flex-column align-items-sm-end justify-content-between gap-2">
+                <div class="d-flex flex-wrap gap-1 justify-content-sm-end">
+                    <x-admin.badge :tone="$statusTones[$order->status] ?? 'neutral'">
+                        {{ $statusLabels[$order->status] ?? strtoupper($order->status) }}
+                    </x-admin.badge>
+                    <x-admin.badge :tone="$payTones[$order->payment_status] ?? 'neutral'">
+                        {{ $payLabels[$order->payment_status] ?? strtoupper($order->payment_status) }}
+                    </x-admin.badge>
+                </div>
+                @if($order->status !== 'cancelled')
+                    <button type="button"
+                            class="btn-admin-secondary py-1 px-2"
+                            style="font-size: 0.78rem;"
+                            data-bs-toggle="modal"
+                            data-bs-target="#editCustomerModal">
+                        <i class="bi bi-pencil-square"></i>
+                        <span>Edit Info Pelanggan</span>
+                    </button>
+                @endif
             </div>
         </div>
-    @endif
 
-    <div class="row g-4 align-items-start">
-        <div class="col-lg-8 d-flex flex-column gap-4">
-            <x-admin.card title="Rincian Item Pesanan" :noPadding="true">
-                <div class="table-responsive">
-                    <table class="table admin-table align-middle">
-                        <thead>
-                            <tr>
-                                <th>Item</th>
-                                <th class="text-end">Harga</th>
-                                <th class="text-center">Qty</th>
-                                <th class="text-end">Subtotal</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($order->items as $item)
-                                <tr>
-                                    <td>
-                                        <div class="fw-medium">
-                                            {{ $item->product_name }}
-                                            <x-admin.badge :tone="$item->item_type === 'service' ? 'neutral' : 'warning'" class="ms-1">
-                                                {{ $item->item_type === 'service' ? 'Jasa' : 'Barang' }}
-                                            </x-admin.badge>
-                                        </div>
-                                        @if($item->notes)
-                                            <div style="font-size: 0.74rem; color: var(--admin-muted);">{{ $item->notes }}</div>
-                                        @endif
-                                    </td>
-                                    <td class="text-end tabular-nums">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
-                                    <td class="text-center tabular-nums">{{ $item->quantity }}</td>
-                                    <td class="text-end tabular-nums fw-semibold">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+        {{-- Bar 3: Rincian Item Pesanan & Total --}}
+        <div class="admin-order-section-head" style="border-top: none;">
+            <h2 class="mb-0 fw-semibold d-flex align-items-center gap-2" style="font-size: 0.88rem; color: var(--admin-text);">
+                <i class="bi bi-receipt" style="color: var(--admin-gold-text);"></i>
+                <span>Rincian Item Pesanan</span>
+            </h2>
+            <x-admin.badge tone="neutral">{{ $order->items->count() }} item</x-admin.badge>
+        </div>
+        <div class="table-responsive">
+            <table class="table admin-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-end">Harga</th>
+                        <th class="text-center">Qty</th>
+                        <th class="text-end">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($order->items as $item)
+                        <tr>
+                            <td>
+                                <div class="fw-medium">
+                                    {{ $item->product_name }}
+                                    <x-admin.badge :tone="$item->item_type === 'service' ? 'neutral' : 'warning'" class="ms-1">
+                                        {{ $item->item_type === 'service' ? 'Jasa' : 'Barang' }}
+                                    </x-admin.badge>
+                                </div>
+                                @if($item->notes)
+                                    <div style="font-size: 0.74rem; color: var(--admin-muted);">{{ $item->notes }}</div>
+                                @endif
+                            </td>
+                            <td class="text-end tabular-nums">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
+                            <td class="text-center tabular-nums">{{ $item->quantity }}</td>
+                            <td class="text-end tabular-nums fw-semibold">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <div class="p-3 border-top" style="border-color: var(--admin-divider) !important; background-color: var(--admin-bg);">
+            <div class="d-flex justify-content-between small mb-1">
+                <span style="color: var(--admin-muted);">Subtotal</span>
+                <span class="tabular-nums">Rp {{ number_format($order->subtotal, 0, ',', '.') }}</span>
+            </div>
+            @if($order->discount > 0)
+                <div class="d-flex justify-content-between small mb-1" style="color: var(--admin-success-text);">
+                    <span>Diskon</span>
+                    <span class="tabular-nums">- Rp {{ number_format($order->discount, 0, ',', '.') }}</span>
                 </div>
-                <div class="p-3 border-top" style="border-color: var(--admin-border) !important; background-color: var(--admin-bg);">
-                    <div class="d-flex justify-content-between small mb-1">
-                        <span style="color: var(--admin-muted);">Subtotal</span>
-                        <span class="tabular-nums">Rp {{ number_format($order->subtotal, 0, ',', '.') }}</span>
-                    </div>
-                    @if($order->discount > 0)
-                        <div class="d-flex justify-content-between small mb-1" style="color: var(--admin-success-text);">
-                            <span>Diskon</span>
-                            <span class="tabular-nums">- Rp {{ number_format($order->discount, 0, ',', '.') }}</span>
-                        </div>
-                    @endif
-                    <div class="d-flex justify-content-between small mb-2">
-                        <span style="color: var(--admin-muted);">Ongkos Kirim</span>
-                        <span class="tabular-nums">Rp {{ number_format($order->shipping_cost, 0, ',', '.') }}</span>
-                    </div>
-                    <div class="d-flex justify-content-between fw-semibold pt-2 border-top" style="border-color: var(--admin-border) !important; font-size: 1rem;">
-                        <span>Total Tagihan</span>
-                        <span class="tabular-nums">Rp {{ number_format($order->total, 0, ',', '.') }}</span>
-                    </div>
+            @endif
+            @if($order->shipping_cost > 0)
+                <div class="d-flex justify-content-between small mb-1">
+                    <span style="color: var(--admin-muted);">Ongkos Kirim</span>
+                    <span class="tabular-nums">Rp {{ number_format($order->shipping_cost, 0, ',', '.') }}</span>
                 </div>
-            </x-admin.card>
-
-            <x-admin.card title="Riwayat Pembayaran (DP & Pelunasan)" :noPadding="true">
-                <div class="table-responsive">
-                    <table class="table admin-table align-middle">
-                        <thead>
-                            <tr>
-                                <th>Waktu</th>
-                                <th>Jenis</th>
-                                <th>Metode</th>
-                                <th>Penerima</th>
-                                <th class="text-end">Nominal</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($order->payments as $payment)
-                                <tr>
-                                    <td style="color: var(--admin-muted);">{{ $payment->paid_at->format('d M Y H:i') }}</td>
-                                    <td><x-admin.badge tone="neutral">{{ $payment->type }}</x-admin.badge></td>
-                                    <td>{{ strtoupper($payment->method) }}</td>
-                                    <td>{{ $payment->receiver?->name ?? '-' }}</td>
-                                    <td class="text-end tabular-nums fw-semibold">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
-                                </tr>
-                            @empty
-                                <x-admin.empty-state
-                                    icon="bi-wallet2"
-                                    title="Belum ada pembayaran"
-                                    description="Catat pembayaran DP atau pelunasan di panel kanan."
-                                    colspan="5" />
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </x-admin.card>
+            @endif
+            <div class="d-flex justify-content-between fw-semibold pt-2 mt-1 border-top" style="border-color: var(--admin-border) !important; font-size: 0.98rem;">
+                <span>Total Tagihan</span>
+                <span class="tabular-nums">Rp {{ number_format($order->total, 0, ',', '.') }}</span>
+            </div>
         </div>
 
-        <div class="col-lg-4 d-flex flex-column gap-4">
-            <x-admin.card title="Informasi Pelanggan">
-                @if($order->status !== 'cancelled')
-                    <x-slot:headerActions>
-                        <button type="button"
-                                class="btn-admin-secondary py-1 px-2"
-                                style="font-size: 0.78rem;"
-                                data-bs-toggle="modal"
-                                data-bs-target="#editCustomerModal">
-                            <i class="bi bi-pencil-square"></i>
-                            <span>Edit</span>
-                        </button>
-                    </x-slot:headerActions>
-                @endif
-                <div class="d-flex flex-column gap-2 small">
-                    <div><span style="color: var(--admin-muted);">Pelanggan:</span> <strong>{{ $order->customer_name }}</strong> ({{ $order->customer_phone ?: '-' }})</div>
-                    @if(empty($order->customer_phone) && $order->status !== 'cancelled')
-                        <div class="rounded px-2 py-1" style="background-color: var(--admin-bg); color: var(--admin-muted); font-size: 0.74rem;">
-                            Nomor WA belum diisi. Klik <strong>Edit</strong> untuk menambahkan agar bisa kirim nota langsung ke WA, atau pakai <strong>Salin Teks Nota</strong>.
-                        </div>
-                    @endif
-                    <div><span style="color: var(--admin-muted);">Sumber:</span> {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }}</div>
-                    <div><span style="color: var(--admin-muted);">Pengambilan:</span> {{ $order->isPickup() ? 'Pick Up di Toko' : 'Diantar' }}</div>
-                    @if($order->isDelivery() && $order->shipping_address)
-                        <div><span style="color: var(--admin-muted);">Alamat:</span> {{ $order->shipping_address }}</div>
-                    @endif
-                    @if($order->notes)
-                        <div><span style="color: var(--admin-muted);">Catatan:</span> {{ $order->notes }}</div>
-                    @endif
-                    <div class="pt-2 d-flex gap-2">
-                        @php
-                            $payTone = $order->payment_status === 'paid' ? 'success' : ($order->payment_status === 'partial' ? 'warning' : 'danger');
-                        @endphp
-                        <x-admin.badge :tone="$order->status === 'cancelled' ? 'danger' : ($order->status === 'completed' ? 'success' : 'neutral')">
-                            Status: {{ strtoupper($order->status) }}
-                        </x-admin.badge>
-                        <x-admin.badge :tone="$payTone">
-                            Bayar: {{ strtoupper($order->payment_status) }}
-                        </x-admin.badge>
-                    </div>
-                </div>
-            </x-admin.card>
+        {{-- Bar 4: Riwayat Pembayaran & Inline Form Pelunasan --}}
+        <div class="admin-order-section-head">
+            <h2 class="mb-0 fw-semibold d-flex align-items-center gap-2" style="font-size: 0.88rem; color: var(--admin-text);">
+                <i class="bi bi-wallet2" style="color: var(--admin-gold-text);"></i>
+                <span>Riwayat Pembayaran (DP &amp; Pelunasan)</span>
+            </h2>
+            <x-admin.badge :tone="$payTones[$order->payment_status] ?? 'neutral'">
+                {{ $payLabels[$order->payment_status] ?? strtoupper($order->payment_status) }}
+            </x-admin.badge>
+        </div>
+        <div class="table-responsive">
+            <table class="table admin-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>Jenis</th>
+                        <th>Metode</th>
+                        <th>Penerima</th>
+                        <th class="text-end">Nominal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($order->payments as $payment)
+                        <tr>
+                            <td style="color: var(--admin-muted);">{{ $payment->paid_at->format('d M Y H:i') }}</td>
+                            <td>
+                                <x-admin.badge tone="neutral">
+                                    {{ match($payment->type) { 'full' => 'Lunas', 'down_payment' => 'DP', 'settlement' => 'Pelunasan', default => $payment->type } }}
+                                </x-admin.badge>
+                            </td>
+                            <td>{{ strtoupper($payment->method) }}</td>
+                            <td>{{ $payment->receiver?->name ?? '-' }}</td>
+                            <td class="text-end tabular-nums fw-semibold">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                        </tr>
+                    @empty
+                        <x-admin.empty-state
+                            icon="bi-wallet2"
+                            title="Belum ada pembayaran"
+                            description="Catat pembayaran DP atau pelunasan melalui form di bawah."
+                            colspan="5" />
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
 
-            @if($order->status !== 'cancelled' && $order->remaining_amount > 0)
-                <x-admin.card title="Catat Pelunasan / DP">
-                    <div class="small mb-3" style="color: var(--admin-danger-text);">
-                        Sisa Tagihan: <strong class="tabular-nums">Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}</strong>
+        @if($order->status !== 'cancelled' && $order->remaining_amount > 0)
+            <div class="admin-order-unpaid-bar">
+                <div class="small fw-semibold mb-2 d-flex align-items-center gap-2" style="color: var(--admin-danger-text);">
+                    <i class="bi bi-exclamation-circle"></i>
+                    <span>Sisa Tagihan: <strong class="tabular-nums">Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}</strong> — Catat Pelunasan / DP Tambahan</span>
+                </div>
+                <form action="{{ route('admin.orders.payments.store', $order) }}" method="POST" class="row g-2 align-items-end">
+                    @csrf
+                    <div class="col-12 col-md-3">
+                        <label for="payAmountInput" class="form-label small fw-medium mb-1">Nominal (Rp)</label>
+                        <input type="number" id="payAmountInput" name="amount" class="admin-input tabular-nums w-100 @error('amount') is-invalid @enderror" min="1" max="{{ $order->remaining_amount }}" value="{{ old('amount', $order->remaining_amount) }}" required>
+                        @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
-                    <form action="{{ route('admin.orders.payments.store', $order) }}" method="POST" class="d-flex flex-column gap-2">
-                        @csrf
-                        <div>
-                            <label class="form-label small fw-medium mb-1">Nominal (Rp)</label>
-                            <input type="number" name="amount" class="admin-input tabular-nums w-100 @error('amount') is-invalid @enderror" min="1" max="{{ $order->remaining_amount }}" value="{{ old('amount', $order->remaining_amount) }}" required>
-                            @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
-                        <div>
-                            <label class="form-label small fw-medium mb-1">Metode</label>
-                            <select name="method" class="admin-input form-select w-100" required>
-                                <option value="cash">Cash</option>
-                                <option value="transfer">Transfer Bank</option>
-                                <option value="qris">QRIS</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="form-label small fw-medium mb-1">Catatan (Opsional)</label>
-                            <input type="text" name="notes" class="admin-input w-100" placeholder="Contoh: Pelunasan cash">
-                        </div>
-                        <button type="submit" class="btn-admin-primary w-100 mt-1">
+                    <div class="col-12 col-md-3">
+                        <label for="payMethodSelect" class="form-label small fw-medium mb-1">Metode</label>
+                        <select id="payMethodSelect" name="method" class="admin-input form-select w-100" required>
+                            <option value="cash" @selected(old('method') === 'cash')>Cash</option>
+                            <option value="transfer" @selected(old('method') === 'transfer')>Transfer Bank</option>
+                            <option value="qris" @selected(old('method') === 'qris')>QRIS</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label for="payNotesInput" class="form-label small fw-medium mb-1">Catatan (Opsional)</label>
+                        <input type="text" id="payNotesInput" name="notes" class="admin-input w-100" value="{{ old('_customer_edit') ? '' : old('notes') }}" placeholder="Contoh: Pelunasan cash">
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <button type="submit" class="btn-admin-primary w-100">
                             <i class="bi bi-check2"></i>
-                            <span>Simpan Pembayaran</span>
+                            <span>Bayar</span>
                         </button>
-                    </form>
-                </x-admin.card>
-            @endif
-
-            @if(in_array($order->status, ['new', 'in_progress', 'ready']))
-                <x-admin.card title="Proses Pesanan">
-                    <div class="d-flex flex-column gap-2">
-                        @if($order->status === 'new')
-                            <form action="{{ route('admin.orders.status', $order) }}" method="POST">
-                                @csrf @method('PATCH')
-                                <input type="hidden" name="status" value="in_progress">
-                                <button type="submit" class="btn-admin-secondary w-100">
-                                    <i class="bi bi-play-circle"></i>
-                                    <span>Mulai Kerjakan</span>
-                                </button>
-                            </form>
-                        @endif
-
-                        @if(in_array($order->status, ['new', 'in_progress']))
-                            <form action="{{ route('admin.orders.status', $order) }}" method="POST">
-                                @csrf @method('PATCH')
-                                <input type="hidden" name="status" value="ready">
-                                <button type="submit" class="btn-admin-secondary w-100">
-                                    <i class="bi bi-box-seam"></i>
-                                    <span>Tandai Siap Diambil/Kirim</span>
-                                </button>
-                            </form>
-                        @endif
-
-                        @if($order->status === 'ready')
-                            <form action="{{ route('admin.orders.status', $order) }}" method="POST">
-                                @csrf @method('PATCH')
-                                <input type="hidden" name="status" value="completed">
-                                <button type="submit" class="btn-admin-primary w-100" @disabled($order->payment_status !== 'paid')>
-                                    <i class="bi bi-check2-circle"></i>
-                                    <span>Selesaikan Pesanan {{ $order->payment_status !== 'paid' ? '(Wajib Lunas)' : '' }}</span>
-                                </button>
-                            </form>
-                        @endif
-
-                        <form action="{{ route('admin.orders.cancel', $order) }}" method="POST" class="pt-2 border-top mt-1" style="border-color: var(--admin-divider) !important;"
-                              data-confirm
-                              data-confirm-title="Batalkan Pesanan"
-                              data-confirm-message="Batalkan pesanan {{ $order->order_number }} dan kembalikan stok barang fisik?"
-                              data-confirm-label="Ya, Batalkan"
-                              data-confirm-icon="bi-x-circle"
-                              data-confirm-tone="danger">
-                            @csrf
-                            <input type="text" name="reason" class="admin-input w-100 mb-2 @error('reason') is-invalid @enderror" value="{{ old('reason') }}" minlength="3" placeholder="Alasan pembatalan..." required>
-                            @error('reason')<div class="invalid-feedback mb-2">{{ $message }}</div>@enderror
-                            <button type="submit" class="btn-admin-danger w-100 justify-content-center border" style="border-color: var(--admin-danger-bg) !important;">
-                                <i class="bi bi-x-circle"></i>
-                                <span>Batalkan Pesanan</span>
-                            </button>
-                        </form>
                     </div>
-                </x-admin.card>
-            @endif
-        </div>
+                </form>
+            </div>
+        @endif
     </div>
 
+    {{-- Modal Edit Informasi Pelanggan --}}
     @if($order->status !== 'cancelled')
         <x-admin.modal id="editCustomerModal" title="Edit Informasi Pelanggan" size="md" formId="editCustomerForm" submitLabel="Simpan Perubahan">
             <form id="editCustomerForm" action="{{ route('admin.orders.customer.update', $order) }}" method="POST" class="d-flex flex-column gap-3">
@@ -354,12 +397,47 @@
         </x-admin.modal>
     @endif
 
+    {{-- Modal Batalkan Pesanan --}}
+    @if(in_array($order->status, ['new', 'in_progress', 'ready'], true))
+        <x-admin.modal id="cancelOrderModal" title="Batalkan Pesanan" size="md">
+            <form id="cancelOrderForm" action="{{ route('admin.orders.cancel', $order) }}" method="POST" class="d-flex flex-column gap-2">
+                @csrf
+                <p class="small mb-2" style="color: var(--admin-muted);">
+                    Pesanan <strong>{{ $order->order_number }}</strong> akan dibatalkan dan stok barang fisik (jika ada) akan dikembalikan otomatis.
+                </p>
+                <div>
+                    <label for="cancelReasonInput" class="form-label small fw-medium mb-1">Alasan Pembatalan <span class="text-danger">*</span></label>
+                    <textarea id="cancelReasonInput"
+                              name="reason"
+                              rows="3"
+                              required
+                              minlength="3"
+                              maxlength="255"
+                              class="admin-input w-100 @error('reason') is-invalid @enderror"
+                              placeholder="Contoh: Pelanggan membatalkan pesanan / salah input item...">{{ old('reason') }}</textarea>
+                    @error('reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            </form>
+            <x-slot:footer>
+                <button type="button" class="btn-admin-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg"></i>
+                    <span>Tutup</span>
+                </button>
+                <button type="submit" form="cancelOrderForm" class="btn-admin-danger-solid">
+                    <i class="bi bi-x-circle"></i>
+                    <span>Ya, Batalkan</span>
+                </button>
+            </x-slot:footer>
+        </x-admin.modal>
+    @endif
+
     <script type="application/json" id="waNotaPayload">@json($order->whatsappSummaryText())</script>
 @endsection
 
 @push('scripts')
 <script>
     (function () {
+        // 1. Copy WhatsApp Receipt Text
         const copyBtn = document.getElementById('copyWaNotaBtn');
         const payloadEl = document.getElementById('waNotaPayload');
         if (copyBtn && payloadEl) {
@@ -420,10 +498,49 @@
             });
         }
 
+        // 2. Auto-Save Status Dropdown (dengan konfirmasi khusus tahap Selesai)
+        const statusSelect = document.getElementById('orderStatusSelect');
+        const statusForm = document.getElementById('orderStatusForm');
+        if (statusSelect && statusForm) {
+            statusSelect.addEventListener('change', function () {
+                const nextStatus = statusSelect.value;
+                const prevStatus = statusSelect.dataset.currentStatus || '';
+                if (nextStatus === prevStatus) return;
+
+                if (nextStatus === 'completed' && typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: 'Selesaikan Pesanan?',
+                        text: 'Pastikan pesanan sudah diserahkan/diterima oleh pelanggan.',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, Selesaikan',
+                        cancelButtonText: 'Batal',
+                        confirmButtonColor: '#D9A426',
+                        reverseButtons: true
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            statusForm.submit();
+                        } else {
+                            statusSelect.value = prevStatus;
+                        }
+                    });
+                    return;
+                }
+
+                statusForm.submit();
+            });
+        }
+
+        // 3. Re-open modal automatically when validation fails inside modal
         @if(old('_customer_edit') && $errors->any())
             const editModalEl = document.getElementById('editCustomerModal');
             if (editModalEl && typeof bootstrap !== 'undefined') {
                 bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+            }
+        @elseif($errors->has('reason'))
+            const cancelModalEl = document.getElementById('cancelOrderModal');
+            if (cancelModalEl && typeof bootstrap !== 'undefined') {
+                bootstrap.Modal.getOrCreateInstance(cancelModalEl).show();
             }
         @endif
     })();

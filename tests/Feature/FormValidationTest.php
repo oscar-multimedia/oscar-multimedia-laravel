@@ -378,3 +378,64 @@ test('admin can edit order customer info including phone recovery, validates inp
         ->assertOk()
         ->assertDontSee('id="editCustomerModal"', false);
 });
+
+test('order status dropdown allows reversible transitions while keeping completed payment gate and cancelled lock', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $produk = Produk::create([
+        'nama_produk' => 'Cetak Kartu Nama',
+        'kategori_id' => $kat->id,
+        'type' => 'service',
+        'harga' => 45000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Fino',
+        'delivery_method' => 'pickup',
+        'initial_payment_amount' => 45000,
+        'initial_payment_method' => 'qris',
+        'items' => [
+            ['produk_id' => $produk->id, 'quantity' => 1],
+        ],
+    ])->assertRedirect();
+
+    $order = Order::latest('id')->firstOrFail();
+
+    // Variant 2A unified layout & auto-save status dropdown UI markers
+    $this->actingAs($admin)
+        ->get(route('admin.orders.show', $order))
+        ->assertOk()
+        ->assertSee('id="orderStatusSelect"', false)
+        ->assertSee('id="orderStatusForm"', false)
+        ->assertSee('admin-order-meta-strip', false)
+        ->assertSee('id="cancelOrderModal"', false)
+        ->assertDontSee('Simpan Status');
+
+    // Forward to ready, then completed, then revert backwards cleanly
+    $this->actingAs($admin)->patch(route('admin.orders.status', $order), ['status' => 'ready'])->assertRedirect();
+    expect($order->fresh()->status)->toBe('ready');
+
+    $this->actingAs($admin)->patch(route('admin.orders.status', $order), ['status' => 'completed'])->assertRedirect();
+    expect($order->fresh()->status)->toBe('completed')
+        ->and($order->fresh()->completed_at)->not->toBeNull();
+
+    // Revert completed -> in_progress -> new
+    $this->actingAs($admin)->patch(route('admin.orders.status', $order), ['status' => 'in_progress'])->assertRedirect();
+    expect($order->fresh()->status)->toBe('in_progress')
+        ->and($order->fresh()->completed_at)->toBeNull();
+
+    $this->actingAs($admin)->patch(route('admin.orders.status', $order), ['status' => 'new'])->assertRedirect();
+    expect($order->fresh()->status)->toBe('new');
+
+    // Cancel locks status transitions
+    $this->actingAs($admin)->post(route('admin.orders.cancel', $order), [
+        'reason' => 'Salah pesan',
+    ])->assertRedirect();
+
+    $this->actingAs($admin)->patch(route('admin.orders.status', $order), ['status' => 'ready'])
+        ->assertStatus(302)
+        ->assertSessionHasErrors('status');
+});

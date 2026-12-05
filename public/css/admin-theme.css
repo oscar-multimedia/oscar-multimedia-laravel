@@ -1196,3 +1196,107 @@ body.admin-body {
     border-color: var(--admin-gold-accent);
     box-shadow: 0 0 0 0.2rem rgba(232, 181, 53, 0.25);
 }
+
+/* ==================== Order Detail Unified Sheet (Variant 2A) ==================== */
+.admin-order-toolbar {
+    padding: 0.8rem 1.15rem;
+    background-color: #FCFBF9;
+    border-bottom: 1px solid var(--admin-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.admin-order-toolbar-cancelled {
+    background-color: var(--admin-danger-bg);
+    border-bottom-color: #f5d0c8;
+}
+
+.admin-order-status-select {
+    width: auto;
+    min-width: 190px;
+    font-weight: 600;
+    font-size: 0.82rem;
+    padding: 0.4rem 2rem 0.4rem 0.75rem;
+    background-color: var(--admin-gold-soft);
+    border: 1px solid var(--admin-gold-accent);
+    border-radius: 8px;
+    color: var(--admin-text);
+    cursor: pointer;
+}
+
+.admin-order-status-select:focus {
+    border-color: var(--admin-gold-hover);
+    box-shadow: 0 0 0 0.2rem rgba(232, 181, 53, 0.22);
+}
+
+.admin-order-mini-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.admin-order-mini-dots span {
+    width: 18px;
+    height: 4px;
+    border-radius: 99px;
+    background-color: var(--admin-border);
+}
+
+.admin-order-mini-dots span.done {
+    background-color: var(--admin-gold-accent);
+}
+
+.admin-order-mini-dots span.current {
+    background-color: var(--admin-gold-hover);
+}
+
+.admin-order-meta-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem 1.15rem;
+    padding: 0.95rem 1.15rem;
+    background-color: var(--admin-surface);
+    border-bottom: 1px solid var(--admin-divider);
+    font-size: 0.83rem;
+}
+
+@media (max-width: 991.98px) {
+    .admin-order-meta-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .admin-order-meta-strip {
+        grid-template-columns: 1fr;
+    }
+}
+
+.admin-order-meta-label {
+    font-size: 0.69rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--admin-muted);
+    margin-bottom: 0.2rem;
+}
+
+.admin-order-section-head {
+    padding: 0.75rem 1.15rem;
+    background-color: #FCFBF9;
+    border-top: 1px solid var(--admin-border);
+    border-bottom: 1px solid var(--admin-divider);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.admin-order-unpaid-bar {
+    background-color: #FFF9EE;
+    border-top: 1px solid var(--admin-gold-accent);
+    padding: 0.9rem 1.15rem;
+}

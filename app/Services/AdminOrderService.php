@@ -208,16 +208,16 @@ class AdminOrderService
 
     public function updateStatus(Order $order, string $targetStatus): Order
     {
-        $allowed = match ($order->status) {
-            'new' => ['in_progress', 'ready'],
-            'in_progress' => ['ready'],
-            'ready' => ['completed'],
-            default => [],
-        };
-
-        if (!in_array($targetStatus, $allowed, true)) {
+        if ($order->status === 'cancelled') {
             throw ValidationException::withMessages([
-                'status' => "Transisi status dari '{$order->status}' ke '{$targetStatus}' tidak diizinkan.",
+                'status' => 'Pesanan yang sudah dibatalkan tidak dapat diubah statusnya.',
+            ]);
+        }
+
+        $validStatuses = ['new', 'in_progress', 'ready', 'completed'];
+        if (!in_array($targetStatus, $validStatuses, true)) {
+            throw ValidationException::withMessages([
+                'status' => "Status '{$targetStatus}' tidak valid.",
             ]);
         }
 
@@ -227,9 +227,15 @@ class AdminOrderService
             ]);
         }
 
+        if ($order->status === $targetStatus) {
+            return $order->fresh();
+        }
+
         $updates = ['status' => $targetStatus];
         if ($targetStatus === 'completed') {
             $updates['completed_at'] = now();
+        } elseif ($order->status === 'completed') {
+            $updates['completed_at'] = null;
         }
 
         $order->update($updates);
