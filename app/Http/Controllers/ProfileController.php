@@ -24,10 +24,21 @@ class ProfileController extends Controller
 
     public function storeOrUpdate(Request $request)
     {
+        $request->merge([
+            'judul' => is_string($request->judul) ? trim($request->judul) : $request->judul,
+            'konten' => is_string($request->konten) ? trim($request->konten) : $request->konten,
+        ]);
+
         $request->validate([
             'judul' => 'required|string|max:255',
-            'konten' => 'required',
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,ico|max:2048'
+            'konten' => 'required|string',
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp,ico|max:2048',
+        ], [
+            'judul.required' => 'Judul profil perusahaan wajib diisi.',
+            'konten.required' => 'Konten deskripsi perusahaan wajib diisi.',
+            'logo.image' => 'File logo harus berupa gambar.',
+            'logo.mimes' => 'Format logo harus png, jpg, jpeg, webp, atau ico.',
+            'logo.max' => 'Ukuran file logo maksimal 2MB.',
         ]);
 
         $data = [

@@ -23,8 +23,18 @@ class StockMovementController extends Controller
         $data = $request->validate([
             'produk_id' => 'required|integer|exists:produks,id',
             'quantity' => 'required|integer|min:1|max:100000',
-            'unit_cost' => 'nullable|integer|min:0',
+            'unit_cost' => 'nullable|integer|min:0|max:1000000000',
             'notes' => 'nullable|string|max:255',
+        ], [
+            'produk_id.required' => 'Barang fisik wajib dipilih.',
+            'produk_id.exists' => 'Barang fisik tidak ditemukan.',
+            'quantity.required' => 'Jumlah masuk wajib diisi.',
+            'quantity.integer' => 'Jumlah masuk harus berupa angka bulat.',
+            'quantity.min' => 'Jumlah masuk minimal 1.',
+            'quantity.max' => 'Jumlah masuk maksimal 100.000.',
+            'unit_cost.integer' => 'HPP baru harus berupa angka bulat.',
+            'unit_cost.min' => 'HPP baru tidak boleh bernilai negatif.',
+            'unit_cost.max' => 'HPP baru melebihi batas maksimum.',
         ]);
 
         $produk = Produk::findOrFail($data['produk_id']);

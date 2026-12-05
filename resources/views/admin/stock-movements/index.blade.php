@@ -111,11 +111,11 @@
             <div class="row g-2">
                 <div class="col-6">
                     <label class="form-label small fw-medium mb-1">Jumlah Masuk *</label>
-                    <input type="number" name="quantity" class="admin-input tabular-nums w-100" min="1" required>
+                    <input type="number" name="quantity" class="admin-input tabular-nums w-100" min="1" max="100000" required>
                 </div>
                 <div class="col-6">
                     <label class="form-label small fw-medium mb-1">HPP Baru (Opsional)</label>
-                    <input type="number" name="unit_cost" class="admin-input tabular-nums w-100" min="0" placeholder="Sama dg saat ini">
+                    <input type="number" name="unit_cost" class="admin-input tabular-nums w-100" min="0" max="1000000000" placeholder="Sama dg saat ini">
                 </div>
             </div>
             <div>

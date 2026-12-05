@@ -12,7 +12,7 @@
                     @csrf
                     <div class="mb-3">
                         <label for="image" class="form-label small fw-medium mb-1">Pilih Gambar (Max: 2MB, format: jpg, png, webp)</label>
-                        <input type="file" class="admin-input w-100 @error('image') is-invalid @enderror" id="image" name="image" required>
+                        <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="admin-input w-100 @error('image') is-invalid @enderror" id="image" name="image" required>
                         @error('image')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

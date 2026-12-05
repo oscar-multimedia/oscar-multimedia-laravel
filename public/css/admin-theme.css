@@ -715,6 +715,36 @@ body.admin-body {
     outline: none;
 }
 
+.admin-input.is-invalid,
+.admin-body .form-control.is-invalid,
+.admin-body .form-select.is-invalid {
+    border-color: var(--admin-danger-text) !important;
+    background-color: #FFFDFC;
+}
+
+.admin-input.is-invalid:focus,
+.admin-body .form-control.is-invalid:focus,
+.admin-body .form-select.is-invalid:focus {
+    border-color: var(--admin-danger-text) !important;
+    box-shadow: 0 0 0 3px rgba(184, 74, 57, 0.18) !important;
+}
+
+.admin-body .invalid-feedback {
+    display: block;
+    color: var(--admin-danger-text);
+    font-size: 0.74rem;
+    margin-top: 0.25rem;
+}
+
+.admin-alert-danger {
+    background-color: var(--admin-danger-bg);
+    border: 1px solid #f5d0c8;
+    color: var(--admin-danger-text);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.8125rem;
+}
+
 .admin-search-wrap {
     position: relative;
 }

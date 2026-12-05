@@ -70,7 +70,7 @@
                         </td>
                         <td class="system-col text-end tabular-nums">{{ $item->system_stock }}</td>
                         <td>
-                            <input type="number" name="items[{{ $item->id }}][physical_stock]" class="admin-input tabular-nums w-100" min="0" value="{{ $item->physical_stock }}" @disabled(!$opname->isDraft()) required>
+                            <input type="number" name="items[{{ $item->id }}][physical_stock]" class="admin-input tabular-nums w-100" min="0" max="1000000" value="{{ $item->physical_stock }}" @disabled(!$opname->isDraft()) required>
                         </td>
                         <td class="system-col text-end fw-bold tabular-nums {{ $item->difference < 0 ? 'text-danger' : ($item->difference > 0 ? 'text-success' : '') }}">
                             {{ $item->difference > 0 ? '+' . $item->difference : $item->difference }}

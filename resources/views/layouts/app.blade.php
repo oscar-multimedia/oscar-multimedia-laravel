@@ -574,6 +574,47 @@
                     pendingConfirmForm = null;
                 });
             }
+
+            // Global Client-Side Input Guards (anti-minus pada angka & angka saja pada No. WA/HP)
+            document.addEventListener('keydown', function (e) {
+                const target = e.target;
+                if (!(target instanceof HTMLInputElement)) return;
+
+                if (target.type === 'number' && target.min !== '' && Number(target.min) >= 0) {
+                    if (['-', '+', 'e', 'E'].includes(e.key)) {
+                        e.preventDefault();
+                    }
+                }
+            });
+
+            document.addEventListener('input', function (e) {
+                const target = e.target;
+                if (!(target instanceof HTMLInputElement)) return;
+
+                if (target.hasAttribute('data-digits-only')) {
+                    const cleaned = target.value.replace(/\D+/g, '');
+                    if (target.value !== cleaned) {
+                        target.value = cleaned;
+                    }
+                    if (cleaned.length > 0 && (cleaned.length < 8 || cleaned.length > 15)) {
+                        target.setCustomValidity('No. WhatsApp / HP harus berupa angka saja (8–15 digit).');
+                    } else {
+                        target.setCustomValidity('');
+                    }
+                }
+
+                if (target.type === 'number' && target.min !== '' && Number(target.min) >= 0 && target.value !== '') {
+                    const num = Number(target.value);
+                    if (!Number.isNaN(num) && num < Number(target.min)) {
+                        target.value = target.min;
+                    }
+                }
+            });
+
+            const firstInvalid = document.querySelector('.is-invalid');
+            if (firstInvalid && !firstInvalid.closest('.modal')) {
+                firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
         });
 
         @if (session('success'))

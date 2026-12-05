@@ -195,19 +195,19 @@
                     <div class="row g-3">
                         <div class="col-6 col-md-3">
                             <label class="form-label small fw-medium mb-1">Harga Jual</label>
-                            <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->harga }}">
+                            <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" max="1000000000" value="{{ $produk->harga }}">
                         </div>
                         <div class="col-6 col-md-3 js-stock-field">
                             <label class="form-label small fw-medium mb-1">HPP / Modal</label>
-                            <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" value="{{ $produk->cost_price }}">
+                            <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" max="1000000000" value="{{ $produk->cost_price }}">
                         </div>
                         <div class="col-6 col-md-3 js-stock-field">
                             <label class="form-label small fw-medium mb-1">Stok</label>
-                            <input type="number" name="stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="{{ $produk->stock }}">
+                            <input type="number" name="stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" max="1000000" value="{{ $produk->stock }}">
                         </div>
                         <div class="col-6 col-md-3 js-stock-field">
                             <label class="form-label small fw-medium mb-1">Min. Stok</label>
-                            <input type="number" name="min_stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="{{ $produk->min_stock }}">
+                            <input type="number" name="min_stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" max="1000000" value="{{ $produk->min_stock }}">
                         </div>
                         <div class="col-12 col-md-9 d-none align-items-center js-service-stock-note">
                             <div class="small px-3 py-2 rounded w-100" style="background-color: var(--admin-bg); color: var(--admin-muted); border: 1px solid var(--admin-border);">
@@ -226,7 +226,7 @@
                         </div>
                         <div class="col-md-7">
                             <label class="form-label small fw-medium mb-1">Ganti Foto (Opsional)</label>
-                            <input type="file" name="foto" class="admin-input w-100">
+                            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="admin-input w-100">
                         </div>
                         <div class="col-md-5 d-flex align-items-end">
                             <div class="form-check">
@@ -280,19 +280,19 @@
                 <div class="row g-3">
                     <div class="col-6 col-md-3">
                         <label class="form-label small fw-medium mb-1">Harga Jual</label>
-                        <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" placeholder="0">
+                        <input type="number" name="harga" class="admin-input tabular-nums w-100" min="0" max="1000000000" placeholder="0">
                     </div>
                     <div class="col-6 col-md-3 js-stock-field">
                         <label class="form-label small fw-medium mb-1">HPP / Modal</label>
-                        <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" value="0">
+                        <input type="number" name="cost_price" class="admin-input tabular-nums w-100" min="0" max="1000000000" value="0">
                     </div>
                     <div class="col-6 col-md-3 js-stock-field">
                         <label class="form-label small fw-medium mb-1">Stok Awal</label>
-                        <input type="number" name="stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="0">
+                        <input type="number" name="stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" max="1000000" value="0">
                     </div>
                     <div class="col-6 col-md-3 js-stock-field">
                         <label class="form-label small fw-medium mb-1">Min. Stok</label>
-                        <input type="number" name="min_stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" value="0">
+                        <input type="number" name="min_stock" class="admin-input tabular-nums w-100 js-stock-input" min="0" max="1000000" value="0">
                     </div>
                     <div class="col-12 col-md-9 d-none align-items-center js-service-stock-note">
                         <div class="small px-3 py-2 rounded w-100" style="background-color: var(--admin-bg); color: var(--admin-muted); border: 1px solid var(--admin-border);">
@@ -311,7 +311,7 @@
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-medium mb-1">Foto Produk</label>
-                        <input type="file" name="foto" id="foto" class="admin-input w-100">
+                        <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="admin-input w-100">
                         <img id="previewFoto" src="#" alt="Preview Foto" class="mt-2 rounded border" style="max-width: 140px; display: none;"/>
                     </div>
                 </div>

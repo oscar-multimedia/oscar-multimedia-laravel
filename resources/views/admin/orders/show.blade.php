@@ -182,7 +182,8 @@
                         @csrf
                         <div>
                             <label class="form-label small fw-medium mb-1">Nominal (Rp)</label>
-                            <input type="number" name="amount" class="admin-input tabular-nums w-100" min="1" max="{{ $order->remaining_amount }}" value="{{ $order->remaining_amount }}" required>
+                            <input type="number" name="amount" class="admin-input tabular-nums w-100 @error('amount') is-invalid @enderror" min="1" max="{{ $order->remaining_amount }}" value="{{ old('amount', $order->remaining_amount) }}" required>
+                            @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div>
                             <label class="form-label small fw-medium mb-1">Metode</label>
@@ -248,7 +249,8 @@
                               data-confirm-icon="bi-x-circle"
                               data-confirm-tone="danger">
                             @csrf
-                            <input type="text" name="reason" class="admin-input w-100 mb-2" placeholder="Alasan pembatalan..." required>
+                            <input type="text" name="reason" class="admin-input w-100 mb-2 @error('reason') is-invalid @enderror" value="{{ old('reason') }}" minlength="3" placeholder="Alasan pembatalan..." required>
+                            @error('reason')<div class="invalid-feedback mb-2">{{ $message }}</div>@enderror
                             <button type="submit" class="btn-admin-danger w-100 justify-content-center border" style="border-color: var(--admin-danger-bg) !important;">
                                 <i class="bi bi-x-circle"></i>
                                 <span>Batalkan Pesanan</span>

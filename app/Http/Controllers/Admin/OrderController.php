@@ -42,27 +42,46 @@ class OrderController extends Controller
 
     public function store(Request $request, AdminOrderService $service)
     {
+        $cleanPhone = is_string($request->customer_phone) ? trim($request->customer_phone) : $request->customer_phone;
+        $cleanName = is_string($request->customer_name) ? trim($request->customer_name) : $request->customer_name;
+        $request->merge([
+            'customer_name' => $cleanName,
+            'customer_phone' => $cleanPhone !== '' ? $cleanPhone : null,
+        ]);
+
         $data = $request->validate([
             'channel' => 'required|in:walk_in,whatsapp',
-            'customer_name' => 'required|string|max:100',
-            'customer_phone' => 'nullable|string|max:20',
+            'customer_name' => 'required|string|min:2|max:100',
+            'customer_phone' => ['nullable', 'string', 'regex:/^[0-9]{8,15}$/'],
             'delivery_method' => 'required|in:pickup,delivery',
             'shipping_address' => 'required_if:delivery_method,delivery|nullable|string|max:1000',
-            'discount' => 'nullable|integer|min:0',
-            'shipping_cost' => 'nullable|integer|min:0',
+            'discount' => 'nullable|integer|min:0|max:1000000000',
+            'shipping_cost' => 'nullable|integer|min:0|max:1000000000',
             'due_date' => 'nullable|date',
             'notes' => 'nullable|string|max:1000',
-            'initial_payment_amount' => 'nullable|integer|min:0',
+            'initial_payment_amount' => 'nullable|integer|min:0|max:1000000000',
             'initial_payment_method' => 'nullable|in:cash,transfer,qris',
             'initial_payment_notes' => 'nullable|string|max:255',
             'items' => 'required|array|min:1',
             'items.*.produk_id' => 'required|integer|exists:produks,id',
             'items.*.quantity' => 'required|integer|min:1|max:10000',
-            'items.*.unit_price' => 'nullable|integer|min:0',
+            'items.*.unit_price' => 'nullable|integer|min:0|max:1000000000',
             'items.*.notes' => 'nullable|string|max:500',
         ], [
+            'customer_name.required' => 'Nama pelanggan wajib diisi.',
+            'customer_name.min' => 'Nama pelanggan minimal 2 karakter.',
+            'customer_phone.regex' => 'No. WhatsApp / HP harus berupa angka saja (8–15 digit).',
             'shipping_address.required_if' => 'Alamat pengiriman wajib diisi jika metode pengambilan Diantar.',
+            'discount.min' => 'Diskon tidak boleh bernilai negatif.',
+            'discount.max' => 'Nominal diskon terlalu besar.',
+            'shipping_cost.min' => 'Ongkos kirim tidak boleh bernilai negatif.',
+            'shipping_cost.max' => 'Nominal ongkos kirim terlalu besar.',
+            'initial_payment_amount.min' => 'Nominal pembayaran awal tidak boleh bernilai negatif.',
+            'initial_payment_amount.max' => 'Nominal pembayaran awal terlalu besar.',
             'items.required' => 'Tambahkan minimal 1 item pesanan.',
+            'items.*.quantity.min' => 'Jumlah item minimal 1.',
+            'items.*.unit_price.min' => 'Harga satuan item tidak boleh bernilai negatif.',
+            'items.*.unit_price.max' => 'Harga satuan item terlalu besar.',
         ]);
 
         $order = $service->createOrder($request->user(), $data);
@@ -81,9 +100,16 @@ class OrderController extends Controller
     public function storePayment(Request $request, Order $order, AdminOrderService $service)
     {
         $data = $request->validate([
-            'amount' => 'required|integer|min:1',
+            'amount' => 'required|integer|min:1|max:1000000000',
             'method' => 'required|in:cash,transfer,qris',
             'notes' => 'nullable|string|max:255',
+        ], [
+            'amount.required' => 'Nominal pembayaran wajib diisi.',
+            'amount.integer' => 'Nominal pembayaran harus berupa angka bulat.',
+            'amount.min' => 'Nominal pembayaran minimal Rp 1.',
+            'amount.max' => 'Nominal pembayaran terlalu besar.',
+            'method.required' => 'Metode pembayaran wajib dipilih.',
+            'method.in' => 'Metode pembayaran tidak valid.',
         ]);
 
         $service->recordPayment($order, $request->user(), $data);
@@ -106,8 +132,15 @@ class OrderController extends Controller
 
     public function cancel(Request $request, Order $order, AdminOrderService $service)
     {
+        $request->merge([
+            'reason' => is_string($request->reason) ? trim($request->reason) : $request->reason,
+        ]);
+
         $data = $request->validate([
-            'reason' => 'required|string|max:255',
+            'reason' => 'required|string|min:3|max:255',
+        ], [
+            'reason.required' => 'Alasan pembatalan wajib diisi.',
+            'reason.min' => 'Alasan pembatalan minimal 3 karakter.',
         ]);
 
         $service->cancelOrder($order, $request->user(), $data['reason']);

@@ -26,11 +26,22 @@ class KontakController extends Controller
     // Menyimpan atau update data kontak
     public function storeOrUpdate(Request $request)
     {
+        $request->merge([
+            'alamat' => is_string($request->alamat) ? trim($request->alamat) : $request->alamat,
+            'email' => is_string($request->email) ? trim($request->email) : $request->email,
+        ]);
+
         $request->validate([
-            'alamat' => 'required',
-            'email' => 'required|email',
-            'maps_link' => 'nullable|url',
-            'whatsapp_link' => 'nullable|url',
+            'alamat' => 'required|string|max:1000',
+            'email' => 'required|email|max:255',
+            'maps_link' => 'nullable|url|max:500',
+            'whatsapp_link' => 'nullable|url|max:500',
+        ], [
+            'alamat.required' => 'Alamat toko wajib diisi.',
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
+            'maps_link.url' => 'Link Google Maps harus berupa URL valid (diawali https://).',
+            'whatsapp_link.url' => 'Link WhatsApp harus berupa URL valid (diawali https://).',
         ]);
 
         Kontak::updateOrCreate(

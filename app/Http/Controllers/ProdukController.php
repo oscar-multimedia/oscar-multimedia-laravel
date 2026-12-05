@@ -37,19 +37,42 @@ class ProdukController extends Controller
 
     public function store(Request $request)
     {
+        $cleanSku = is_string($request->sku) ? trim($request->sku) : null;
+        $request->merge([
+            'nama_produk' => is_string($request->nama_produk) ? trim($request->nama_produk) : $request->nama_produk,
+            'sku' => $cleanSku !== '' ? $cleanSku : null,
+        ]);
+
         $data = $request->validate([
-            'nama_produk' => 'required|string|max:255',
+            'nama_produk' => 'required|string|min:2|max:255',
             'kategori_id' => 'required|integer|exists:kategoris,id',
             'type' => 'nullable|in:product,service',
             'sku' => 'nullable|string|max:64|unique:produks,sku',
-            'harga' => 'nullable|numeric|min:0',
-            'cost_price' => 'nullable|integer|min:0',
-            'stock' => 'nullable|integer|min:0',
-            'min_stock' => 'nullable|integer|min:0',
+            'harga' => 'nullable|integer|min:0|max:1000000000',
+            'cost_price' => 'nullable|integer|min:0|max:1000000000',
+            'stock' => 'nullable|integer|min:0|max:1000000',
+            'min_stock' => 'nullable|integer|min:0|max:1000000',
             'is_active' => 'nullable|boolean',
-            'deskripsi' => 'nullable|string',
+            'deskripsi' => 'nullable|string|max:5000',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ], [
+            'nama_produk.required' => 'Nama produk / jasa wajib diisi.',
+            'nama_produk.min' => 'Nama produk / jasa minimal 2 karakter.',
+            'kategori_id.required' => 'Kategori wajib dipilih.',
+            'kategori_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
+            'sku.unique' => 'SKU sudah digunakan oleh item lain.',
+            'harga.integer' => 'Harga jual harus berupa angka bulat.',
+            'harga.min' => 'Harga jual tidak boleh bernilai negatif.',
+            'harga.max' => 'Harga jual melebihi batas maksimum.',
+            'cost_price.integer' => 'HPP / Modal harus berupa angka bulat.',
+            'cost_price.min' => 'HPP / Modal tidak boleh bernilai negatif.',
+            'cost_price.max' => 'HPP / Modal melebihi batas maksimum.',
+            'stock.integer' => 'Stok harus berupa angka bulat.',
+            'stock.min' => 'Stok tidak boleh bernilai negatif.',
+            'stock.max' => 'Jumlah stok melebihi batas maksimum.',
+            'min_stock.integer' => 'Stok minimum harus berupa angka bulat.',
+            'min_stock.min' => 'Stok minimum tidak boleh bernilai negatif.',
+            'foto.image' => 'File foto harus berupa gambar.',
             'foto.max' => 'Ukuran foto maksimal adalah 5MB.',
             'foto.mimes' => 'Format foto harus jpeg, png, jpg, atau webp.',
         ]);
@@ -80,19 +103,42 @@ class ProdukController extends Controller
     public function update(Request $request, Produk $produk)
     {
         $oldKategoriId = $produk->kategori_id;
+        $cleanSku = is_string($request->sku) ? trim($request->sku) : null;
+        $request->merge([
+            'nama_produk' => is_string($request->nama_produk) ? trim($request->nama_produk) : $request->nama_produk,
+            'sku' => $cleanSku !== '' ? $cleanSku : null,
+        ]);
+
         $data = $request->validate([
-            'nama_produk' => 'required|string|max:255',
+            'nama_produk' => 'required|string|min:2|max:255',
             'kategori_id' => 'required|integer|exists:kategoris,id',
             'type' => 'nullable|in:product,service',
             'sku' => 'nullable|string|max:64|unique:produks,sku,' . $produk->id,
-            'harga' => 'nullable|numeric|min:0',
-            'cost_price' => 'nullable|integer|min:0',
-            'stock' => 'nullable|integer|min:0',
-            'min_stock' => 'nullable|integer|min:0',
+            'harga' => 'nullable|integer|min:0|max:1000000000',
+            'cost_price' => 'nullable|integer|min:0|max:1000000000',
+            'stock' => 'nullable|integer|min:0|max:1000000',
+            'min_stock' => 'nullable|integer|min:0|max:1000000',
             'is_active' => 'nullable|boolean',
-            'deskripsi' => 'nullable|string',
+            'deskripsi' => 'nullable|string|max:5000',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ], [
+            'nama_produk.required' => 'Nama produk / jasa wajib diisi.',
+            'nama_produk.min' => 'Nama produk / jasa minimal 2 karakter.',
+            'kategori_id.required' => 'Kategori wajib dipilih.',
+            'kategori_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
+            'sku.unique' => 'SKU sudah digunakan oleh item lain.',
+            'harga.integer' => 'Harga jual harus berupa angka bulat.',
+            'harga.min' => 'Harga jual tidak boleh bernilai negatif.',
+            'harga.max' => 'Harga jual melebihi batas maksimum.',
+            'cost_price.integer' => 'HPP / Modal harus berupa angka bulat.',
+            'cost_price.min' => 'HPP / Modal tidak boleh bernilai negatif.',
+            'cost_price.max' => 'HPP / Modal melebihi batas maksimum.',
+            'stock.integer' => 'Stok harus berupa angka bulat.',
+            'stock.min' => 'Stok tidak boleh bernilai negatif.',
+            'stock.max' => 'Jumlah stok melebihi batas maksimum.',
+            'min_stock.integer' => 'Stok minimum harus berupa angka bulat.',
+            'min_stock.min' => 'Stok minimum tidak boleh bernilai negatif.',
+            'foto.image' => 'File foto harus berupa gambar.',
             'foto.max' => 'Ukuran foto maksimal adalah 5MB.',
             'foto.mimes' => 'Format foto harus jpeg, png, jpg, atau webp.',
         ]);

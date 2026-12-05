@@ -9,14 +9,19 @@
         :backUrl="route('admin.orders.index')" />
 
     @if($errors->any())
-        <div class="alert alert-danger py-2 small mb-3">
-            <ul class="mb-0">
+        <div class="admin-alert-danger mb-3">
+            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle me-1"></i>Periksa kembali isian pesanan Anda:</div>
+            <ul class="mb-0 ps-3">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
         </div>
     @endif
+
+    <div id="posClientErrorBox" class="admin-alert-danger mb-3 d-none" role="alert">
+        <i class="bi bi-exclamation-circle me-1"></i><span id="posClientErrorText"></span>
+    </div>
 
     <form action="{{ route('admin.orders.store') }}" method="POST" id="posOrderForm">
         @csrf
@@ -39,11 +44,13 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-medium mb-1">Nama Pelanggan *</label>
-                                <input type="text" name="customer_name" id="customerNameInput" class="admin-input w-100" value="{{ old('customer_name') }}" placeholder="Nama pemesan..." required>
+                                <input type="text" name="customer_name" id="customerNameInput" class="admin-input w-100 @error('customer_name') is-invalid @enderror" value="{{ old('customer_name') }}" placeholder="Nama pemesan..." minlength="2" maxlength="100" required>
+                                @error('customer_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-medium mb-1">No. WhatsApp / HP</label>
-                                <input type="text" name="customer_phone" id="customerPhoneInput" class="admin-input w-100" value="{{ old('customer_phone') }}" placeholder="08xxxxxxxxxx">
+                                <input type="tel" inputmode="numeric" data-digits-only maxlength="15" name="customer_phone" id="customerPhoneInput" class="admin-input w-100 @error('customer_phone') is-invalid @enderror" value="{{ old('customer_phone') }}" placeholder="08xxxxxxxxxx">
+                                @error('customer_phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-medium mb-1">Metode Pengambilan</label>
@@ -54,19 +61,23 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-medium mb-1">Estimasi Selesai</label>
-                                <input type="datetime-local" name="due_date" id="dueDateInput" class="admin-input w-100" value="{{ old('due_date') }}">
+                                <input type="datetime-local" name="due_date" id="dueDateInput" class="admin-input w-100 @error('due_date') is-invalid @enderror" value="{{ old('due_date') }}">
+                                @error('due_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-4 d-none" id="shippingCostBox">
                                 <label class="form-label small fw-medium mb-1">Ongkos Kirim (Rp)</label>
-                                <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('shipping_cost', 0) }}">
+                                <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100 @error('shipping_cost') is-invalid @enderror" min="0" max="1000000000" value="{{ old('shipping_cost', 0) }}">
+                                @error('shipping_cost')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-6 d-none" id="shippingAddressBox">
                                 <label class="form-label small fw-medium mb-1">Alamat Pengiriman *</label>
-                                <textarea name="shipping_address" id="shippingAddressInput" class="admin-input admin-auto-grow-textarea w-100" rows="1" placeholder="Alamat lengkap tujuan pengiriman...">{{ old('shipping_address') }}</textarea>
+                                <textarea name="shipping_address" id="shippingAddressInput" class="admin-input admin-auto-grow-textarea w-100 @error('shipping_address') is-invalid @enderror" rows="1" placeholder="Alamat lengkap tujuan pengiriman...">{{ old('shipping_address') }}</textarea>
+                                @error('shipping_address')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-12" id="notesColWrap">
                                 <label class="form-label small fw-medium mb-1">Catatan Umum Pesanan</label>
-                                <textarea name="notes" id="generalNotesInput" class="admin-input admin-auto-grow-textarea w-100" rows="1" placeholder="Catatan tambahan pesanan...">{{ old('notes') }}</textarea>
+                                <textarea name="notes" id="generalNotesInput" class="admin-input admin-auto-grow-textarea w-100 @error('notes') is-invalid @enderror" rows="1" placeholder="Catatan tambahan pesanan...">{{ old('notes') }}</textarea>
+                                @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                         </div>
                     </div>
@@ -174,8 +185,9 @@
                         </div>
                         <div class="admin-ledger-row">
                             <label for="discountInput" class="mb-0">Diskon (Rp)</label>
-                            <input type="number" name="discount" id="discountInput" class="admin-input tabular-nums admin-ledger-inline-input" min="0" value="{{ old('discount', 0) }}">
+                            <input type="number" name="discount" id="discountInput" class="admin-input tabular-nums admin-ledger-inline-input @error('discount') is-invalid @enderror" min="0" max="1000000000" value="{{ old('discount', 0) }}">
                         </div>
+                        @error('discount')<div class="invalid-feedback text-end mb-2">{{ $message }}</div>@enderror
                         <div class="admin-ledger-row mb-0">
                             <span>Ongkos Kirim</span>
                             <span class="fw-medium tabular-nums" id="summaryShipping" style="color: var(--admin-text);">Rp 0</span>
@@ -213,11 +225,13 @@
                         <div class="row g-2 mb-3">
                             <div class="col-6">
                                 <label class="form-label mb-1" style="font-size: 0.73rem; color: var(--admin-muted);">Nominal Diterima (Rp)</label>
-                                <input type="number" name="initial_payment_amount" id="initialPaymentInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('initial_payment_amount', 0) }}">
+                                <input type="number" name="initial_payment_amount" id="initialPaymentInput" class="admin-input tabular-nums w-100 @error('initial_payment_amount') is-invalid @enderror" min="0" max="1000000000" value="{{ old('initial_payment_amount', 0) }}">
+                                @error('initial_payment_amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" style="font-size: 0.73rem; color: var(--admin-muted);">Catatan Pembayaran</label>
-                                <input type="text" name="initial_payment_notes" class="admin-input w-100" value="{{ old('initial_payment_notes') }}" placeholder="Contoh: DP 50% BCA">
+                                <input type="text" name="initial_payment_notes" class="admin-input w-100 @error('initial_payment_notes') is-invalid @enderror" value="{{ old('initial_payment_notes') }}" placeholder="Contoh: DP 50% BCA">
+                                @error('initial_payment_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                         </div>
 
@@ -694,6 +708,42 @@
         document.getElementById('btnPayFull').addEventListener('click', () => {
             initialPaymentInput.value = recalc();
             recalc();
+        });
+
+        // Validasi pra-submit pada form POS
+        const posOrderForm = document.getElementById('posOrderForm');
+        const clientErrorBox = document.getElementById('posClientErrorBox');
+        const clientErrorText = document.getElementById('posClientErrorText');
+
+        function showClientError(msg, focusEl) {
+            clientErrorText.textContent = msg;
+            clientErrorBox.classList.remove('d-none');
+            clientErrorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (focusEl) focusEl.focus();
+        }
+
+        posOrderForm.addEventListener('submit', (e) => {
+            clientErrorBox.classList.add('d-none');
+            const lines = receiptItemsContainer.querySelectorAll('.admin-receipt-line');
+            if (lines.length === 0) {
+                e.preventDefault();
+                showClientError('Tambahkan minimal 1 item pesanan dari katalog terlebih dahulu.', catalogSearchInput);
+                return;
+            }
+
+            const phone = (customerPhoneInput.value || '').trim();
+            if (phone !== '' && !/^[0-9]{8,15}$/.test(phone)) {
+                e.preventDefault();
+                showClientError('No. WhatsApp / HP harus berupa angka saja (8–15 digit).', customerPhoneInput);
+                return;
+            }
+
+            const total = recalc();
+            const paid = Math.max(0, parseInt(initialPaymentInput.value || 0, 10));
+            if (paid > total) {
+                e.preventDefault();
+                showClientError('Nominal pembayaran awal / DP tidak boleh melebihi total tagihan.', initialPaymentInput);
+            }
         });
 
         // Restore old items jika validasi gagal

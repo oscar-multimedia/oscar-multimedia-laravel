@@ -20,17 +20,20 @@
             @csrf
             <div>
                 <label class="form-label small fw-medium mb-1">Judul *</label>
-                <input type="text" name="judul" class="admin-input w-100" value="{{ old('judul', $profile->judul ?? '') }}" required>
+                <input type="text" name="judul" class="admin-input w-100 @error('judul') is-invalid @enderror" value="{{ old('judul', $profile->judul ?? '') }}" required>
+                @error('judul')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>
                 <label class="form-label small fw-medium mb-1">Konten *</label>
-                <textarea name="konten" class="admin-input w-100" rows="7" required>{{ old('konten', $profile->konten ?? '') }}</textarea>
+                <textarea name="konten" class="admin-input w-100 @error('konten') is-invalid @enderror" rows="7" required>{{ old('konten', $profile->konten ?? '') }}</textarea>
+                @error('konten')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>
-                <label class="form-label small fw-medium mb-1">Logo</label>
-                <input type="file" name="logo" class="admin-input w-100">
+                <label class="form-label small fw-medium mb-1">Logo (Max: 2MB, format: png, jpg, webp, ico)</label>
+                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,.ico" class="admin-input w-100 @error('logo') is-invalid @enderror">
+                @error('logo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 @if (!empty($profile->logo))
                     <img src="{{ cloudinary_url($profile->logo) }}" alt="Logo" width="150" class="mt-3 rounded border">
                 @endif

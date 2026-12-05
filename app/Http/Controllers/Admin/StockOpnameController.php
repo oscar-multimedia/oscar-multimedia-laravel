@@ -25,10 +25,15 @@ class StockOpnameController extends Controller
         $data = $request->validate([
             'opname_date' => 'required|date',
             'scope' => 'nullable|in:full,partial',
-            'kategori_id' => 'nullable|integer|exists:kategoris,id',
+            'kategori_id' => 'required_if:scope,partial|nullable|integer|exists:kategoris,id',
             'produk_ids' => 'nullable|array',
             'produk_ids.*' => 'integer|exists:produks,id',
             'notes' => 'nullable|string|max:1000',
+        ], [
+            'opname_date.required' => 'Tanggal stock opname wajib diisi.',
+            'opname_date.date' => 'Format tanggal stock opname tidak valid.',
+            'kategori_id.required_if' => 'Pilih kategori terlebih dahulu untuk cakupan Stock Opname parsial.',
+            'kategori_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
         ]);
 
         $opname = $service->createDraft($request->user(), $data);
@@ -52,9 +57,14 @@ class StockOpnameController extends Controller
     {
         $data = $request->validate([
             'items' => 'required|array',
-            'items.*.physical_stock' => 'required|integer|min:0',
+            'items.*.physical_stock' => 'required|integer|min:0|max:1000000',
             'items.*.reason' => 'nullable|in:damaged,lost,miscounted,bonus_supplier,other',
             'items.*.notes' => 'nullable|string|max:255',
+        ], [
+            'items.*.physical_stock.required' => 'Stok fisik wajib diisi.',
+            'items.*.physical_stock.integer' => 'Stok fisik harus berupa angka bulat.',
+            'items.*.physical_stock.min' => 'Stok fisik tidak boleh bernilai negatif.',
+            'items.*.physical_stock.max' => 'Stok fisik melebihi batas maksimum.',
         ]);
 
         $service->updateItems($opname, $data['items']);

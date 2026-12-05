@@ -15,8 +15,17 @@ class KategoriController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge([
+            'nama_kategori' => is_string($request->nama_kategori) ? trim($request->nama_kategori) : $request->nama_kategori,
+        ]);
+
         $request->validate([
-            'nama_kategori' => 'required|string|max:100|unique:kategoris,nama_kategori',
+            'nama_kategori' => 'required|string|min:2|max:100|unique:kategoris,nama_kategori',
+        ], [
+            'nama_kategori.required' => 'Nama kategori wajib diisi.',
+            'nama_kategori.min' => 'Nama kategori minimal 2 karakter.',
+            'nama_kategori.max' => 'Nama kategori maksimal 100 karakter.',
+            'nama_kategori.unique' => 'Nama kategori sudah terdaftar.',
         ]);
 
         Kategori::create([
@@ -30,8 +39,17 @@ class KategoriController extends Controller
 
     public function update(Request $request, Kategori $kategori)
     {
+        $request->merge([
+            'nama_kategori' => is_string($request->nama_kategori) ? trim($request->nama_kategori) : $request->nama_kategori,
+        ]);
+
         $request->validate([
-            'nama_kategori' => 'required|string|max:100|unique:kategoris,nama_kategori,' . $kategori->id,
+            'nama_kategori' => 'required|string|min:2|max:100|unique:kategoris,nama_kategori,' . $kategori->id,
+        ], [
+            'nama_kategori.required' => 'Nama kategori wajib diisi.',
+            'nama_kategori.min' => 'Nama kategori minimal 2 karakter.',
+            'nama_kategori.max' => 'Nama kategori maksimal 100 karakter.',
+            'nama_kategori.unique' => 'Nama kategori sudah terdaftar.',
         ]);
 
         $kategori->update([

@@ -21,22 +21,26 @@
 
             <div>
                 <label class="form-label small fw-medium mb-1">Alamat *</label>
-                <textarea name="alamat" class="admin-input w-100" rows="3" required>{{ old('alamat', $kontak->alamat ?? '') }}</textarea>
+                <textarea name="alamat" class="admin-input w-100 @error('alamat') is-invalid @enderror" rows="3" required>{{ old('alamat', $kontak->alamat ?? '') }}</textarea>
+                @error('alamat')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>
                 <label class="form-label small fw-medium mb-1">Email *</label>
-                <input type="email" name="email" class="admin-input w-100" value="{{ old('email', $kontak->email ?? '') }}" required>
+                <input type="email" name="email" class="admin-input w-100 @error('email') is-invalid @enderror" value="{{ old('email', $kontak->email ?? '') }}" required>
+                @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>
                 <label class="form-label small fw-medium mb-1">Link Google Maps</label>
-                <input type="url" name="maps_link" class="admin-input w-100" value="{{ old('maps_link', $kontak->maps_link ?? '') }}">
+                <input type="url" name="maps_link" class="admin-input w-100 @error('maps_link') is-invalid @enderror" value="{{ old('maps_link', $kontak->maps_link ?? '') }}" placeholder="https://maps.google.com/...">
+                @error('maps_link')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>
                 <label class="form-label small fw-medium mb-1">Link WhatsApp</label>
-                <input type="url" name="whatsapp_link" class="admin-input w-100" value="{{ old('whatsapp_link', $kontak->whatsapp_link ?? '') }}">
+                <input type="url" name="whatsapp_link" class="admin-input w-100 @error('whatsapp_link') is-invalid @enderror" value="{{ old('whatsapp_link', $kontak->whatsapp_link ?? '') }}" placeholder="https://wa.me/628...">
+                @error('whatsapp_link')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
             <div>

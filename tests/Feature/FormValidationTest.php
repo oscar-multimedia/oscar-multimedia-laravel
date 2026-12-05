@@ -1,0 +1,303 @@
+<?php
+
+use App\Models\Kategori;
+use App\Models\Order;
+use App\Models\Produk;
+use App\Models\StockOpname;
+use App\Models\User;
+
+test('produk rejects negative prices, negative stock, duplicate sku, and integer overflow with Indonesian messages', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+
+    $existing = Produk::create([
+        'nama_produk' => 'Mouse Wireless',
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'sku' => 'MSE-001',
+        'harga' => 120000,
+        'cost_price' => 80000,
+        'stock' => 10,
+        'min_stock' => 2,
+        'is_active' => true,
+    ]);
+
+    // Negative numbers rejected
+    $response = $this->actingAs($admin)->post(route('admin.produk.store'), [
+        'nama_produk' => 'Keyboard Gaming',
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'harga' => -5000,
+        'cost_price' => -1000,
+        'stock' => -3,
+        'min_stock' => -1,
+    ]);
+
+    $response->assertStatus(302)
+        ->assertSessionHasErrors(['harga', 'cost_price', 'stock', 'min_stock']);
+
+    expect(session('errors')->first('harga'))->toBe('Harga jual tidak boleh bernilai negatif.')
+        ->and(session('errors')->first('cost_price'))->toBe('HPP / Modal tidak boleh bernilai negatif.')
+        ->and(session('errors')->first('stock'))->toBe('Stok tidak boleh bernilai negatif.');
+
+    // Integer overflow returns 302 validation error, never 500
+    $overflowResponse = $this->actingAs($admin)->post(route('admin.produk.store'), [
+        'nama_produk' => 'Server Rack',
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'harga' => 9999999999,
+        'stock' => 99999999,
+    ]);
+
+    $overflowResponse->assertStatus(302)
+        ->assertSessionHasErrors(['harga', 'stock']);
+
+    // Duplicate SKU rejected
+    $dupSkuResponse = $this->actingAs($admin)->post(route('admin.produk.store'), [
+        'nama_produk' => 'Mouse Lain',
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'sku' => 'MSE-001',
+        'harga' => 50000,
+    ]);
+
+    $dupSkuResponse->assertStatus(302)->assertSessionHasErrors('sku');
+    expect(session('errors')->first('sku'))->toBe('SKU sudah digunakan oleh item lain.');
+
+    // Blank SKU normalizes to null on two items without violating unique constraint, and service with null harga defaults cleanly
+    $this->actingAs($admin)->post(route('admin.produk.store'), [
+        'nama_produk' => 'Jasa Desain Custom',
+        'kategori_id' => $kat->id,
+        'type' => 'service',
+        'sku' => '   ',
+        'harga' => null,
+    ])->assertRedirect(route('admin.produk.index'));
+
+    $this->actingAs($admin)->post(route('admin.produk.store'), [
+        'nama_produk' => 'Jasa Cetak Custom',
+        'kategori_id' => $kat->id,
+        'type' => 'service',
+        'sku' => '',
+        'harga' => 0,
+    ])->assertRedirect(route('admin.produk.index'));
+
+    // Update also guards negative values
+    $this->actingAs($admin)->put(route('admin.produk.update', $existing->id), [
+        'nama_produk' => $existing->nama_produk,
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'harga' => -1,
+    ])->assertStatus(302)->assertSessionHasErrors('harga');
+});
+
+test('kategori rejects blank and duplicate names with Indonesian messages', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+
+    $blankRes = $this->actingAs($admin)->post(route('admin.kategori.store'), [
+        'nama_kategori' => '   ',
+    ]);
+    $blankRes->assertStatus(302)->assertSessionHasErrors('nama_kategori');
+    expect(session('errors')->first('nama_kategori'))->toBe('Nama kategori wajib diisi.');
+
+    $dupRes = $this->actingAs($admin)->post(route('admin.kategori.store'), [
+        'nama_kategori' => 'Digital Printing',
+    ]);
+    $dupRes->assertStatus(302)->assertSessionHasErrors('nama_kategori');
+    expect(session('errors')->first('nama_kategori'))->toBe('Nama kategori sudah terdaftar.');
+});
+
+test('order store validates numeric phone, non-negative money, shipping address, cart items, and overflow', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $produk = Produk::create([
+        'nama_produk' => 'Spanduk Flexi',
+        'kategori_id' => $kat->id,
+        'type' => 'service',
+        'harga' => 50000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    // Invalid phone letters, short phone, negative money, empty shipping address for delivery
+    $invalidPhoneAndMoney = $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Budi',
+        'customer_phone' => 'abcde',
+        'delivery_method' => 'delivery',
+        'shipping_address' => '   ',
+        'discount' => -5000,
+        'shipping_cost' => -2000,
+        'initial_payment_amount' => -1000,
+        'items' => [
+            ['produk_id' => $produk->id, 'quantity' => 1, 'unit_price' => -100],
+        ],
+    ]);
+
+    $invalidPhoneAndMoney->assertStatus(302)
+        ->assertSessionHasErrors([
+            'customer_phone',
+            'shipping_address',
+            'discount',
+            'shipping_cost',
+            'initial_payment_amount',
+            'items.0.unit_price',
+        ]);
+
+    expect(session('errors')->first('customer_phone'))->toBe('No. WhatsApp / HP harus berupa angka saja (8–15 digit).')
+        ->and(session('errors')->first('shipping_address'))->toBe('Alamat pengiriman wajib diisi jika metode pengambilan Diantar.')
+        ->and(session('errors')->first('discount'))->toBe('Diskon tidak boleh bernilai negatif.')
+        ->and(session('errors')->first('shipping_cost'))->toBe('Ongkos kirim tidak boleh bernilai negatif.')
+        ->and(session('errors')->first('initial_payment_amount'))->toBe('Nominal pembayaran awal tidak boleh bernilai negatif.')
+        ->and(session('errors')->first('items.0.unit_price'))->toBe('Harga satuan item tidak boleh bernilai negatif.');
+
+    // Short phone digits rejected
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Budi',
+        'customer_phone' => '123',
+        'delivery_method' => 'pickup',
+        'items' => [
+            ['produk_id' => $produk->id, 'quantity' => 1],
+        ],
+    ])->assertStatus(302)->assertSessionHasErrors('customer_phone');
+
+    // Overflow money returns 302 validation error, not 500
+    $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Budi',
+        'delivery_method' => 'pickup',
+        'discount' => 9999999999,
+        'items' => [
+            ['produk_id' => $produk->id, 'quantity' => 1, 'unit_price' => 9999999999],
+        ],
+    ])->assertStatus(302)->assertSessionHasErrors(['discount', 'items.0.unit_price']);
+
+    // Empty cart rejected
+    $emptyCart = $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Budi',
+        'delivery_method' => 'pickup',
+        'items' => [],
+    ]);
+    $emptyCart->assertStatus(302)->assertSessionHasErrors('items');
+    expect(session('errors')->first('items'))->toBe('Tambahkan minimal 1 item pesanan.');
+
+    // Valid numeric phone accepted
+    $validRes = $this->actingAs($admin)->post(route('admin.orders.store'), [
+        'channel' => 'walk_in',
+        'customer_name' => 'Budi Santoso',
+        'customer_phone' => '081234567890',
+        'delivery_method' => 'pickup',
+        'items' => [
+            ['produk_id' => $produk->id, 'quantity' => 2],
+        ],
+    ]);
+    $validRes->assertRedirect();
+
+    $order = Order::latest('id')->firstOrFail();
+    expect($order->customer_phone)->toBe('081234567890');
+
+    // Payment & cancel validation on created order
+    $this->actingAs($admin)->post(route('admin.orders.payments.store', $order), [
+        'amount' => 0,
+        'method' => 'cash',
+    ])->assertStatus(302)->assertSessionHasErrors('amount');
+    expect(session('errors')->first('amount'))->toBe('Nominal pembayaran minimal Rp 1.');
+
+    $this->actingAs($admin)->post(route('admin.orders.cancel', $order), [
+        'reason' => 'ab',
+    ])->assertStatus(302)->assertSessionHasErrors('reason');
+    expect(session('errors')->first('reason'))->toBe('Alasan pembatalan minimal 3 karakter.');
+});
+
+test('inventory restock and stock opname validate negative counts, partial scope category, and overflow', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kat = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+    $product = Produk::create([
+        'nama_produk' => 'Kabel HDMI',
+        'kategori_id' => $kat->id,
+        'type' => 'product',
+        'sku' => 'HDM-01',
+        'harga' => 45000,
+        'cost_price' => 25000,
+        'stock' => 10,
+        'min_stock' => 2,
+        'is_active' => true,
+    ]);
+
+    // Restock validation
+    $this->actingAs($admin)->post(route('admin.stock-movements.restock'), [
+        'produk_id' => $product->id,
+        'quantity' => 0,
+        'unit_cost' => -100,
+    ])->assertStatus(302)->assertSessionHasErrors(['quantity', 'unit_cost']);
+
+    expect(session('errors')->first('quantity'))->toBe('Jumlah masuk minimal 1.')
+        ->and(session('errors')->first('unit_cost'))->toBe('HPP baru tidak boleh bernilai negatif.');
+
+    $this->actingAs($admin)->post(route('admin.stock-movements.restock'), [
+        'produk_id' => $product->id,
+        'quantity' => 5,
+        'unit_cost' => 9999999999,
+    ])->assertStatus(302)->assertSessionHasErrors('unit_cost');
+
+    // Partial opname without category rejected
+    $this->actingAs($admin)->post(route('admin.stock-opnames.store'), [
+        'opname_date' => now()->toDateString(),
+        'scope' => 'partial',
+        'kategori_id' => null,
+    ])->assertStatus(302)->assertSessionHasErrors('kategori_id');
+
+    expect(session('errors')->first('kategori_id'))
+        ->toBe('Pilih kategori terlebih dahulu untuk cakupan Stock Opname parsial.');
+
+    // Create full draft opname then test negative physical_stock & overflow
+    $this->actingAs($admin)->post(route('admin.stock-opnames.store'), [
+        'opname_date' => now()->toDateString(),
+        'scope' => 'full',
+    ])->assertRedirect();
+
+    $opname = StockOpname::latest('id')->firstOrFail();
+    $item = $opname->items()->firstOrFail();
+
+    $this->actingAs($admin)->put(route('admin.stock-opnames.update', $opname), [
+        'items' => [
+            $item->id => ['physical_stock' => -2],
+        ],
+    ])->assertStatus(302)->assertSessionHasErrors("items.{$item->id}.physical_stock");
+
+    expect(session('errors')->first("items.{$item->id}.physical_stock"))
+        ->toBe('Stok fisik tidak boleh bernilai negatif.');
+
+    $this->actingAs($admin)->put(route('admin.stock-opnames.update', $opname), [
+        'items' => [
+            $item->id => ['physical_stock' => 99999999],
+        ],
+    ])->assertStatus(302)->assertSessionHasErrors("items.{$item->id}.physical_stock");
+});
+
+test('kontak inline errors render correctly and order create renders client validation guards', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $res = $this->actingAs($admin)
+        ->from(route('admin.kontak.index'))
+        ->followingRedirects()
+        ->post(route('admin.kontak.save'), [
+            'alamat' => '   ',
+            'email' => 'bukan-email',
+            'maps_link' => 'bukan-url',
+        ]);
+
+    $res->assertOk()
+        ->assertSee('is-invalid')
+        ->assertSee('Alamat toko wajib diisi.')
+        ->assertSee('Format alamat email tidak valid.')
+        ->assertSee('Link Google Maps harus berupa URL valid (diawali https://).');
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.create'))
+        ->assertOk()
+        ->assertSee('data-digits-only', false)
+        ->assertSee('posClientErrorBox', false);
+});
