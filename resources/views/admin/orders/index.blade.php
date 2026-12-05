@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Pesanan Manual')
+@section('title', 'Daftar Pesanan')
 
 @section('content')
     <x-admin.page-header
-        title="Pesanan Manual"
-        subtitle="Catatan pesanan offline (walk-in) dan WhatsApp beserta status DP dan pelunasan">
+        title="Daftar Pesanan"
+        subtitle="Kelola pesanan toko (walk-in) dan WhatsApp beserta progres pengerjaan serta status pembayarannya.">
         <x-slot:actions>
             <a href="{{ route('admin.orders.export', request()->query()) }}" data-export-base="{{ route('admin.orders.export') }}" class="btn-admin-secondary">
                 <i class="bi bi-file-earmark-excel"></i>
