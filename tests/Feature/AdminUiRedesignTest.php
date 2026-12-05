@@ -127,6 +127,8 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         ->assertSee('data-filter-results', false)
         ->assertSee('data-filter-modals', false)
         ->assertSee('data-debounce="350"', false)
+        ->assertSee('data-searchable-select', false)
+        ->assertSee('initSearchableSelects', false)
         ->assertDontSee('>Filter</button>', false)
         ->assertSee('Edit Item: Print &amp; Laminating A3', false);
 
@@ -136,12 +138,14 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         ->assertSee('restockModal')
         ->assertSee('modal-dialog-centered', false)
         ->assertSee('data-auto-filter', false)
+        ->assertSee('data-searchable-select', false)
         ->assertDontSee('>Filter</button>', false);
 
     $this->actingAs($admin)
         ->get(route('admin.stock-opnames.index'))
         ->assertStatus(200)
         ->assertSee('Mulai Sesi Stock Opname Baru')
+        ->assertSee('data-searchable-select', false)
         ->assertSee('SO-DEMO-001');
 
     $this->actingAs($admin)

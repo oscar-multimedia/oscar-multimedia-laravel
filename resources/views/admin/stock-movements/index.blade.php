@@ -26,7 +26,7 @@
         <x-slot:toolbar>
             <form method="GET" action="{{ route('admin.stock-movements.index') }}" data-auto-filter class="row g-2 align-items-center">
                 <div class="col-12 col-lg">
-                    <select name="produk_id" class="admin-input form-select w-100">
+                    <select name="produk_id" data-searchable-select data-search-placeholder="Cari nama produk..." class="admin-input form-select w-100">
                         <option value="">Semua Produk</option>
                         @foreach($produks as $p)
                             <option value="{{ $p->id }}" @selected((int) request('produk_id') === $p->id)>{{ $p->nama_produk }} (Stok: {{ $p->stock }})</option>
@@ -101,7 +101,7 @@
             @csrf
             <div>
                 <label class="form-label small fw-medium mb-1">Barang Fisik *</label>
-                <select name="produk_id" class="admin-input form-select w-100" required>
+                <select name="produk_id" data-searchable-select data-search-placeholder="Cari nama barang..." class="admin-input form-select w-100" required>
                     <option value="" disabled selected>-- Pilih Barang Fisik --</option>
                     @foreach($produks as $p)
                         <option value="{{ $p->id }}">{{ $p->nama_produk }} (Stok saat ini: {{ $p->stock }})</option>

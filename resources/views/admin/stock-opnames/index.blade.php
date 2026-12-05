@@ -25,7 +25,7 @@
             </div>
             <div class="col-md-3" id="partialCategoryBox" style="display: none;">
                 <label class="form-label small fw-medium mb-1">Filter Kategori</label>
-                <select name="kategori_id" id="opnameCategorySelect" class="admin-input form-select w-100">
+                <select name="kategori_id" id="opnameCategorySelect" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100">
                     <option value="">-- Pilih Kategori --</option>
                     @foreach($kategoris as $kat)
                         <option value="{{ $kat->id }}">{{ $kat->nama_kategori }}</option>

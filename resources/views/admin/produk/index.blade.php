@@ -41,7 +41,7 @@
                     </select>
                 </div>
                 <div class="col-6 col-lg-3">
-                    <select name="kategori_id" class="admin-input form-select w-100">
+                    <select name="kategori_id" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100">
                         <option value="">Semua Kategori</option>
                         @foreach($kategoris as $kat)
                             <option value="{{ $kat->id }}" @selected((int) request('kategori_id') === $kat->id)>{{ $kat->nama_kategori }}</option>
@@ -159,7 +159,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-medium mb-1">Kategori *</label>
-                        <select name="kategori_id" class="admin-input form-select w-100" required>
+                        <select name="kategori_id" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100" required>
                             @foreach($kategoris as $kategori)
                                 <option value="{{ $kategori->id }}" @selected($produk->kategori_id == $kategori->id)>{{ $kategori->nama_kategori }}</option>
                             @endforeach
@@ -243,7 +243,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-medium mb-1">Kategori *</label>
-                    <select name="kategori_id" class="admin-input form-select w-100" required>
+                    <select name="kategori_id" data-searchable-select data-search-placeholder="Cari kategori..." class="admin-input form-select w-100" required>
                         <option value="" disabled selected>-- Pilih Kategori --</option>
                         @foreach($kategoris as $kategori)
                             <option value="{{ $kategori->id }}">{{ $kategori->nama_kategori }}</option>
