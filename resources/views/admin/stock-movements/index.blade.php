@@ -3,133 +3,122 @@
 @section('title', 'Kartu Stok & Restock')
 
 @section('content')
-<div class="py-2">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <h3 class="mb-0">Kartu Stok &amp; Restock Barang</h3>
-        <div class="d-flex gap-2">
-            <a href="{{ route('admin.stock-movements.export', request()->query()) }}" class="btn btn-outline-success">
-                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
+    <x-admin.page-header
+        title="Kartu Stok &amp; Restock Barang"
+        subtitle="Audit seluruh pergerakan barang fisik dan catat penambahan stok masuk">
+        <x-slot:actions>
+            <a href="{{ route('admin.stock-movements.export', request()->query()) }}" class="btn-admin-secondary">
+                <i class="bi bi-file-earmark-spreadsheet"></i>
+                <span>Export CSV</span>
             </a>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#restockModal">
-                + Restock Barang Masuk
+            <button type="button" class="btn-admin-primary" data-bs-toggle="modal" data-bs-target="#restockModal">
+                <i class="bi bi-plus-lg"></i>
+                <span>Restock Barang Masuk</span>
             </button>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-admin.page-header>
 
-    @if(session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
     @if($errors->any())
-        <div class="alert alert-danger">{{ $errors->first() }}</div>
+        <div class="alert alert-danger py-2 small mb-3">{{ $errors->first() }}</div>
     @endif
 
-    <form method="GET" action="{{ route('admin.stock-movements.index') }}" class="card border-0 shadow-sm p-3 mb-3">
-        <div class="row g-2 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Produk</label>
-                <select name="produk_id" class="form-select">
-                    <option value="">Semua Produk</option>
-                    @foreach($produks as $p)
-                        <option value="{{ $p->id }}" @selected((int) request('produk_id') === $p->id)>{{ $p->nama_produk }} (Stok: {{ $p->stock }})</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Tipe Mutasi</label>
-                <select name="type" class="form-select">
-                    <option value="">Semua Tipe</option>
-                    @foreach(['restock_in', 'order_out', 'order_cancel_in', 'opname_adjustment', 'manual_adjustment'] as $t)
-                        <option value="{{ $t }}" @selected(request('type') === $t)>{{ $t }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small mb-1">Dari Tanggal</label>
-                <input type="date" name="date_from" class="form-control" value="{{ request('date_from') }}">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small mb-1">Sampai</label>
-                <input type="date" name="date_to" class="form-control" value="{{ request('date_to') }}">
-            </div>
-            <div class="col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-dark flex-grow-1">Filter</button>
-                <a href="{{ route('admin.stock-movements.index') }}" class="btn btn-outline-secondary">Reset</a>
-            </div>
-        </div>
-    </form>
-
-    <div class="table-responsive bg-white rounded shadow-sm p-3">
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Waktu</th>
-                    <th>Produk</th>
-                    <th>Tipe</th>
-                    <th>Perubahan</th>
-                    <th>Sebelum → Sesudah</th>
-                    <th>Petugas</th>
-                    <th>Keterangan</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($movements as $move)
-                    <tr>
-                        <td class="small">{{ $move->created_at->format('d M Y H:i') }}</td>
-                        <td class="fw-semibold">{{ $move->produk?->nama_produk }}</td>
-                        <td><span class="badge bg-light text-dark border">{{ $move->type }}</span></td>
-                        <td class="fw-bold {{ $move->quantity < 0 ? 'text-danger' : 'text-success' }}">
-                            {{ $move->quantity > 0 ? '+' . $move->quantity : $move->quantity }}
-                        </td>
-                        <td>{{ $move->stock_before }} → <strong>{{ $move->stock_after }}</strong></td>
-                        <td class="small">{{ $move->user?->name ?? '-' }}</td>
-                        <td class="small text-muted">{{ $move->notes }}</td>
-                    </tr>
-                @empty
-                    <tr><td colspan="7" class="text-center text-muted py-4">Belum ada mutasi stok.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    <div class="mt-3">{{ $movements->links() }}</div>
-</div>
-
-{{-- Modal Restock --}}
-<div class="modal fade" id="restockModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="POST" action="{{ route('admin.stock-movements.restock') }}">
-                @csrf
-                <div class="modal-header">
-                    <h5 class="modal-title">Restock Barang Masuk</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    <x-admin.table>
+        <x-slot:toolbar>
+            <form method="GET" action="{{ route('admin.stock-movements.index') }}" class="row g-2 align-items-center">
+                <div class="col-md-3">
+                    <select name="produk_id" class="admin-input form-select w-100">
+                        <option value="">Semua Produk</option>
+                        @foreach($produks as $p)
+                            <option value="{{ $p->id }}" @selected((int) request('produk_id') === $p->id)>{{ $p->nama_produk }} (Stok: {{ $p->stock }})</option>
+                        @endforeach
+                    </select>
                 </div>
-                <div class="modal-body">
-                    <div class="mb-2">
-                        <label class="form-label">Barang Fisik *</label>
-                        <select name="produk_id" class="form-select" required>
-                            @foreach($produks as $p)
-                                <option value="{{ $p->id }}">{{ $p->nama_produk }} (Stok saat ini: {{ $p->stock }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Jumlah Masuk *</label>
-                        <input type="number" name="quantity" class="form-control" min="1" required>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">HPP / Harga Modal Satuan Baru (Opsional)</label>
-                        <input type="number" name="unit_cost" class="form-control" min="0" placeholder="Kosongkan jika sama dengan HPP saat ini">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Catatan Supplier</label>
-                        <input type="text" name="notes" class="form-control" placeholder="Contoh: Kulakan dari Supplier Jaya">
-                    </div>
+                <div class="col-md-3">
+                    <select name="type" class="admin-input form-select w-100">
+                        <option value="">Semua Tipe Mutasi</option>
+                        @foreach(['restock_in', 'order_out', 'order_cancel_in', 'opname_adjustment', 'manual_adjustment'] as $t)
+                            <option value="{{ $t }}" @selected(request('type') === $t)>{{ $t }}</option>
+                        @endforeach
+                    </select>
                 </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">Simpan Restock</button>
+                <div class="col-md-2">
+                    <input type="date" name="date_from" class="admin-input w-100" value="{{ request('date_from') }}">
+                </div>
+                <div class="col-md-2">
+                    <input type="date" name="date_to" class="admin-input w-100" value="{{ request('date_to') }}">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn-admin-secondary flex-grow-1">Filter</button>
+                    <a href="{{ route('admin.stock-movements.index') }}" class="btn-admin-secondary">Reset</a>
                 </div>
             </form>
-        </div>
-    </div>
-</div>
+        </x-slot:toolbar>
+
+        <x-slot:head>
+            <tr>
+                <th>Waktu</th>
+                <th>Produk</th>
+                <th>Tipe</th>
+                <th class="text-end">Perubahan</th>
+                <th class="text-end">Sebelum → Sesudah</th>
+                <th>Petugas</th>
+                <th>Keterangan</th>
+            </tr>
+        </x-slot:head>
+
+        <x-slot:body>
+            @forelse($movements as $move)
+                <tr>
+                    <td class="tabular-nums" style="color: var(--admin-muted);">{{ $move->created_at->format('d M Y H:i') }}</td>
+                    <td class="fw-medium">{{ $move->produk?->nama_produk }}</td>
+                    <td><x-admin.badge tone="neutral">{{ $move->type }}</x-admin.badge></td>
+                    <td class="text-end tabular-nums fw-semibold" style="color: {{ $move->quantity < 0 ? 'var(--admin-danger-text)' : 'var(--admin-success-text)' }};">
+                        {{ $move->quantity > 0 ? '+' . $move->quantity : $move->quantity }}
+                    </td>
+                    <td class="text-end tabular-nums">{{ $move->stock_before }} → <strong>{{ $move->stock_after }}</strong></td>
+                    <td style="color: var(--admin-muted);">{{ $move->user?->name ?? '-' }}</td>
+                    <td style="color: var(--admin-muted);">{{ $move->notes }}</td>
+                </tr>
+            @empty
+                <x-admin.empty-state icon="bi-arrow-left-right" title="Belum ada mutasi stok" description="Riwayat restock, penjualan, dan penyesuaian opname akan tercatat di sini." colspan="7" />
+            @endforelse
+        </x-slot:body>
+
+        @if($movements->hasPages())
+            <x-slot:footer>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="color: var(--admin-muted);">
+                    <span>Menampilkan {{ $movements->firstItem() }}–{{ $movements->lastItem() }} dari {{ $movements->total() }} mutasi</span>
+                    <div>{{ $movements->links('pagination::bootstrap-4') }}</div>
+                </div>
+            </x-slot:footer>
+        @endif
+    </x-admin.table>
+
+    <x-admin.modal id="restockModal" title="Restock Barang Masuk" size="md" formId="restockForm" submitLabel="Simpan Restock">
+        <form id="restockForm" method="POST" action="{{ route('admin.stock-movements.restock') }}" class="d-flex flex-column gap-3">
+            @csrf
+            <div>
+                <label class="form-label small fw-medium mb-1">Barang Fisik *</label>
+                <select name="produk_id" class="admin-input form-select w-100" required>
+                    @foreach($produks as $p)
+                        <option value="{{ $p->id }}">{{ $p->nama_produk }} (Stok saat ini: {{ $p->stock }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="row g-2">
+                <div class="col-6">
+                    <label class="form-label small fw-medium mb-1">Jumlah Masuk *</label>
+                    <input type="number" name="quantity" class="admin-input tabular-nums w-100" min="1" required>
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-medium mb-1">HPP Baru (Opsional)</label>
+                    <input type="number" name="unit_cost" class="admin-input tabular-nums w-100" min="0" placeholder="Sama dg saat ini">
+                </div>
+            </div>
+            <div>
+                <label class="form-label small fw-medium mb-1">Catatan Supplier</label>
+                <input type="text" name="notes" class="admin-input w-100" placeholder="Contoh: Kulakan dari Supplier Jaya">
+            </div>
+        </form>
+    </x-admin.modal>
 @endsection

@@ -1,104 +1,93 @@
-@extends('layouts.app') {{-- Sesuaikan dengan nama file layout utama Anda --}}
+@extends('layouts.app')
 
 @section('title', 'Manajemen Pop-up')
 
 @section('content')
-<h3 class="mb-4">Manajemen Pop-up</h3>
+    <x-admin.page-header title="Manajemen Pop-up" subtitle="Banner pop-up informasi yang tampil di halaman depan pengunjung" />
 
-{{-- 1. FORM UNGGAH GAMBAR BARU --}}
-<div class="card shadow-sm border-0 rounded-3 mb-4">
-    <div class="card-header bg-light fw-bold">
-        Unggah Pop-up Baru
-    </div>
-    <div class="card-body">
-        <form action="{{ route('admin.popup.store') }}" method="POST" enctype="multipart/form-data">
-            @csrf
-            <div class="mb-3">
-                <label for="image" class="form-label">Pilih Gambar (Max: 2MB, format: jpg, png, webp)</label>
-                <input type="file" class="form-control @error('image') is-invalid @enderror" id="image" name="image" required>
-                @error('image')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-            </div>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-upload me-2"></i>Unggah</button>
-        </form>
-    </div>
-</div>
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <x-admin.card title="Unggah Pop-up Baru" class="h-100">
+                <form action="{{ route('admin.popup.store') }}" method="POST" enctype="multipart/form-data">
+                    @csrf
+                    <div class="mb-3">
+                        <label for="image" class="form-label small fw-medium mb-1">Pilih Gambar (Max: 2MB, format: jpg, png, webp)</label>
+                        <input type="file" class="admin-input w-100 @error('image') is-invalid @enderror" id="image" name="image" required>
+                        @error('image')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <button type="submit" class="btn-admin-primary">
+                        <i class="bi bi-upload"></i>
+                        <span>Unggah</span>
+                    </button>
+                </form>
+            </x-admin.card>
+        </div>
 
-{{-- 2. POP-UP YANG AKTIF SAAT INI --}}
-<div class="card shadow-sm border-0 rounded-3 mb-4">
-    <div class="card-header bg-success text-white fw-bold">
-        Pop-up Aktif Saat Ini
-    </div>
-    <div class="card-body text-center">
-        @if ($activePopup)
-            <p class="text-muted">Ini adalah gambar yang akan muncul sebagai pop-up di halaman pengunjung.</p>
-            <img src="{{ cloudinary_url($activePopup->image_path) }}" alt="Pop-up Aktif" class="img-fluid rounded shadow" style="max-height: 300px;">
-        @else
-            <p class="my-4">Saat ini tidak ada pop-up yang aktif.</p>
-        @endif
-    </div>
-</div>
-
-{{-- 3. RIWAYAT POP-UP --}}
-<div class="card shadow-sm border-0 rounded-3">
-    <div class="card-header bg-light fw-bold">
-        Riwayat Pop-up
-    </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th scope="col">Preview</th>
-                        <th scope="col">Path File</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="text-end">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($popups as $popup)
-                        <tr>
-                            <td>
-                                <img src="{{ cloudinary_url($popup->image_path) }}" alt="Preview" width="150" class="img-thumbnail">
-                            </td>
-                            <td><code>{{ $popup->image_path }}</code></td>
-                            <td>
-                                @if ($popup->is_active)
-                                    <span class="badge bg-success">Aktif</span>
-                                @else
-                                    <span class="badge bg-secondary">Tidak Aktif</span>
-                                @endif
-                            </td>
-                            <td class="text-end">
-                                {{-- Tombol Aktifkan --}}
-                                @if (!$popup->is_active)
-                                    <form action="{{ route('admin.popup.setActive', $popup->id) }}" method="POST" class="d-inline-block me-1">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-success" title="Jadikan Aktif">
-                                            <i class="bi bi-check-circle"></i> Aktifkan
-                                        </button>
-                                    </form>
-                                @endif
-
-                                {{-- Tombol Hapus --}}
-                                <form action="{{ route('admin.popup.destroy', $popup->id) }}" method="POST" class="d-inline-block" onsubmit="return confirm('Anda yakin ingin menghapus gambar ini secara permanen?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus">
-                                        <i class="bi bi-trash"></i> Hapus
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="text-center py-4">Belum ada gambar pop-up yang diunggah.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+        <div class="col-lg-6">
+            <x-admin.card title="Pop-up Aktif Saat Ini" class="h-100">
+                <div class="text-center">
+                    @if ($activePopup)
+                        <p class="small mb-3" style="color: var(--admin-subtle);">Gambar berikut tampil sebagai pop-up pada halaman pengunjung.</p>
+                        <img src="{{ cloudinary_url($activePopup->image_path) }}" alt="Pop-up Aktif" class="img-fluid rounded border" style="max-height: 220px;">
+                    @else
+                        <p class="small my-4" style="color: var(--admin-subtle);">Saat ini tidak ada pop-up yang aktif.</p>
+                    @endif
+                </div>
+            </x-admin.card>
         </div>
     </div>
-</div>
+
+    <x-admin.table>
+        <thead>
+            <tr>
+                <th>Preview</th>
+                <th>Path File</th>
+                <th>Status</th>
+                <th class="text-end">Aksi</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($popups as $popup)
+                <tr>
+                    <td>
+                        <img src="{{ cloudinary_url($popup->image_path) }}" alt="Preview" width="120" class="rounded border">
+                    </td>
+                    <td><code class="small">{{ $popup->image_path }}</code></td>
+                    <td>
+                        @if ($popup->is_active)
+                            <x-admin.badge variant="success">Aktif</x-admin.badge>
+                        @else
+                            <x-admin.badge variant="neutral">Tidak Aktif</x-admin.badge>
+                        @endif
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            @if (!$popup->is_active)
+                                <form action="{{ route('admin.popup.setActive', $popup->id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="btn-admin-secondary btn-admin-sm" title="Jadikan Aktif">
+                                        <i class="bi bi-check-circle"></i>
+                                        <span>Aktifkan</span>
+                                    </button>
+                                </form>
+                            @endif
+
+                            <form action="{{ route('admin.popup.destroy', $popup->id) }}" method="POST" onsubmit="return confirm('Anda yakin ingin menghapus gambar ini secara permanen?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn-admin-danger btn-admin-sm" title="Hapus">
+                                    <i class="bi bi-trash"></i>
+                                    <span>Hapus</span>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <x-admin.empty-state colspan="4" icon="bi-bell" title="Belum ada gambar pop-up" subtitle="Unggah banner pop-up baru melalui formulir di atas." />
+            @endforelse
+        </tbody>
+    </x-admin.table>
 @endsection

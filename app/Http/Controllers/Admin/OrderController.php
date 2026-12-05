@@ -25,7 +25,17 @@ class OrderController extends Controller
             ->orderBy('nama_produk')
             ->get();
 
-        return view('admin.orders.create', compact('produks'));
+        $catalogItems = $produks->map(fn($p) => [
+            'id' => $p->id,
+            'nama_produk' => $p->nama_produk,
+            'sku' => $p->sku,
+            'type' => $p->type,
+            'harga' => $p->harga,
+            'stock' => $p->stock,
+            'kategori' => $p->kategori?->nama_kategori ?? '',
+        ])->values();
+
+        return view('admin.orders.create', compact('produks', 'catalogItems'));
     }
 
     public function store(Request $request, AdminOrderService $service)

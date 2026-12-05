@@ -3,14 +3,13 @@
 @section('title', 'Input Pesanan Baru (POS)')
 
 @section('content')
-<div class="py-2">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="mb-0">Input Pesanan Manual (POS / Job Ticket)</h3>
-        <a href="{{ route('admin.orders.index') }}" class="btn btn-outline-secondary">Kembali</a>
-    </div>
+    <x-admin.page-header
+        title="Input Pesanan Manual (POS / Job Ticket)"
+        subtitle="Catat pesanan walk-in atau WhatsApp dengan DP dan pemotongan stok otomatis"
+        :backUrl="route('admin.orders.index')" />
 
     @if($errors->any())
-        <div class="alert alert-danger">
+        <div class="alert alert-danger py-2 small mb-3">
             <ul class="mb-0">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -21,151 +20,145 @@
 
     <form action="{{ route('admin.orders.store') }}" method="POST" id="posOrderForm">
         @csrf
-        <div class="row g-3">
+        <div class="row g-4 align-items-start">
             {{-- Kolom Kiri: Cari Item & Keranjang POS --}}
-            <div class="col-lg-8">
-                <div class="card border-0 shadow-sm p-3 mb-3">
-                    <h5 class="fw-bold mb-2">1. Tambah Barang / Jasa</h5>
+            <div class="col-lg-8 d-flex flex-column gap-4">
+                <x-admin.card title="1. Tambah Barang / Jasa">
                     <div class="position-relative">
-                        <input type="text" id="productSearchInput" class="form-control" placeholder="Ketik Nama Produk / Jasa atau SKU untuk menambahkan..." autocomplete="off">
-                        <div id="productSearchResults" class="list-group position-absolute w-100 shadow mt-1" style="z-index: 1050; max-height: 260px; overflow-y: auto; display: none;"></div>
+                        <div class="admin-search-wrap">
+                            <i class="bi bi-search admin-search-icon"></i>
+                            <input type="text" id="productSearchInput" class="admin-input admin-search-input w-100" placeholder="Ketik Nama Produk / Jasa atau SKU untuk menambahkan..." autocomplete="off">
+                        </div>
+                        <div id="productSearchResults" class="list-group position-absolute w-100 shadow-sm mt-1" style="z-index: 1050; max-height: 260px; overflow-y: auto; display: none; border-color: var(--admin-border);"></div>
                     </div>
-                </div>
+                </x-admin.card>
 
-                <div class="card border-0 shadow-sm p-3 mb-3">
-                    <h5 class="fw-bold mb-3">Daftar Item Pesanan</h5>
+                <x-admin.card title="Daftar Item Pesanan" :noPadding="true">
                     <div class="table-responsive">
-                        <table class="table align-middle" id="posItemsTable">
-                            <thead class="table-light">
+                        <table class="table admin-table align-middle" id="posItemsTable">
+                            <thead>
                                 <tr>
                                     <th>Item</th>
                                     <th style="width: 140px;">Harga Satuan</th>
                                     <th style="width: 100px;">Qty</th>
-                                    <th style="width: 130px;">Subtotal</th>
+                                    <th class="text-end" style="width: 130px;">Subtotal</th>
                                     <th style="width: 50px;"></th>
                                 </tr>
                             </thead>
                             <tbody id="posItemsBody">
                                 <tr id="emptyItemsRow">
-                                    <td colspan="5" class="text-center text-muted py-4">Belum ada item dipilih. Cari produk/jasa di atas.</td>
+                                    <td colspan="5" class="text-center py-4" style="color: var(--admin-muted);">
+                                        Belum ada item dipilih. Cari produk atau jasa di atas.
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </x-admin.card>
 
-                <div class="card border-0 shadow-sm p-3">
-                    <h5 class="fw-bold mb-3">2. Data Pelanggan &amp; Pengambilan</h5>
+                <x-admin.card title="2. Data Pelanggan &amp; Pengambilan">
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label class="form-label small">Sumber Pesanan</label>
-                            <select name="channel" class="form-select" required>
+                            <label class="form-label small fw-medium mb-1">Sumber Pesanan</label>
+                            <select name="channel" class="admin-input form-select w-100" required>
                                 <option value="walk_in" @selected(old('channel', 'walk_in') === 'walk_in')>Walk-in (Datang ke Toko)</option>
                                 <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp</option>
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Nama Pelanggan *</label>
-                            <input type="text" name="customer_name" class="form-control" value="{{ old('customer_name') }}" required>
+                            <label class="form-label small fw-medium mb-1">Nama Pelanggan *</label>
+                            <input type="text" name="customer_name" class="admin-input w-100" value="{{ old('customer_name') }}" required>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">No. WhatsApp / HP</label>
-                            <input type="text" name="customer_phone" class="form-control" value="{{ old('customer_phone') }}" placeholder="08xxxxxxxxxx">
+                            <label class="form-label small fw-medium mb-1">No. WhatsApp / HP</label>
+                            <input type="text" name="customer_phone" class="admin-input w-100" value="{{ old('customer_phone') }}" placeholder="08xxxxxxxxxx">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Metode Pengambilan</label>
-                            <select name="delivery_method" id="deliveryMethodSelect" class="form-select" required>
+                            <label class="form-label small fw-medium mb-1">Metode Pengambilan</label>
+                            <select name="delivery_method" id="deliveryMethodSelect" class="admin-input form-select w-100" required>
                                 <option value="pickup" @selected(old('delivery_method', 'pickup') === 'pickup')>Pick Up di Toko</option>
                                 <option value="delivery" @selected(old('delivery_method') === 'delivery')>Diantar</option>
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Estimasi Selesai</label>
-                            <input type="datetime-local" name="due_date" class="form-control" value="{{ old('due_date') }}">
+                            <label class="form-label small fw-medium mb-1">Estimasi Selesai</label>
+                            <input type="datetime-local" name="due_date" class="admin-input w-100" value="{{ old('due_date') }}">
                         </div>
                         <div class="col-md-4" id="shippingCostBox" style="display: none;">
-                            <label class="form-label small">Ongkos Kirim (Rp)</label>
-                            <input type="number" name="shipping_cost" id="shippingCostInput" class="form-control" min="0" value="{{ old('shipping_cost', 0) }}">
+                            <label class="form-label small fw-medium mb-1">Ongkos Kirim (Rp)</label>
+                            <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('shipping_cost', 0) }}">
                         </div>
                         <div class="col-12" id="shippingAddressBox" style="display: none;">
-                            <label class="form-label small">Alamat Pengiriman *</label>
-                            <textarea name="shipping_address" class="form-control" rows="2">{{ old('shipping_address') }}</textarea>
+                            <label class="form-label small fw-medium mb-1">Alamat Pengiriman *</label>
+                            <textarea name="shipping_address" class="admin-input w-100" rows="2">{{ old('shipping_address') }}</textarea>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small">Catatan Umum Pesanan</label>
-                            <textarea name="notes" class="form-control" rows="2" placeholder="Catatan tambahan...">{{ old('notes') }}</textarea>
+                            <label class="form-label small fw-medium mb-1">Catatan Umum Pesanan</label>
+                            <textarea name="notes" class="admin-input w-100" rows="2" placeholder="Catatan tambahan...">{{ old('notes') }}</textarea>
                         </div>
                     </div>
-                </div>
+                </x-admin.card>
             </div>
 
             {{-- Kolom Kanan: Ringkasan Tagihan & DP Awal --}}
             <div class="col-lg-4">
-                <div class="card border-0 shadow-sm p-3 sticky-top" style="top: 20px;">
-                    <h5 class="fw-bold mb-3">Ringkasan &amp; Pembayaran</h5>
-
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Subtotal</span>
-                        <span class="fw-semibold" id="summarySubtotal">Rp 0</span>
+                <x-admin.card title="Ringkasan &amp; Pembayaran" class="sticky-top" style="top: 20px;">
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span style="color: var(--admin-muted);">Subtotal</span>
+                        <span class="fw-semibold tabular-nums" id="summarySubtotal">Rp 0</span>
                     </div>
 
                     <div class="mb-2">
-                        <label class="form-label small mb-1">Diskon (Rp)</label>
-                        <input type="number" name="discount" id="discountInput" class="form-control form-control-sm" min="0" value="{{ old('discount', 0) }}">
+                        <label class="form-label small fw-medium mb-1">Diskon (Rp)</label>
+                        <input type="number" name="discount" id="discountInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('discount', 0) }}">
                     </div>
 
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Ongkos Kirim</span>
-                        <span id="summaryShipping">Rp 0</span>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span style="color: var(--admin-muted);">Ongkos Kirim</span>
+                        <span class="tabular-nums" id="summaryShipping">Rp 0</span>
                     </div>
 
-                    <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2 mb-3">
+                    <div class="d-flex justify-content-between fw-semibold border-top pt-2 mb-3" style="border-color: var(--admin-border) !important; font-size: 1rem;">
                         <span>Total Tagihan</span>
-                        <span id="summaryTotal">Rp 0</span>
+                        <span class="tabular-nums" id="summaryTotal">Rp 0</span>
                     </div>
 
-                    <hr>
-                    <h6 class="fw-bold mb-2">Pembayaran Awal / DP (Opsional)</h6>
-                    <div class="mb-2">
-                        <label class="form-label small mb-1">Nominal Diterima (Rp)</label>
-                        <input type="number" name="initial_payment_amount" id="initialPaymentInput" class="form-control" min="0" value="{{ old('initial_payment_amount', 0) }}">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small mb-1">Metode Bayar</label>
-                        <select name="initial_payment_method" class="form-select">
-                            <option value="cash">Cash / Tunai</option>
-                            <option value="transfer">Transfer Bank</option>
-                            <option value="qris">QRIS</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small mb-1">Catatan Pembayaran</label>
-                        <input type="text" name="initial_payment_notes" class="form-control form-control-sm" placeholder="Contoh: DP 50% BCA">
+                    <div class="admin-section-divider">
+                        <div class="admin-section-title">Pembayaran Awal / DP (Opsional)</div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-medium mb-1">Nominal Diterima (Rp)</label>
+                            <input type="number" name="initial_payment_amount" id="initialPaymentInput" class="admin-input tabular-nums w-100" min="0" value="{{ old('initial_payment_amount', 0) }}">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-medium mb-1">Metode Bayar</label>
+                            <select name="initial_payment_method" class="admin-input form-select w-100">
+                                <option value="cash">Cash / Tunai</option>
+                                <option value="transfer">Transfer Bank</option>
+                                <option value="qris">QRIS</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium mb-1">Catatan Pembayaran</label>
+                            <input type="text" name="initial_payment_notes" class="admin-input w-100" placeholder="Contoh: DP 50% BCA">
+                        </div>
                     </div>
 
-                    <div class="d-flex justify-content-between fw-semibold text-danger bg-light p-2 rounded mb-3">
+                    <div class="d-flex justify-content-between fw-semibold p-2 rounded mb-3 small" style="background-color: var(--admin-danger-bg); color: var(--admin-danger-text);">
                         <span>Sisa Tagihan</span>
-                        <span id="summaryRemaining">Rp 0</span>
+                        <span class="tabular-nums" id="summaryRemaining">Rp 0</span>
                     </div>
 
-                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2">Simpan Pesanan</button>
-                </div>
+                    <button type="submit" class="btn-admin-primary w-100 py-2">Simpan Pesanan</button>
+                </x-admin.card>
             </div>
         </div>
     </form>
-</div>
+@endsection
 
+@push('scripts')
 <script>
     (function () {
-        const catalog = @json($produks->map(fn($p) => [
-            'id' => $p->id,
-            'nama_produk' => $p->nama_produk,
-            'sku' => $p->sku,
-            'type' => $p->type,
-            'harga' => $p->harga,
-            'stock' => $p->stock,
-            'kategori' => $p->kategori?->nama_kategori ?? '',
-        ])->values());
+        const catalog = @json($catalogItems);
 
         let rowIdx = 0;
         const searchInput = document.getElementById('productSearchInput');
@@ -199,9 +192,9 @@
                     btn.type = 'button';
                     btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
                     const badge = item.type === 'service'
-                        ? '<span class="badge bg-info text-dark">Jasa</span>'
-                        : `<span class="badge bg-secondary">Stok: ${item.stock}</span>`;
-                    btn.innerHTML = `<div><div class="fw-semibold">${item.nama_produk}</div><small class="text-muted">${item.sku || item.kategori}</small></div><div class="text-end">${badge}<div class="small fw-semibold">${formatRp(item.harga)}</div></div>`;
+                        ? '<span class="admin-badge admin-badge-neutral">Jasa</span>'
+                        : `<span class="admin-badge admin-badge-warning">Stok: ${item.stock}</span>`;
+                    btn.innerHTML = `<div><div class="fw-semibold">${item.nama_produk}</div><small class="text-muted">${item.sku || item.kategori}</small></div><div class="text-end">${badge}<div class="small fw-semibold tabular-nums mt-1">${formatRp(item.harga)}</div></div>`;
                     btn.addEventListener('click', () => {
                         addRow(item);
                         searchInput.value = '';
@@ -221,19 +214,19 @@
             tr.innerHTML = `
                 <td>
                     <input type="hidden" name="items[${idx}][produk_id]" value="${item.id}">
-                    <div class="fw-semibold">${item.nama_produk}</div>
+                    <div class="fw-medium">${item.nama_produk}</div>
                     <div class="small text-muted mb-1">${isProduct ? 'Barang Fisik (Stok: ' + item.stock + ')' : 'Jasa (Harga dapat disesuaikan)'}</div>
-                    <input type="text" name="items[${idx}][notes]" class="form-control form-control-sm" placeholder="Catatan/spesifikasi item (opsional)">
+                    <input type="text" name="items[${idx}][notes]" class="admin-input w-100" placeholder="Catatan/spesifikasi item (opsional)">
                 </td>
                 <td>
-                    <input type="number" name="items[${idx}][unit_price]" class="form-control form-control-sm row-price" min="0" value="${item.harga}" ${isProduct ? 'readonly' : ''} required>
+                    <input type="number" name="items[${idx}][unit_price]" class="admin-input tabular-nums w-100 row-price" min="0" value="${item.harga}" ${isProduct ? 'readonly' : ''} required>
                 </td>
                 <td>
-                    <input type="number" name="items[${idx}][quantity]" class="form-control form-control-sm row-qty" min="1" ${isProduct ? 'max="' + item.stock + '"' : ''} value="1" required>
+                    <input type="number" name="items[${idx}][quantity]" class="admin-input tabular-nums w-100 row-qty" min="1" ${isProduct ? 'max="' + item.stock + '"' : ''} value="1" required>
                 </td>
-                <td class="fw-semibold row-subtotal">${formatRp(item.harga)}</td>
-                <td>
-                    <button type="button" class="btn btn-sm btn-outline-danger remove-row"><i class="bi bi-trash"></i></button>
+                <td class="text-end fw-semibold tabular-nums row-subtotal">${formatRp(item.harga)}</td>
+                <td class="text-end">
+                    <button type="button" class="btn-admin-danger btn-admin-sm remove-row" aria-label="Hapus item"><i class="bi bi-trash"></i></button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -294,4 +287,4 @@
         toggleDelivery();
     })();
 </script>
-@endsection
+@endpush
