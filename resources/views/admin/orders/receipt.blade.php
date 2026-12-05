@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nota {{ $order->order_number }} — {{ $profile?->judul ?? 'Oscar Multimedia' }}</title>
+    <title>Nota {{ $order->order_number }} — {{ \Illuminate\Support\Str::before($profile?->judul ?? 'Oscar Multimedia', ' - ') }}</title>
     <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/bootstrap-icons.min.css') }}">
     <style id="dynamicPagePrintStyle">@page { size: auto; margin: 10mm; }</style>
@@ -373,7 +373,13 @@
 </head>
 <body>
     @php
-        $storeName = $profile?->judul ?? 'Oscar Multimedia';
+        $rawTitle = trim((string) ($profile?->judul ?? ''));
+        if (str_contains($rawTitle, ' - ')) {
+            [$storeName, $storeSlogan] = array_map('trim', explode(' - ', $rawTitle, 2));
+        } else {
+            $storeName = $rawTitle !== '' ? $rawTitle : 'Oscar Multimedia';
+            $storeSlogan = 'Mau Cetak Apa Saja Bisa';
+        }
         $payStampClass = match (true) {
             $order->status === 'cancelled' => 'stamp-cancelled',
             $order->payment_status === 'paid' => 'stamp-paid',
@@ -432,7 +438,7 @@
                     @endif
                     <div>
                         <h1 class="brand-title">{{ $storeName }}</h1>
-                        <div class="brand-sub">Digital Printing &bull; Desain Grafis &bull; Computer Services</div>
+                        <div class="brand-sub">{{ $storeSlogan }}</div>
                         @if($kontak && ($kontak->alamat || $kontak->email))
                             <div class="brand-sub">
                                 {{ $kontak->alamat }}{{ $kontak->alamat && $kontak->email ? ' • ' : '' }}{{ $kontak->email }}
@@ -579,7 +585,7 @@
             <div class="thermal-paper">
                 <div class="th-center">
                     <div class="fw-bold" style="font-size: 14px;">{{ strtoupper($storeName) }}</div>
-                    <div style="font-size: 10.5px;">Digital Printing &amp; Computer</div>
+                    <div style="font-size: 10.5px;">{{ $storeSlogan }}</div>
                     @if($kontak && $kontak->alamat)
                         <div style="font-size: 10.5px;">{{ $kontak->alamat }}</div>
                     @endif

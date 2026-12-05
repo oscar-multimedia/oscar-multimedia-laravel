@@ -54,7 +54,7 @@ class AdminDemoSeeder extends Seeder
         Profile::updateOrCreate(
             ['id' => 1],
             [
-                'judul' => 'Oscar Multimedia - Solusi Cetak, Desain & Komputer',
+                'judul' => 'Oscar Multimedia - Mau Cetak Apa Saja Bisa',
                 'konten' => "Oscar Multimedia melayani percetakan digital printing, pembuatan desain grafis & logo usaha, custom merchandise, serta servis dan penjualan aksesoris komputer.",
                 'logo' => null,
             ]

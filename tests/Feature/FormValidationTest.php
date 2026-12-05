@@ -4,6 +4,7 @@ use App\Models\Kategori;
 use App\Models\Kontak;
 use App\Models\Order;
 use App\Models\Produk;
+use App\Models\Profile;
 use App\Models\StockOpname;
 use App\Models\User;
 
@@ -453,6 +454,11 @@ test('redesigned order receipt renders invoice and thermal 80mm views with store
         'is_active' => true,
     ]);
 
+    Profile::updateOrCreate(['id' => 1], [
+        'judul' => 'Oscar Multimedia - Mau Cetak Apa Saja Bisa',
+        'konten' => 'Profil Oscar Multimedia',
+    ]);
+
     Kontak::updateOrCreate(['id' => 1], [
         'alamat' => 'Jl. Merdeka No. 45 Solo',
         'email' => 'toko@oscar.test',
@@ -484,6 +490,9 @@ test('redesigned order receipt renders invoice and thermal 80mm views with store
         ->assertSee('id="btnModeThermal"', false)
         ->assertSee('Jl. Merdeka No. 45 Solo')
         ->assertSee('toko@oscar.test')
+        ->assertSee('Oscar Multimedia')
+        ->assertSee('Mau Cetak Apa Saja Bisa')
+        ->assertDontSee('Solusi Cetak')
         ->assertSee('BELUM LUNAS (DP)')
         ->assertSee('Dina Marlina')
         ->assertSee('Kabari via WA kalau sudah selesai');
