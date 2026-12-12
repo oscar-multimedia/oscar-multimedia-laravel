@@ -506,11 +506,12 @@
 
     {{-- Flash Notifications --}}
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert">
+        <div class="alert alert-success alert-dismissible fade show rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 pe-5" role="alert" data-auto-dismiss="4000">
             <div><i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}</div>
             <a href="{{ route('customer.cart.index') }}" class="btn btn-sm btn-success fw-semibold">
                 <i class="bi bi-cart3 me-1"></i>Lihat Keranjang
             </a>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
         </div>
     @endif
     @if(session('error'))

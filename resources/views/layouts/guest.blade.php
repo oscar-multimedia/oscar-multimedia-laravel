@@ -119,6 +119,19 @@
                 if (!Number.isNaN(num) && num < Number(target.min)) target.value = target.min;
             }
         });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.alert[data-auto-dismiss]').forEach(function (alertEl) {
+                const delay = Number(alertEl.dataset.autoDismiss || 3500);
+                setTimeout(function () {
+                    alertEl.style.transition = 'opacity 0.35s ease';
+                    alertEl.style.opacity = '0';
+                    setTimeout(function () {
+                        alertEl.remove();
+                    }, 360);
+                }, delay);
+            });
+        });
     </script>
     @stack('scripts')
 </body>

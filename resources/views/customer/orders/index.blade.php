@@ -17,7 +17,10 @@
     </div>
 
     @if(session('success'))
-        <div class="alert alert-success rounded-3 mb-3">{{ session('success') }}</div>
+        <div class="alert alert-success alert-dismissible fade show rounded-3 mb-3" role="alert" data-auto-dismiss="3500">
+            <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
     @endif
 
     @if($orders->isEmpty())
