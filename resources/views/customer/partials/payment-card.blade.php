@@ -46,7 +46,7 @@
                                     default => 'linear-gradient(135deg, #26231f 0%, #3d3832 100%)',
                                 };
                             @endphp
-                            <div class="rounded-3 p-3 text-white shadow-sm d-flex flex-column justify-content-between" style="background: {{ $cardBg }}; min-height: 126px;">
+                            <div class="rounded-3 p-3 text-white shadow-sm d-flex flex-column justify-content-between flex-fill" style="background: {{ $cardBg }}; min-height: 126px;">
                                 <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
                                     <div class="d-flex align-items-center gap-2">
                                         @if(str_contains($bankLower, 'bca'))
