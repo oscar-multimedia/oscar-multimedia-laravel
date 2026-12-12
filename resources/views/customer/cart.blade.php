@@ -5,11 +5,28 @@
 @section('content')
 <style>
     .cart-item-card {
-        transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+        transition: background-color 0.2s ease, border-color 0.2s ease;
     }
     .cart-item-card.is-unselected {
-        opacity: 0.56;
         background-color: #f8fafc !important;
+        border-color: #e2e8f0 !important;
+    }
+    .cart-item-card.is-unselected .cart-item-media,
+    .cart-item-card.is-unselected .cart-item-details {
+        opacity: 0.75;
+    }
+    .cart-checkbox {
+        width: 1.2rem;
+        height: 1.2rem;
+        border: 2px solid #94a3b8 !important;
+        cursor: pointer;
+    }
+    .cart-checkbox:checked {
+        background-color: #d9a426 !important;
+        border-color: #b8860b !important;
+    }
+    .cart-checkbox:focus {
+        box-shadow: 0 0 0 0.2rem rgba(232, 181, 53, 0.3) !important;
     }
     .cart-qty-stepper {
         display: inline-flex;
@@ -83,8 +100,8 @@
                 {{-- Toolbar Pilih Semua & Hapus Terpilih --}}
                 <div class="card border rounded-4 shadow-sm mb-3">
                     <div class="card-body py-2 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div class="form-check m-0">
-                            <input class="form-check-input" type="checkbox" id="selectAllCartCheckbox" checked>
+                        <div class="form-check d-flex align-items-center gap-2 m-0">
+                            <input class="form-check-input cart-checkbox mt-0" type="checkbox" id="selectAllCartCheckbox" checked>
                             <label class="form-check-label small fw-semibold" for="selectAllCartCheckbox">
                                 Pilih Semua ({{ count($cartItems) }} item)
                             </label>
@@ -110,7 +127,7 @@
                                     {{-- Checkbox Item --}}
                                     <div class="pt-1 flex-shrink-0">
                                         <input type="checkbox"
-                                               class="form-check-input js-cart-item-check"
+                                               class="form-check-input cart-checkbox js-cart-item-check"
                                                id="selectItem-{{ $item['key'] }}"
                                                value="{{ $item['key'] }}"
                                                data-subtotal="{{ $item['subtotal'] }}"
@@ -125,7 +142,7 @@
                                     </div>
 
                                     {{-- Thumbnail --}}
-                                    <div class="flex-shrink-0 d-none d-sm-block">
+                                    <div class="flex-shrink-0 d-none d-sm-block cart-item-media">
                                         @if($produk && $produk->foto)
                                             <img src="{{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_160,h_160,c_fill') }}"
                                                  alt="{{ $item['product_name'] }}"
@@ -140,6 +157,7 @@
 
                                     {{-- Detail Item & Aksi --}}
                                     <div class="flex-grow-1 min-w-0">
+                                        <div class="cart-item-details">
                                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                                             <div>
                                                 <h2 class="h6 fw-bold mb-1">
@@ -203,6 +221,7 @@
                                                 Gabungan beberapa varian produk ini melebihi stok tersedia (tersisa {{ $item['product_stock'] }} pcs). Pilih salah satu atau kurangi jumlah sebelum checkout.
                                             </div>
                                         @endif
+                                        </div>
 
                                         {{-- Action Row: Qty Stepper + Edit + Hapus --}}
                                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-2 border-top">
