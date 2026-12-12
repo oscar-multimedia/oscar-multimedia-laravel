@@ -58,11 +58,8 @@ class CustomerOrderController extends Controller
             'delivery_method' => 'required|in:pickup,delivery',
             'shipping_address' => 'required_if:delivery_method,delivery|nullable|string|max:1000',
             'notes' => 'nullable|string|max:1000',
-            'payment_option' => 'required|in:full,dp50',
-            'upload_later' => 'nullable|boolean',
-            'payment_method' => 'required_with:proof_image|nullable|in:transfer,qris',
-            'claimed_amount' => 'required_with:proof_image|nullable|integer|min:1|max:1000000000',
-            'proof_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'payment_method' => 'required|in:transfer,qris',
+            'proof_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
             'payment_notes' => 'nullable|string|max:255',
         ], [
             'customer_name.required' => 'Nama lengkap wajib diisi.',
@@ -71,20 +68,14 @@ class CustomerOrderController extends Controller
             'customer_phone.regex' => 'No. WhatsApp / HP harus berupa angka saja (8–15 digit).',
             'delivery_method.required' => 'Pilih metode layanan (Ambil di Toko atau Diantar).',
             'shipping_address.required_if' => 'Alamat pengiriman wajib diisi jika memilih layanan Diantar.',
-            'payment_option.required' => 'Pilih skema pembayaran (Lunas 100% atau DP 50%).',
-            'payment_method.required_with' => 'Pilih metode transfer / QRIS sesuai bukti pembayaran.',
-            'claimed_amount.required_with' => 'Masukkan nominal pembayaran yang Anda transfer.',
-            'claimed_amount.integer' => 'Nominal pembayaran harus berupa angka bulat.',
-            'claimed_amount.min' => 'Nominal pembayaran minimal Rp 1.',
+            'payment_method.required' => 'Pilih metode pembayaran (Transfer Bank atau QRIS).',
+            'proof_image.required' => 'Foto bukti pembayaran wajib diunggah untuk menyelesaikan pesanan.',
             'proof_image.image' => 'Bukti pembayaran harus berupa gambar.',
             'proof_image.mimes' => 'Format bukti pembayaran harus JPG, PNG, atau WEBP.',
             'proof_image.max' => 'Ukuran gambar bukti pembayaran maksimal 2 MB.',
         ]);
 
-        $proofPath = null;
-        if (!$request->boolean('upload_later') && $request->hasFile('proof_image')) {
-            $proofPath = $request->file('proof_image')->store('payment-proofs', 'cloudinary');
-        }
+        $proofPath = $request->file('proof_image')->store('payment-proofs', 'cloudinary');
 
         try {
             $order = $service->createFromCart($request->user(), array_values($cart), [
@@ -93,11 +84,9 @@ class CustomerOrderController extends Controller
                 'proof_image_path' => $proofPath,
             ]);
         } catch (\Throwable $e) {
-            if ($proofPath) {
-                try {
-                    Storage::disk('cloudinary')->delete($proofPath);
-                } catch (\Throwable) {
-                }
+            try {
+                Storage::disk('cloudinary')->delete($proofPath);
+            } catch (\Throwable) {
             }
             throw $e;
         }
@@ -141,14 +130,10 @@ class CustomerOrderController extends Controller
 
         $data = $request->validate([
             'payment_method' => 'required|in:transfer,qris',
-            'claimed_amount' => 'required|integer|min:1|max:1000000000',
             'proof_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
             'payment_notes' => 'nullable|string|max:255',
         ], [
             'payment_method.required' => 'Pilih metode pembayaran (Transfer Bank atau QRIS).',
-            'claimed_amount.required' => 'Nominal transfer wajib diisi.',
-            'claimed_amount.integer' => 'Nominal transfer harus berupa angka bulat.',
-            'claimed_amount.min' => 'Nominal transfer minimal Rp 1.',
             'proof_image.required' => 'Foto bukti pembayaran wajib diunggah.',
             'proof_image.image' => 'Bukti pembayaran harus berupa gambar.',
             'proof_image.mimes' => 'Format bukti pembayaran harus JPG, PNG, atau WEBP.',

@@ -5,9 +5,6 @@
 @section('content')
 @php
     $user = auth()->user();
-    $dpAmount = (int) ceil($subtotal / 2);
-    $initialPayOption = old('payment_option', 'full');
-    $initialClaimed = old('claimed_amount', $initialPayOption === 'dp50' ? $dpAmount : $subtotal);
 @endphp
 
 <div class="container py-4">
@@ -16,7 +13,7 @@
             <h1 class="h3 fw-bold mb-1" style="color: #1e1b16;">
                 <i class="bi bi-credit-card me-2" style="color: #d9a426;"></i>Checkout Pesanan
             </h1>
-            <p class="text-muted small mb-0">Lengkapi data pemesan dan unggah bukti pembayaran (atau bayar nanti dari Pesanan Saya).</p>
+            <p class="text-muted small mb-0">Lengkapi data pemesan, lakukan pembayaran penuh (Lunas), dan unggah bukti pembayaran Anda.</p>
         </div>
         <a href="{{ route('customer.cart.index') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
             <i class="bi bi-arrow-left me-1"></i>Kembali ke Keranjang
@@ -115,59 +112,29 @@
                     </div>
                 </div>
 
-                {{-- Card 2: Skema Pembayaran, Rekening/QRIS & Upload Bukti --}}
+                {{-- Card 2: Rekening/QRIS & Upload Bukti (Wajib Lunas) --}}
                 <div class="card border rounded-4 shadow-sm">
                     <div class="card-body p-4">
-                        <h2 class="h6 fw-bold mb-3 pb-2 border-bottom">2. Pembayaran &amp; Unggah Bukti</h2>
-
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">Pilih Skema Pembayaran *</label>
-                            <div class="row g-2">
-                                <div class="col-6">
-                                    <label class="border rounded-3 p-3 w-100 d-flex align-items-start gap-2" style="cursor: pointer;">
-                                        <input type="radio" name="payment_option" value="full" class="form-check-input mt-1"
-                                               data-amount="{{ $subtotal }}"
-                                               @checked($initialPayOption === 'full')>
-                                        <span>
-                                            <strong class="d-block small">Lunas (100%)</strong>
-                                            <span class="text-danger fw-bold small">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
-                                        </span>
-                                    </label>
-                                </div>
-                                <div class="col-6">
-                                    <label class="border rounded-3 p-3 w-100 d-flex align-items-start gap-2" style="cursor: pointer;">
-                                        <input type="radio" name="payment_option" value="dp50" class="form-check-input mt-1"
-                                               data-amount="{{ $dpAmount }}"
-                                               @checked($initialPayOption === 'dp50')>
-                                        <span>
-                                            <strong class="d-block small">DP Minimal 50%</strong>
-                                            <span class="text-dark fw-bold small">Rp {{ number_format($dpAmount, 0, ',', '.') }}</span>
-                                        </span>
-                                    </label>
-                                </div>
-                            </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+                            <h2 class="h6 fw-bold mb-0">2. Pembayaran (Lunas 100%) &amp; Unggah Bukti</h2>
+                            <span class="badge bg-warning-subtle text-dark border border-warning rounded-pill px-2 py-1" style="font-size: 0.72rem;">
+                                Wajib Upload Bukti Bayar
+                            </span>
                         </div>
 
                         {{-- Info Rekening & QRIS Toko --}}
                         <div class="mb-3">
                             @include('customer.partials.payment-card', [
                                 'kontak' => $kontak,
-                                'targetAmount' => $initialPayOption === 'dp50' ? $dpAmount : $subtotal,
+                                'targetAmount' => $subtotal,
                             ])
                         </div>
 
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" value="1" id="uploadLaterCheck" name="upload_later" @checked(old('upload_later'))>
-                            <label class="form-check-label small fw-semibold" for="uploadLaterCheck">
-                                Upload bukti pembayaran nanti dari halaman Pesanan Saya
-                            </label>
-                        </div>
-
-                        <div id="proofUploadFields" class="{{ old('upload_later') ? 'd-none' : '' }}">
+                        <div id="proofUploadFields">
                             <div class="row g-3">
                                 <div class="col-12 col-sm-6">
-                                    <label for="payment_method" class="form-label small fw-semibold">Metode Transfer</label>
-                                    <select id="payment_method" name="payment_method" class="form-select @error('payment_method') is-invalid @enderror">
+                                    <label for="payment_method" class="form-label small fw-semibold">Metode Pembayaran *</label>
+                                    <select id="payment_method" name="payment_method" class="form-select @error('payment_method') is-invalid @enderror" required>
                                         <option value="transfer" @selected(old('payment_method', 'transfer') === 'transfer')>Transfer Bank</option>
                                         <option value="qris" @selected(old('payment_method') === 'qris')>QRIS</option>
                                     </select>
@@ -175,19 +142,18 @@
                                 </div>
 
                                 <div class="col-12 col-sm-6">
-                                    <label for="claimed_amount" class="form-label small fw-semibold">Nominal yang Ditransfer (Rp)</label>
-                                    <input type="number" id="claimed_amount" name="claimed_amount"
-                                           min="1" max="{{ $subtotal }}"
-                                           value="{{ $initialClaimed }}"
-                                           class="form-control @error('claimed_amount') is-invalid @enderror">
-                                    @error('claimed_amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    <span class="form-label small fw-semibold d-block">Nominal Pembayaran (Lunas)</span>
+                                    <div class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-danger" style="height: 38px;">
+                                        Rp {{ number_format($subtotal, 0, ',', '.') }}
+                                    </div>
                                 </div>
 
                                 <div class="col-12">
-                                    <label for="proof_image" class="form-label small fw-semibold">Foto Bukti Pembayaran (JPG/PNG/WEBP, maks. 2 MB)</label>
+                                    <label for="proof_image" class="form-label small fw-semibold">Foto Bukti Pembayaran (JPG/PNG/WEBP, maks. 2 MB) *</label>
                                     <input type="file" id="proof_image" name="proof_image"
                                            accept=".jpg,.jpeg,.png,.webp"
-                                           class="form-control @error('proof_image') is-invalid @enderror">
+                                           class="form-control @error('proof_image') is-invalid @enderror"
+                                           required>
                                     @error('proof_image')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
 
@@ -262,34 +228,6 @@
                 }
             });
         });
-
-        const payOptionRadios = document.querySelectorAll('input[name="payment_option"]');
-        const claimedInput = document.getElementById('claimed_amount');
-        const targetAmountDisplay = document.getElementById('paymentCardTargetAmount');
-        payOptionRadios.forEach((radio) => {
-            radio.addEventListener('change', function () {
-                if (radio.checked && radio.dataset.amount) {
-                    if (claimedInput) claimedInput.value = radio.dataset.amount;
-                    if (targetAmountDisplay) {
-                        targetAmountDisplay.textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(radio.dataset.amount));
-                    }
-                }
-            });
-        });
-
-        const uploadLaterCheck = document.getElementById('uploadLaterCheck');
-        const proofUploadFields = document.getElementById('proofUploadFields');
-        if (uploadLaterCheck && proofUploadFields) {
-            const syncUploadFields = function () {
-                const hidden = uploadLaterCheck.checked;
-                proofUploadFields.classList.toggle('d-none', hidden);
-                proofUploadFields.querySelectorAll('input, select').forEach((el) => {
-                    el.disabled = hidden;
-                });
-            };
-            syncUploadFields();
-            uploadLaterCheck.addEventListener('change', syncUploadFields);
-        }
     })();
 </script>
 @endpush

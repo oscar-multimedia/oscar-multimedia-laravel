@@ -228,22 +228,19 @@ class CustomerOrderService
                 $order->items()->create($itemData);
             }
 
-            if (!empty($payload['proof_image_path'])) {
-                $claimedAmount = (int) ($payload['claimed_amount'] ?? 0);
-                if ($claimedAmount < 1 || $claimedAmount > $order->total) {
-                    throw ValidationException::withMessages([
-                        'claimed_amount' => 'Nominal transfer harus antara Rp 1 hingga Rp ' . number_format($order->total, 0, ',', '.') . '.',
-                    ]);
-                }
-
-                $order->paymentProofs()->create([
-                    'method' => $payload['payment_method'],
-                    'claimed_amount' => $claimedAmount,
-                    'proof_image_path' => $payload['proof_image_path'],
-                    'notes' => $payload['payment_notes'] ?? null,
-                    'status' => 'pending',
+            if (empty($payload['proof_image_path'])) {
+                throw ValidationException::withMessages([
+                    'proof_image' => 'Foto bukti pembayaran wajib diunggah untuk menyelesaikan pesanan.',
                 ]);
             }
+
+            $order->paymentProofs()->create([
+                'method' => $payload['payment_method'],
+                'claimed_amount' => $order->total,
+                'proof_image_path' => $payload['proof_image_path'],
+                'notes' => $payload['payment_notes'] ?? null,
+                'status' => 'pending',
+            ]);
 
             return $order->load(['items', 'paymentProofs']);
         });
@@ -266,16 +263,9 @@ class CustomerOrderService
                 ]);
             }
 
-            $claimedAmount = (int) ($payload['claimed_amount'] ?? 0);
-            if ($claimedAmount < 1 || $claimedAmount > $lockedOrder->remaining_amount) {
-                throw ValidationException::withMessages([
-                    'claimed_amount' => 'Nominal pembayaran harus antara Rp 1 hingga sisa tagihan (Rp ' . number_format($lockedOrder->remaining_amount, 0, ',', '.') . ').',
-                ]);
-            }
-
             return $lockedOrder->paymentProofs()->create([
                 'method' => $payload['payment_method'],
-                'claimed_amount' => $claimedAmount,
+                'claimed_amount' => $lockedOrder->remaining_amount,
                 'proof_image_path' => $payload['proof_image_path'],
                 'notes' => $payload['payment_notes'] ?? null,
                 'status' => 'pending',

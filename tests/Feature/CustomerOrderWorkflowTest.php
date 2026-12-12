@@ -170,16 +170,22 @@ test('customer checkout creates website order without deducting physical stock u
         'design_link' => 'https://canva.com/design/abc',
     ]);
 
-    // Checkout dengan DP 50% (Rp 100.000) + bukti transfer
+    // Checkout tanpa bukti bayar harus ditolak (wajib upload bukti)
+    $this->actingAs($customerA)->post(route('customer.checkout.store'), [
+        'customer_name' => 'Rina Customer',
+        'customer_phone' => '081211122233',
+        'delivery_method' => 'pickup',
+        'payment_method' => 'transfer',
+    ])->assertSessionHasErrors('proof_image');
+
+    // Checkout wajib Lunas 100% (Rp 200.000) + bukti transfer
     $checkoutResp = $this->actingAs($customerA)->post(route('customer.checkout.store'), [
         'customer_name' => 'Rina Customer',
         'customer_phone' => '081211122233',
         'delivery_method' => 'pickup',
-        'payment_option' => 'dp50',
         'payment_method' => 'transfer',
-        'claimed_amount' => 100000,
-        'proof_image' => fakePngUpload('bukti-dp.png'),
-        'payment_notes' => 'Transfer BCA DP 50%',
+        'proof_image' => fakePngUpload('bukti-lunas.png'),
+        'payment_notes' => 'Transfer BCA Lunas',
     ]);
 
     $order = Order::firstOrFail();
@@ -196,7 +202,7 @@ test('customer checkout creates website order without deducting physical stock u
 
     $proof = OrderPaymentProof::firstOrFail();
     expect($proof->status)->toBe('pending')
-        ->and($proof->claimed_amount)->toBe(100000);
+        ->and($proof->claimed_amount)->toBe(200000);
 
     Mail::assertSent(OrderInvoiceMail::class, fn (OrderInvoiceMail $mail) => $mail->hasTo('rina@example.com') && $mail->mailType === 'created');
 
@@ -204,7 +210,6 @@ test('customer checkout creates website order without deducting physical stock u
     $this->actingAs($customerB)->get(route('customer.orders.show', $order))->assertStatus(403);
     $this->actingAs($customerB)->post(route('customer.orders.proof.store', $order), [
         'payment_method' => 'qris',
-        'claimed_amount' => 100000,
         'proof_image' => fakePngUpload('hacker.png'),
     ])->assertStatus(403);
 
@@ -221,9 +226,9 @@ test('customer checkout creates website order without deducting physical stock u
         ->assertSee('rejectProofForm', false);
     $this->actingAs($admin)->get(route('admin.orders.receipt', $order))->assertStatus(200)->assertSee('Website');
 
-    // Admin approve bukti bayar
+    // Admin approve bukti bayar lunas
     $this->actingAs($admin)->post(route('admin.orders.proofs.approve', [$order, $proof]), [
-        'verified_amount' => 100000,
+        'verified_amount' => 200000,
     ])->assertRedirect(route('admin.orders.show', $order));
 
     $order->refresh();
@@ -231,8 +236,8 @@ test('customer checkout creates website order without deducting physical stock u
 
     expect($proof->status)->toBe('approved')
         ->and($proof->order_payment_id)->not->toBeNull()
-        ->and($order->paid_amount)->toBe(100000)
-        ->and($order->payment_status)->toBe('partial')
+        ->and($order->paid_amount)->toBe(200000)
+        ->and($order->payment_status)->toBe('paid')
         ->and($order->stock_deducted_at)->not->toBeNull()
         ->and($flashdisk->fresh()->stock)->toBe(8)
         ->and(StockMovement::where('type', 'order_out')->where('reference_id', $order->id)->count())->toBe(1);
@@ -241,7 +246,7 @@ test('customer checkout creates website order without deducting physical stock u
 
     // Idempotensi: approve ulang bukti yang sama harus ditolak
     $this->actingAs($admin)->post(route('admin.orders.proofs.approve', [$order, $proof]), [
-        'verified_amount' => 100000,
+        'verified_amount' => 200000,
     ])->assertSessionHasErrors('proof');
     expect($flashdisk->fresh()->stock)->toBe(8);
 });
@@ -581,13 +586,14 @@ test('cart validates required or foreign options and computes authoritative pric
         ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)')
         ->assertSee('Rp 56.000');
 
-    // Checkout tanpa bukti dulu
+    // Checkout wajib upload bukti lunas
+    Storage::fake('cloudinary');
     $this->actingAs($customer)->post(route('customer.checkout.store'), [
         'customer_name' => 'Dina Opsi',
         'customer_phone' => '081234567899',
         'delivery_method' => 'pickup',
-        'payment_option' => 'full',
-        'upload_later' => '1',
+        'payment_method' => 'transfer',
+        'proof_image' => fakePngUpload('bukti-opsi.png'),
     ])->assertRedirect();
 
     $order = Order::with('items')->latest('id')->firstOrFail();

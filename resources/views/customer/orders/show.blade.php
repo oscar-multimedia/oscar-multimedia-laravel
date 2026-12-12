@@ -227,12 +227,10 @@
                             </div>
 
                             <div>
-                                <label for="claimed_amount" class="form-label small fw-semibold">Nominal Transfer (Rp) *</label>
-                                <input type="number" id="claimed_amount" name="claimed_amount"
-                                       min="1" max="{{ $order->remaining_amount }}"
-                                       value="{{ old('claimed_amount', $order->remaining_amount) }}"
-                                       class="form-control" required>
-                                <div class="form-text small">Maksimal sebesar sisa tagihan: Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}.</div>
+                                <span class="form-label small fw-semibold d-block">Nominal Pembayaran (Lunas)</span>
+                                <div class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-danger" style="height: 38px;">
+                                    Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}
+                                </div>
                             </div>
 
                             <div>
