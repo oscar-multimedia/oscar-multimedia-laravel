@@ -7,15 +7,41 @@
     <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/bootstrap-icons.min.css') }}">
     <style>
-        html, body {
-            min-height: 100%;
-        }
         body {
+            min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             align-items: center;
             justify-content: center;
             background: linear-gradient(180deg, #faf7f2 0%, #f1ede4 100%);
             padding: 1.25rem;
+        }
+        .auth-link-gold {
+            color: #9a6b06;
+            font-weight: 600;
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+        .auth-link-gold:hover {
+            color: #6f4c03;
+            text-decoration: underline;
+        }
+        .auth-link-muted {
+            color: #6c757d;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            transition: color 0.15s ease;
+        }
+        .auth-link-muted i {
+            transition: transform 0.15s ease;
+        }
+        .auth-link-muted:hover {
+            color: #1e1b16;
+        }
+        .auth-link-muted:hover i {
+            transform: translateX(-3px);
         }
         .register-card {
             width: 100%;
@@ -118,13 +144,13 @@
 
             <div class="text-center small text-muted">
                 Sudah punya akun?
-                <a href="{{ route('login') }}" class="fw-semibold text-decoration-none" style="color: #9a6b06;">
+                <a href="{{ route('login') }}" class="auth-link-gold">
                     Masuk di sini
                 </a>
             </div>
             <div class="text-center mt-2">
-                <a href="{{ route('home') }}" class="small text-muted text-decoration-none">
-                    <i class="bi bi-arrow-left me-1"></i>Kembali ke Beranda
+                <a href="{{ route('home') }}" class="small auth-link-muted">
+                    <i class="bi bi-arrow-left"></i>Kembali ke Beranda
                 </a>
             </div>
         </div>
