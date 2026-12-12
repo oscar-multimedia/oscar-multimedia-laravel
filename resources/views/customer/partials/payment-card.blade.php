@@ -46,14 +46,45 @@
                                     default => 'linear-gradient(135deg, #26231f 0%, #3d3832 100%)',
                                 };
                             @endphp
-                            <div class="rounded-3 p-3 text-white shadow-sm d-flex flex-column justify-content-between" style="background: {{ $cardBg }}; min-height: 122px;">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="fw-bold fs-6 tracking-tight">{{ $bank['bank_name'] }}</span>
+                            <div class="rounded-3 p-3 text-white shadow-sm d-flex flex-column justify-content-between" style="background: {{ $cardBg }}; min-height: 126px;">
+                                <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if(str_contains($bankLower, 'bca'))
+                                            {{-- Logo Emblem BCA --}}
+                                            <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="flex-shrink-0">
+                                                <rect x="1.5" y="1.5" width="37" height="37" rx="9" stroke="#FFFFFF" stroke-width="2" fill="rgba(255,255,255,0.12)"/>
+                                                <path d="M20 9.5C17.8 12.2 17.5 16.5 20 20.5C22.5 16.5 22.2 12.2 20 9.5Z" fill="#FFFFFF"/>
+                                                <path d="M11 16C13.8 16.2 17 18.2 18.8 21.8C15 22.2 11.6 20 11 16Z" fill="#FFFFFF"/>
+                                                <path d="M29 16C26.2 16.2 23 18.2 21.2 21.8C25 22.2 28.4 20 29 16Z" fill="#FFFFFF"/>
+                                                <path d="M12.5 25.5C15.5 23.6 18.3 23.8 20 26.2C21.7 23.8 24.5 23.6 27.5 25.5C25.5 28.5 22.8 29.5 20 28.2C17.2 29.5 14.5 28.5 12.5 25.5Z" fill="#FFFFFF"/>
+                                            </svg>
+                                            <span class="fw-bolder fst-italic fs-4 lh-1" style="letter-spacing: 0.02em;">{{ $bank['bank_name'] }}</span>
+                                        @elseif(str_contains($bankLower, 'jateng'))
+                                            {{-- Logo Emblem Bank Jateng --}}
+                                            <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="flex-shrink-0">
+                                                <path d="M10 31L18 19L22 22L13 33Z" fill="#E53935"/>
+                                                <path d="M19 17L16 6L21 15Z" fill="#FBC02D"/>
+                                                <path d="M21 16L25 6L23 17Z" fill="#FFFFFF"/>
+                                                <path d="M23 18L33 11L25 20Z" fill="#FBC02D"/>
+                                                <path d="M16 17L8 12L17 20Z" fill="#FFFFFF"/>
+                                                <circle cx="20" cy="18" r="2.6" fill="#FBC02D"/>
+                                            </svg>
+                                            <div>
+                                                <span class="fw-bold fs-5 lh-1 d-block">{{ $bank['bank_name'] }}</span>
+                                                <span class="d-block mt-1 rounded-pill" style="height: 2px; width: 100%; background: linear-gradient(90deg, #fbc02d, rgba(251,192,45,0.2));"></span>
+                                            </div>
+                                        @else
+                                            <span class="rounded-2 d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background-color: rgba(255,255,255,0.16);">
+                                                <i class="bi bi-bank fs-6"></i>
+                                            </span>
+                                            <span class="fw-bold fs-5 lh-1">{{ $bank['bank_name'] }}</span>
+                                        @endif
+                                    </div>
                                     <span class="badge rounded-pill" style="background-color: rgba(255,255,255,0.18); font-size: 0.68rem;">Transfer Bank</span>
                                 </div>
 
                                 <div class="d-flex align-items-center justify-content-between gap-2 my-1">
-                                    <span class="fs-5 fw-bold font-monospace" style="letter-spacing: 0.04em;">{{ $bank['account_number'] }}</span>
+                                    <span class="fs-5 fw-bold font-monospace" style="letter-spacing: 0.05em;">{{ $bank['account_number'] }}</span>
                                     <button type="button"
                                             class="btn btn-sm btn-light fw-semibold py-1 px-2 js-copy-account-btn"
                                             data-copy-text="{{ $bank['account_number'] }}"
@@ -63,15 +94,8 @@
                                     </button>
                                 </div>
 
-                                <div class="d-flex align-items-center justify-content-between gap-2 mt-2 pt-2" style="border-top: 1px solid rgba(255,255,255,0.18); font-size: 0.78rem;">
+                                <div class="mt-2 pt-2" style="border-top: 1px solid rgba(255,255,255,0.18); font-size: 0.8rem;">
                                     <span class="opacity-90">{{ $bank['account_holder'] ? 'a.n. ' . $bank['account_holder'] : 'Rekening Resmi' }}</span>
-                                    <button type="button"
-                                            class="btn btn-link btn-sm text-warning text-decoration-none p-0 fw-semibold js-select-pay-method"
-                                            data-method="transfer"
-                                            data-note="Transfer ke {{ $bank['bank_name'] }} ({{ $bank['account_number'] }})"
-                                            style="font-size: 0.75rem;">
-                                        Pakai Bank Ini <i class="bi bi-arrow-right"></i>
-                                    </button>
                                 </div>
                             </div>
                         @endforeach
