@@ -43,6 +43,30 @@
         .auth-link-muted:hover i {
             transform: translateX(-3px);
         }
+        .auth-password-wrap .form-control {
+            padding-right: 2.75rem;
+        }
+        .auth-password-wrap .form-control.is-invalid {
+            padding-right: 4.5rem;
+            background-position: right 2.5rem center;
+        }
+        .btn-toggle-password {
+            position: absolute;
+            top: 50%;
+            right: 0.45rem;
+            transform: translateY(-50%);
+            border: 0;
+            background: transparent;
+            color: #6e665e;
+            padding: 0.25rem 0.45rem;
+            border-radius: 6px;
+            line-height: 1;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .btn-toggle-password:hover {
+            color: #1e1b16;
+            background-color: #f3efe6;
+        }
         .register-card {
             width: 100%;
             max-width: 480px;
@@ -116,21 +140,39 @@
 
                 <div class="mb-3">
                     <label for="password" class="form-label small fw-semibold">Kata Sandi *</label>
-                    <input id="password" type="password"
-                        class="form-control @error('password') is-invalid @enderror"
-                        name="password" required autocomplete="new-password"
-                        placeholder="Minimal 8 karakter">
+                    <div class="position-relative auth-password-wrap">
+                        <input id="password" type="password"
+                            class="form-control @error('password') is-invalid @enderror"
+                            name="password" required autocomplete="new-password"
+                            placeholder="Minimal 8 karakter">
+                        <button type="button"
+                            class="btn-toggle-password"
+                            data-toggle-password="password"
+                            aria-label="Tampilkan kata sandi"
+                            aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
                     @error('password')
-                        <div class="invalid-feedback">{{ $message }}</div>
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
                 </div>
 
                 <div class="mb-3">
                     <label for="password_confirmation" class="form-label small fw-semibold">Konfirmasi Kata Sandi *</label>
-                    <input id="password_confirmation" type="password"
-                        class="form-control"
-                        name="password_confirmation" required autocomplete="new-password"
-                        placeholder="Ulangi kata sandi">
+                    <div class="position-relative auth-password-wrap">
+                        <input id="password_confirmation" type="password"
+                            class="form-control"
+                            name="password_confirmation" required autocomplete="new-password"
+                            placeholder="Ulangi kata sandi">
+                        <button type="button"
+                            class="btn-toggle-password"
+                            data-toggle-password="password_confirmation"
+                            aria-label="Tampilkan konfirmasi kata sandi"
+                            aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="d-grid mt-4">
@@ -158,6 +200,21 @@
 
     <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
     <script>
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-toggle-password]');
+            if (!btn) return;
+            const input = document.getElementById(btn.dataset.togglePassword);
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+            }
+        });
+
         document.addEventListener('input', function (e) {
             const target = e.target;
             if (!(target instanceof HTMLInputElement) || !target.hasAttribute('data-digits-only')) return;
