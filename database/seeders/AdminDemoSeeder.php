@@ -101,7 +101,7 @@ class AdminDemoSeeder extends Seeder
             ['nama_produk' => 'Pin Custom Peniti', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 3500, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Ukuran 4,4 cm dan 5,8 cm\n- Laminasi glossy/doff", 'foto' => 'https://placehold.co/800x600/e0f2fe/0f172a.png?text=Pin+Custom'],
             ['nama_produk' => 'Cetak Spanduk Flexi 280gr', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 25000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Harga per m2\n- Gratis mata ayam", 'foto' => 'https://placehold.co/800x600/dbeafe/0f172a.png?text=Spanduk+Flexi'],
             ['nama_produk' => 'Cetak Kartu Nama 2 Sisi', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 45000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Art Carton 260gr isi 100", 'foto' => 'https://placehold.co/800x600/ede9fe/0f172a.png?text=Kartu+Nama'],
-            ['nama_produk' => 'Jasa Install Ulang & Servis Laptop', 'kategori_id' => $katComputer->id, 'type' => 'service', 'sku' => null, 'harga' => 75000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Backup data aman\n- Aplikasi standar lengkap", 'foto' => 'https://placehold.co/800x600/dcfce7/0f172a.png?text=Servis+Laptop'],
+            ['nama_produk' => 'Jasa Install Ulang & Servis Laptop', 'kategori_id' => $katComputer->id, 'type' => 'service', 'sku' => null, 'harga' => 75000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'needs_design' => false, 'deskripsi' => "- Backup data aman\n- Aplikasi standar lengkap", 'foto' => 'https://placehold.co/800x600/dcfce7/0f172a.png?text=Servis+Laptop'],
             ['nama_produk' => 'Tinta Epson 003 Hitam 65ml', 'kategori_id' => $katComputer->id, 'type' => 'product', 'sku' => 'TNT-EPS-003-BK', 'harga' => 95000, 'cost_price' => 72000, 'stock' => 24, 'min_stock' => 5, 'deskripsi' => "- Original Epson L3110/L3210", 'foto' => 'https://placehold.co/800x600/f1f5f9/0f172a.png?text=Tinta+003+Hitam'],
             ['nama_produk' => 'Tinta Epson 003 Cyan 65ml', 'kategori_id' => $katComputer->id, 'type' => 'product', 'sku' => 'TNT-EPS-003-CY', 'harga' => 95000, 'cost_price' => 72000, 'stock' => 14, 'min_stock' => 5, 'deskripsi' => "- Original Cyan segel pabrik", 'foto' => 'https://placehold.co/800x600/cffafe/0f172a.png?text=Tinta+003+Cyan'],
             ['nama_produk' => 'Kertas Foto Glossy A4 (Isi 20)', 'kategori_id' => $katComputer->id, 'type' => 'product', 'sku' => 'KRT-GLS-A4', 'harga' => 32000, 'cost_price' => 21000, 'stock' => 18, 'min_stock' => 5, 'deskripsi' => "- 230gsm cepat kering", 'foto' => 'https://placehold.co/800x600/f3f4f6/0f172a.png?text=Kertas+Foto'],
@@ -319,6 +319,109 @@ class AdminDemoSeeder extends Seeder
         foreach ([$katDesain->id, $katPrinting->id, $katComputer->id] as $katId) {
             Cache::forget('home_printing_' . $katId);
             Cache::forget('home_desain_' . $katId);
+        }
+
+        // Seed spesifikasi opsi dinamis (idempoten) untuk tiap variasi produk & jasa demo
+        $optionBlueprints = [
+            'Jasa Desain Logo UMKM' => [
+                ['name' => 'Paket Konsep', 'is_required' => true, 'values' => [
+                    ['label' => 'Paket Standar (2 Konsep, Revisi 3x)', 'price_delta' => 0],
+                    ['label' => 'Paket Bisnis (4 Konsep + Brand Guideline)', 'price_delta' => 150000],
+                ]],
+                ['name' => 'Kecepatan Pengerjaan', 'is_required' => false, 'values' => [
+                    ['label' => 'Express 24 Jam', 'price_delta' => 75000],
+                ]],
+            ],
+            'Desain Kemasan Produk' => [
+                ['name' => 'Jenis Kemasan', 'is_required' => true, 'values' => [
+                    ['label' => 'Stiker / Label Kemasan', 'price_delta' => 0],
+                    ['label' => 'Standing Pouch', 'price_delta' => 35000],
+                    ['label' => 'Box Lipat / Kardus', 'price_delta' => 50000],
+                ]],
+                ['name' => 'File Master Cetak', 'is_required' => false, 'values' => [
+                    ['label' => 'Sertakan File Master CDR / AI', 'price_delta' => 50000],
+                ]],
+            ],
+            'Pin Custom Peniti' => [
+                ['name' => 'Ukuran Pin', 'is_required' => true, 'values' => [
+                    ['label' => '4,4 cm', 'price_delta' => 0],
+                    ['label' => '5,8 cm', 'price_delta' => 1500],
+                ]],
+                ['name' => 'Laminasi', 'is_required' => false, 'values' => [
+                    ['label' => 'Glossy', 'price_delta' => 0],
+                    ['label' => 'Doff / Matte', 'price_delta' => 500],
+                    ['label' => 'Kanvas', 'price_delta' => 1000],
+                ]],
+            ],
+            'Cetak Spanduk Flexi 280gr' => [
+                ['name' => 'Bahan Spanduk', 'is_required' => true, 'values' => [
+                    ['label' => 'Flexi China 280gr', 'price_delta' => 0],
+                    ['label' => 'Flexi Korea 440gr', 'price_delta' => 15000],
+                    ['label' => 'Albatros Indoor', 'price_delta' => 25000],
+                ]],
+                ['name' => 'Finishing', 'is_required' => true, 'values' => [
+                    ['label' => 'Mata Ayam 4 Sudut', 'price_delta' => 0],
+                    ['label' => 'Selongsong Bambu', 'price_delta' => 2500],
+                    ['label' => 'Potong Pas Tanpa Sisa', 'price_delta' => 0],
+                ]],
+            ],
+            'Cetak Kartu Nama 2 Sisi' => [
+                ['name' => 'Bahan Kertas', 'is_required' => true, 'values' => [
+                    ['label' => 'Art Carton 260gr (Isi 100)', 'price_delta' => 0],
+                    ['label' => 'Art Carton 310gr (Tebal)', 'price_delta' => 10000],
+                    ['label' => 'Linen / Concord', 'price_delta' => 15000],
+                ]],
+                ['name' => 'Laminasi', 'is_required' => false, 'values' => [
+                    ['label' => 'Glossy 2 Sisi', 'price_delta' => 15000],
+                    ['label' => 'Doff / Matte 2 Sisi', 'price_delta' => 15000],
+                ]],
+                ['name' => 'Potong Sudut', 'is_required' => false, 'values' => [
+                    ['label' => 'Sudut Tumpul (Rounded)', 'price_delta' => 10000],
+                ]],
+            ],
+            'Jasa Install Ulang & Servis Laptop' => [
+                ['name' => 'Paket Layanan', 'is_required' => true, 'values' => [
+                    ['label' => 'Install Ulang OS + Driver', 'price_delta' => 0],
+                    ['label' => 'Install Ulang + Office & Aplikasi Lengkap', 'price_delta' => 25000],
+                    ['label' => 'Deep Cleaning + Ganti Thermal Paste', 'price_delta' => 50000],
+                ]],
+                ['name' => 'Layanan Tambahan', 'is_required' => false, 'values' => [
+                    ['label' => 'Backup Data > 20 GB', 'price_delta' => 35000],
+                ]],
+            ],
+            'Kertas Foto Glossy A4 (Isi 20)' => [
+                ['name' => 'Tipe Permukaan', 'is_required' => true, 'values' => [
+                    ['label' => 'High Glossy 230gsm', 'price_delta' => 0],
+                    ['label' => 'Silky / Kulit Jeruk 260gsm', 'price_delta' => 5000],
+                ]],
+            ],
+            'Flashdisk 32GB USB 3.0' => [
+                ['name' => 'Varian Warna / Bodi', 'is_required' => true, 'values' => [
+                    ['label' => 'Hitam Classic', 'price_delta' => 0],
+                    ['label' => 'Silver Metal', 'price_delta' => 5000],
+                ]],
+            ],
+        ];
+
+        foreach ($optionBlueprints as $prodName => $groups) {
+            $targetProd = $produks->get($prodName);
+            if (!$targetProd || $targetProd->optionGroups()->exists()) {
+                continue;
+            }
+            foreach ($groups as $gIdx => $gData) {
+                $group = $targetProd->optionGroups()->create([
+                    'name' => $gData['name'],
+                    'is_required' => $gData['is_required'],
+                    'sort_order' => $gIdx,
+                ]);
+                foreach ($gData['values'] as $vIdx => $vData) {
+                    $group->values()->create([
+                        'label' => $vData['label'],
+                        'price_delta' => $vData['price_delta'],
+                        'sort_order' => $vIdx,
+                    ]);
+                }
+            }
         }
     }
 }
