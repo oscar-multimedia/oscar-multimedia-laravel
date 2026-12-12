@@ -163,6 +163,12 @@
         font-size: 0.95rem;
         line-height: 1.5;
     }
+    .spec-item span {
+        flex: 1;
+        min-width: 0;
+        text-align: justify;
+        text-justify: inter-word;
+    }
     .spec-item i {
         color: #e8b535;
         font-size: 1.1rem;
