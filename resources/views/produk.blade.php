@@ -107,29 +107,13 @@
         color: #c99318;
     }
 
-    .btn-filter-apply {
-        background-color: #e8b535;
-        background-image: linear-gradient(135deg, #e8b535 0%, #f4c842 100%);
-        color: #1a1a1a;
-        border: none;
-        font-weight: 600;
-        border-radius: 8px;
-        padding: 0.6rem 1.25rem;
-        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-        box-shadow: 0 3px 10px rgba(232, 181, 53, 0.25);
-        cursor: pointer;
+    #produkResultsContainer {
+        transition: opacity 0.18s ease;
     }
 
-    .btn-filter-apply:hover {
-        background-image: linear-gradient(135deg, #f4c842 0%, #d89f21 100%);
-        color: #000;
-        transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(232, 181, 53, 0.45);
-    }
-
-    .btn-filter-apply:active {
-        transform: translateY(0);
-        box-shadow: 0 2px 6px rgba(232, 181, 53, 0.2);
+    #produkResultsContainer.is-loading {
+        opacity: 0.5;
+        pointer-events: none;
     }
 
     .btn-filter-reset {
@@ -225,7 +209,7 @@
 
 <div class="container content-top-padding">
     {{-- Breadcrumb Navigation --}}
-    <div class="breadcrumb-wrapper">
+    <div class="breadcrumb-wrapper" id="produkBreadcrumb">
         <nav aria-label="breadcrumb">
             <div class="custom-breadcrumb">
                 <a href="{{ route('home') }}">
@@ -263,30 +247,36 @@
                     </h5>
                 </div>
                 <div class="card-body p-3">
-                    <form method="GET" action="{{ route('produk') }}">
+                    <form method="GET" action="{{ route('produk') }}" id="produkFilterForm">
                         <div class="mb-3">
-                            <input type="text" name="search" class="form-control" 
+                            <input type="text" name="search" id="produkSearchInput" class="form-control" 
                                    placeholder="Cari produk..." 
+                                   autocomplete="off"
                                    value="{{ request('search') }}">
                         </div>
                         
                         <h6 class="fw-semibold mb-2">Kategori</h6>
+                        <div class="form-check py-1">
+                            <input class="form-check-input" type="radio" name="kategori" 
+                                   value="" id="kategori-all"
+                                   {{ !request()->filled('kategori') ? 'checked' : '' }}>
+                            <label class="form-check-label" for="kategori-all">
+                                Semua
+                            </label>
+                        </div>
                         @foreach($kategoris as $kat)
                             <div class="form-check py-1">
                                 <input class="form-check-input" type="radio" name="kategori" 
                                        value="{{ $kat->id }}" id="kategori-{{ $kat->id }}"
-                                       {{ request('kategori') == $kat->id ? 'checked' : '' }}>
+                                       {{ (string) request('kategori') === (string) $kat->id ? 'checked' : '' }}>
                                 <label class="form-check-label" for="kategori-{{ $kat->id }}">
                                     {{ $kat->nama_kategori }}
                                 </label>
                             </div>
                         @endforeach
 
-                        <div class="d-grid gap-2 mt-4">
-                            <button type="submit" class="btn btn-filter-apply mt-1">
-                                Terapkan Filter
-                            </button>
-                            <a href="{{ route('produk') }}" class="btn btn-filter-reset">Reset</a>
+                        <div class="d-grid mt-4">
+                            <a href="{{ route('produk') }}" id="produkFilterReset" class="btn btn-filter-reset">Reset</a>
                         </div>
                     </form>
                 </div>
@@ -294,7 +284,7 @@
         </div>
 
         {{-- Produk Grid --}}
-        <div class="col-lg-9">
+        <div class="col-lg-9" id="produkResultsContainer">
             <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
                 @forelse($produks as $produk)
                     <div class="col">
@@ -355,3 +345,116 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const form = document.getElementById('produkFilterForm');
+        const searchInput = document.getElementById('produkSearchInput');
+        const resetBtn = document.getElementById('produkFilterReset');
+        const resultsContainer = document.getElementById('produkResultsContainer');
+        const breadcrumbContainer = document.getElementById('produkBreadcrumb');
+
+        if (!form || !resultsContainer) return;
+
+        let debounceTimer = null;
+        let activeController = null;
+
+        function buildFilterUrl() {
+            const url = new URL(form.action, window.location.origin);
+            const formData = new FormData(form);
+            for (const [key, value] of formData.entries()) {
+                const trimmed = String(value).trim();
+                if (trimmed !== '') {
+                    url.searchParams.set(key, trimmed);
+                }
+            }
+            return url.toString();
+        }
+
+        async function loadResults(targetUrl, scrollTop) {
+            if (activeController) {
+                activeController.abort();
+            }
+            activeController = new AbortController();
+            resultsContainer.classList.add('is-loading');
+
+            try {
+                const response = await fetch(targetUrl, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    signal: activeController.signal,
+                });
+                if (!response.ok) {
+                    window.location.href = targetUrl;
+                    return;
+                }
+
+                const html = await response.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const nextResults = doc.getElementById('produkResultsContainer');
+                const nextBreadcrumb = doc.getElementById('produkBreadcrumb');
+
+                if (!nextResults) {
+                    window.location.href = targetUrl;
+                    return;
+                }
+
+                resultsContainer.innerHTML = nextResults.innerHTML;
+                if (breadcrumbContainer && nextBreadcrumb) {
+                    breadcrumbContainer.innerHTML = nextBreadcrumb.innerHTML;
+                }
+
+                window.history.replaceState({}, '', targetUrl);
+                if (scrollTop) {
+                    resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                window.location.href = targetUrl;
+            } finally {
+                resultsContainer.classList.remove('is-loading');
+            }
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            clearTimeout(debounceTimer);
+            loadResults(buildFilterUrl(), false);
+        });
+
+        form.querySelectorAll('input[name="kategori"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                clearTimeout(debounceTimer);
+                loadResults(buildFilterUrl(), false);
+            });
+        });
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    loadResults(buildFilterUrl(), false);
+                }, 350);
+            });
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                clearTimeout(debounceTimer);
+                if (searchInput) searchInput.value = '';
+                const allRadio = document.getElementById('kategori-all');
+                if (allRadio) allRadio.checked = true;
+                loadResults(resetBtn.href, false);
+            });
+        }
+
+        resultsContainer.addEventListener('click', function (e) {
+            const pageLink = e.target.closest('.pagination a[href]');
+            if (!pageLink) return;
+            e.preventDefault();
+            loadResults(pageLink.href, true);
+        });
+    })();
+</script>
+@endpush
