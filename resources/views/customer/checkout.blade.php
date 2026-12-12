@@ -177,7 +177,7 @@
                         <h2 class="h6 fw-bold mb-1">Ringkasan Item ({{ count($cartItems) }})</h2>
                         @if(($totalCartCount ?? count($cartItems)) > count($cartItems))
                             <div class="small text-muted mb-3">
-                                Menampilkan {{ count($cartItems) }} dari {{ $totalCartCount }} item keranjang &mdash; sisa item lain tetap tersimpan di keranjang.
+                                Menampilkan {{ count($cartItems) }} dari {{ $totalCartCount }} item keranjang. Sisa item lain tetap tersimpan di keranjang.
                             </div>
                         @else
                             <div class="border-bottom mb-3 pb-2"></div>

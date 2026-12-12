@@ -103,11 +103,11 @@
                     <td class="d-none d-md-table-cell" style="color: var(--admin-muted);">{{ $produk->kategori->nama_kategori ?? 'Tanpa kategori' }}</td>
                     <td class="text-end tabular-nums fw-medium text-nowrap">Rp {{ number_format($produk->harga, 0, ',', '.') }}</td>
                     <td class="d-none d-lg-table-cell text-end tabular-nums text-nowrap" style="color: var(--admin-muted);">
-                        {{ $produk->cost_price > 0 ? 'Rp ' . number_format($produk->cost_price, 0, ',', '.') : '—' }}
+                        {{ $produk->cost_price > 0 ? 'Rp ' . number_format($produk->cost_price, 0, ',', '.') : '-' }}
                     </td>
                     <td class="text-end tabular-nums text-nowrap">
                         @if($produk->isService())
-                            <span style="color: var(--admin-subtle);">—</span>
+                            <span style="color: var(--admin-subtle);">-</span>
                         @else
                             <span class="fw-semibold" style="color: {{ $produk->isLowStock() ? 'var(--admin-danger-text)' : 'var(--admin-text)' }};">
                                 {{ $produk->stock }}

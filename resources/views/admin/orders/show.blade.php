@@ -34,7 +34,7 @@
 
     <x-admin.page-header
         :title="$order->order_number"
-        :subtitle="'Dibuat ' . $order->created_at->format('d M Y H:i') . ' · ' . ($order->creator?->name ? 'Kasir: ' . $order->creator->name : 'Order via Website')"
+        :subtitle="'Dibuat ' . $order->created_at->format('d M Y H:i') . ', ' . ($order->creator?->name ? 'Kasir ' . $order->creator->name : 'Order via Website')"
         :backUrl="route('admin.orders.index')">
         <x-slot:actions>
             @if($waSummary = $order->whatsappSummaryUrl())
@@ -98,7 +98,7 @@
                     @endif
 
                     <span class="d-none d-sm-inline" style="font-size: 0.74rem; color: var(--admin-muted);">
-                        · Otomatis tersimpan saat diganti
+                        Otomatis tersimpan saat diganti
                     </span>
                 </div>
 
@@ -136,7 +136,7 @@
                     @else
                         <span>WA belum diisi</span>
                         @if($order->status !== 'cancelled')
-                            · <a href="#" class="text-decoration-none fw-semibold" style="color: var(--admin-gold-text);" data-bs-toggle="modal" data-bs-target="#editCustomerModal">Isi WA</a>
+                            (<a href="#" class="text-decoration-none fw-semibold" style="color: var(--admin-gold-text);" data-bs-toggle="modal" data-bs-target="#editCustomerModal">Isi WA</a>)
                         @endif
                     @endif
                 </div>
@@ -312,7 +312,7 @@
                                 <div style="color: var(--admin-muted);">
                                     Diunggah {{ $proof->created_at->format('d M Y H:i') }}
                                     @if($proof->verifier)
-                                        &middot; Diverifikasi oleh {{ $proof->verifier->name }}
+                                        , diverifikasi oleh {{ $proof->verifier->name }}
                                     @endif
                                 </div>
                                 @if($proof->notes)
@@ -423,7 +423,7 @@
             <div class="admin-order-unpaid-bar">
                 <div class="small fw-semibold mb-2 d-flex align-items-center gap-2" style="color: var(--admin-danger-text);">
                     <i class="bi bi-exclamation-circle"></i>
-                    <span>Sisa Tagihan: <strong class="tabular-nums">Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}</strong> — Catat Pelunasan / DP Tambahan</span>
+                    <span>Sisa Tagihan <strong class="tabular-nums">Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}</strong> (Catat Pelunasan / DP Tambahan)</span>
                 </div>
                 <form action="{{ route('admin.orders.payments.store', $order) }}" method="POST" class="row g-2 align-items-end">
                     @csrf

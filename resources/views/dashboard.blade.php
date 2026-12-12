@@ -66,7 +66,7 @@
             </div>
             <div class="admin-dash-kpi-value tabular-nums">{{ $activeOrdersCount }} order</div>
             <div class="mt-2" style="font-size: 0.74rem; color: var(--admin-muted);">
-                {{ $activeBreakdown['new'] }} Baru &middot; {{ $activeBreakdown['in_progress'] }} Diproses &middot; {{ $activeBreakdown['ready'] }} Siap
+                {{ $activeBreakdown['new'] }} Baru, {{ $activeBreakdown['in_progress'] }} Diproses, {{ $activeBreakdown['ready'] }} Siap
             </div>
         </a>
 
@@ -226,7 +226,7 @@
                                     <td>
                                         <div class="fw-medium">{{ $order->customer_name }}</div>
                                         <div style="font-size: 0.72rem; color: var(--admin-muted);">
-                                            {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} &middot; {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
+                                            {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} / {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
                                         </div>
                                     </td>
                                     <td class="text-nowrap"><x-admin.badge :tone="$statusTone">{{ $statusLabel }}</x-admin.badge></td>

@@ -77,7 +77,7 @@
                                     </span>
                                 @elseif($latestProof && $latestProof->isRejected() && $order->remaining_amount > 0 && $order->status !== 'cancelled')
                                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-2">
-                                        Bukti Ditolak — Upload Ulang
+                                        Bukti Ditolak, Upload Ulang
                                     </span>
                                 @endif
                             </div>

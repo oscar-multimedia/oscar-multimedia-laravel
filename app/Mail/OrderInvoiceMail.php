@@ -25,8 +25,8 @@ class OrderInvoiceMail extends Mailable
     public function envelope(): Envelope
     {
         $subject = $this->mailType === 'payment_approved'
-            ? "Pembayaran Disetujui — Nota {$this->order->order_number} | Oscar Multimedia"
-            : "Konfirmasi Pesanan {$this->order->order_number} — Oscar Multimedia";
+            ? "Pembayaran Disetujui, Nota {$this->order->order_number} (Oscar Multimedia)"
+            : "Konfirmasi Pesanan {$this->order->order_number} (Oscar Multimedia)";
 
         return new Envelope(subject: $subject);
     }

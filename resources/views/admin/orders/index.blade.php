@@ -102,11 +102,11 @@
                         <div class="fw-medium">{{ $order->customer_name }}</div>
                         <div style="font-size: 0.72rem; color: var(--admin-muted);">{{ $order->customer_phone ?: '-' }}</div>
                         <div class="d-xl-none" style="font-size: 0.71rem; color: var(--admin-subtle);">
-                            {{ $order->channelLabel() }} &middot; {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
+                            {{ $order->channelLabel() }} / {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
                         </div>
                     </td>
                     <td class="d-none d-xl-table-cell text-nowrap" style="color: var(--admin-muted);">
-                        {{ $order->channelLabel() }} &middot; {{ $order->isPickup() ? 'Pick Up' : 'Diantar' }}
+                        {{ $order->channelLabel() }} / {{ $order->isPickup() ? 'Pick Up' : 'Diantar' }}
                     </td>
                     <td class="text-end tabular-nums fw-medium text-nowrap">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
                     <td class="text-end tabular-nums fw-medium text-nowrap" style="color: {{ $order->remaining_amount > 0 ? 'var(--admin-gold-text)' : 'var(--admin-success-text)' }};">

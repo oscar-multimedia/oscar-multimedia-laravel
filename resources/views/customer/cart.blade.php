@@ -312,7 +312,7 @@
                         @guest
                             <div class="small text-muted mt-3 mb-0 p-2 rounded-3 bg-light border">
                                 <i class="bi bi-info-circle me-1 text-warning"></i>
-                                Anda akan diminta masuk / mendaftar sebelum menyelesaikan pesanan — item yang Anda pilih tetap tersimpan.
+                                Anda akan diminta masuk atau mendaftar sebelum menyelesaikan pesanan. Item yang Anda pilih tetap tersimpan.
                             </div>
                         @endguest
                     </div>
@@ -336,7 +336,7 @@
                     <div class="modal-content rounded-4 border-0 shadow-lg">
                         <div class="modal-header border-bottom px-4 py-3" style="background-color: #faf7f2;">
                             <div>
-                                <h2 class="modal-title h6 fw-bold mb-0">Edit Item: {{ $produk->nama_produk }}</h2>
+                                <h2 class="modal-title h6 fw-bold mb-0">Edit Item {{ $produk->nama_produk }}</h2>
                                 <div class="small text-muted">
                                     <strong class="text-danger js-edit-unit-price">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong> / item
                                 </div>
@@ -371,7 +371,7 @@
                                                     class="form-select js-edit-option-select"
                                                     @if($group->is_required) required @endif>
                                                 @if(!$group->is_required)
-                                                    <option value="" data-price-delta="0">— Tanpa Tambahan (Opsional) —</option>
+                                                    <option value="" data-price-delta="0">Tanpa Tambahan (Opsional)</option>
                                                 @endif
                                                 @foreach($group->values as $val)
                                                     @php

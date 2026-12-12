@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nota {{ $order->order_number }} — {{ \Illuminate\Support\Str::before($profile?->judul ?? 'Oscar Multimedia', ' - ') }}</title>
+    <title>Nota {{ $order->order_number }} - {{ \Illuminate\Support\Str::before($profile?->judul ?? 'Oscar Multimedia', ' - ') }}</title>
     <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/bootstrap-icons.min.css') }}">
     <style id="dynamicPagePrintStyle">@page { size: auto; margin: 10mm; }</style>
@@ -530,7 +530,7 @@
                                     default => $payment->type,
                                 };
                             @endphp
-                            &bull; {{ $payment->paid_at->format('d/m H:i') }} &mdash; {{ strtoupper($payment->method) }} &mdash;
+                            &bull; {{ $payment->paid_at->format('d/m H:i') }} ({{ strtoupper($payment->method) }})
                             <span class="tnum fw-semibold" style="color: var(--r-text);">Rp {{ number_format($payment->amount, 0, ',', '.') }}</span> ({{ $payTypeLabel }})<br>
                         @empty
                             <span>Belum ada pembayaran yang tercatat.</span>

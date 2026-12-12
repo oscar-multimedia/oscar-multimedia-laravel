@@ -582,7 +582,7 @@
                         @if($produk->isProduct() && $produk->stock <= 0)
                             <div class="mt-2">
                                 <span class="badge bg-warning-subtle text-dark border border-warning rounded-pill px-2 py-1" style="font-size: 0.76rem;">
-                                    <i class="bi bi-box-seam me-1"></i>Stok habis — konfirmasi ketersediaan via WhatsApp
+                                    <i class="bi bi-box-seam me-1"></i>Stok habis, konfirmasi ketersediaan via WhatsApp
                                 </span>
                             </div>
                         @endif
@@ -696,7 +696,7 @@
                                  style="width: 48px; height: 48px; object-fit: cover;">
                             <div class="min-w-0">
                                 <h2 class="modal-title h6 fw-bold mb-0 text-truncate" id="orderOnlineModalLabel">
-                                    Pesan Online: {{ $produk->nama_produk }}
+                                    Pesan {{ $produk->nama_produk }}
                                 </h2>
                                 <div class="small text-muted">
                                     <strong id="orderUnitPriceDisplay" class="text-danger">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong> / item
@@ -745,7 +745,7 @@
                                                         class="form-select js-order-option @error('options.' . $group->id) is-invalid @enderror"
                                                         @if($group->is_required) required @endif>
                                                     @if(!$group->is_required)
-                                                        <option value="" data-price-delta="0">— Tanpa Tambahan (Opsional) —</option>
+                                                        <option value="" data-price-delta="0">Tanpa Tambahan (Opsional)</option>
                                                     @endif
                                                     @foreach($group->values as $val)
                                                         @php
@@ -780,7 +780,7 @@
                                                     <button type="button" id="qtyPlusBtn" aria-label="Tambah jumlah">+</button>
                                                 </div>
                                                 @if($produk->isProduct())
-                                                    <div class="form-text small text-muted mt-1">Stok tersedia: {{ $produk->stock }} pcs</div>
+                                                    <div class="form-text small text-muted mt-1">Stok tersedia {{ $produk->stock }} pcs</div>
                                                 @endif
                                             </div>
                                             @error('quantity')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
@@ -882,7 +882,7 @@
                                                 <ul class="ps-3 mb-0 small d-flex flex-column gap-1">
                                                     <li>Pastikan akses link diset ke <strong>"Anyone with the link can view"</strong>.</li>
                                                     <li>Cocok untuk file besar (CDR, AI, PSD, RAR/ZIP, atau PDF di atas 4 MB).</li>
-                                                    <li>Opsional: boleh dikosongkan jika belum ada desain atau ingin konsultasi dulu.</li>
+                                                    <li>Boleh dikosongkan jika belum ada desain atau ingin konsultasi dulu.</li>
                                                 </ul>
                                             </div>
                                         </div>
@@ -894,7 +894,7 @@
                         <div class="modal-footer border-top px-4 py-3 d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-3" style="background-color: #faf7f2;">
                             <div>
                                 <div class="small text-muted">
-                                    Total Pesanan &middot; <span id="orderPriceBreakdown">{{ (int) old('quantity', 1) }} &times; Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>
+                                    Total Pesanan (<span id="orderPriceBreakdown">{{ (int) old('quantity', 1) }} &times; Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>)
                                 </div>
                                 <div class="fs-4 fw-bold text-danger" id="orderSubtotalDisplay" data-base-price="{{ (int) $produk->harga }}">
                                     Rp {{ number_format((int) $produk->harga * (int) old('quantity', 1), 0, ',', '.') }}

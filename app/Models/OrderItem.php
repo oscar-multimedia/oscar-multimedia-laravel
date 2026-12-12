@@ -46,7 +46,7 @@ class OrderItem extends Model
             }
 
             return $text;
-        })->implode(' · ');
+        })->implode(', ');
     }
 
     public function order()

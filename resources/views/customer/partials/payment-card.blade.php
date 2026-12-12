@@ -11,7 +11,7 @@
             <span class="rounded-2 d-inline-flex align-items-center justify-content-center fw-bold" style="width: 34px; height: 34px; background-color: #1e1b16; color: #e8b535; font-size: 0.85rem;">OM</span>
             <div>
                 <div class="fw-bold small" style="color: #1e1b16;">Oscar Multimedia</div>
-                <div class="text-muted" style="font-size: 0.72rem;">Computer &middot; Desain &middot; Digital Printing</div>
+                <div class="text-muted" style="font-size: 0.72rem;">Computer, Desain, Digital Printing</div>
             </div>
         </div>
         @if($amountToShow > 0)

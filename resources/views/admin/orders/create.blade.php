@@ -157,7 +157,7 @@
                                 <span class="mx-1" style="color: var(--admin-border);">&bull;</span>
                                 <span id="notaCustomerPhone" style="color: var(--admin-muted);">-</span>
                             </div>
-                            <span class="small fw-medium flex-shrink-0" id="notaMetaTag" style="color: var(--admin-muted); font-size: 0.74rem;">Walk-in &middot; Pick Up</span>
+                            <span class="small fw-medium flex-shrink-0" id="notaMetaTag" style="color: var(--admin-muted); font-size: 0.74rem;">Walk-in / Pick Up</span>
                         </div>
                         <div class="mt-1 text-truncate d-none" id="notaAddressWrap" style="color: var(--admin-muted); font-size: 0.74rem;">
                             <i class="bi bi-geo-alt me-1"></i><span id="notaAddressText"></span>
@@ -577,7 +577,7 @@
 
             document.getElementById('notaCustomerName').textContent = nameVal || 'Pelanggan belum diisi';
             document.getElementById('notaCustomerPhone').textContent = phoneVal || '-';
-            document.getElementById('notaMetaTag').textContent = `${chLabel} · ${isDelivery ? 'Diantar' : 'Pick Up'}`;
+            document.getElementById('notaMetaTag').textContent = `${chLabel} / ${isDelivery ? 'Diantar' : 'Pick Up'}`;
 
             const addrWrap = document.getElementById('notaAddressWrap');
             if (isDelivery && addrVal) {
