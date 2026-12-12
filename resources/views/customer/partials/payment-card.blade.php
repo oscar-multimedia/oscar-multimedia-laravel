@@ -123,7 +123,7 @@
                             </div>
 
                             <div class="d-flex gap-2 mt-3">
-                                <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" data-bs-toggle="modal" data-bs-target="#qrisZoomModal">
+                                <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1 js-select-pay-method" data-method="qris" data-bs-toggle="modal" data-bs-target="#qrisZoomModal">
                                     <i class="bi bi-zoom-in me-1"></i>Perbesar
                                 </button>
                                 <a href="{{ cloudinary_url($kontak->qris_image_path) }}" target="_blank" rel="noopener noreferrer"

@@ -11,10 +11,9 @@
             min-height: 100vh;
             min-height: 100dvh;
             display: flex;
-            align-items: center;
             justify-content: center;
             background: linear-gradient(180deg, #faf7f2 0%, #f1ede4 100%);
-            padding: 1.25rem;
+            padding: 24px 16px;
         }
         .auth-link-gold {
             color: #9a6b06;
@@ -70,6 +69,7 @@
         .register-card {
             width: 100%;
             max-width: 480px;
+            margin: auto;
             border: 1px solid #e2d9cb;
             border-radius: 16px;
             box-shadow: 0 12px 32px rgba(30, 27, 22, 0.08);
@@ -132,7 +132,7 @@
                         name="phone" value="{{ old('phone') }}" required
                         inputmode="numeric" data-digits-only maxlength="15"
                         placeholder="Contoh: 081234567890">
-                    <div class="form-text" style="font-size: 0.75rem;">Hanya angka 8–15 digit, digunakan untuk konfirmasi pesanan via WhatsApp.</div>
+                    <div class="form-text" style="font-size: 0.75rem;">Hanya angka 8-15 digit, digunakan untuk konfirmasi pesanan via WhatsApp.</div>
                     @error('phone')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
@@ -222,7 +222,7 @@
             if (target.value !== cleaned) target.value = cleaned;
             target.setCustomValidity(
                 cleaned.length > 0 && (cleaned.length < 8 || cleaned.length > 15)
-                    ? 'No. WhatsApp / HP harus berupa angka saja (8–15 digit).'
+                    ? 'No. WhatsApp / HP harus berupa angka saja (8-15 digit).'
                     : ''
             );
         });

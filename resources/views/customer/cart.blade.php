@@ -171,7 +171,7 @@
                                                     @endif
                                                 </h2>
                                                 <div class="small text-muted">
-                                                    Harga satuan: <strong class="text-dark">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong>
+                                                    Harga satuan <strong class="text-dark">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong>
                                                 </div>
                                             </div>
                                             <div class="text-sm-end">
@@ -195,7 +195,7 @@
 
                                         @if($item['notes'])
                                             <div class="small bg-light rounded-2 px-2 py-1 mt-2 text-muted">
-                                                <strong>Catatan:</strong> {{ $item['notes'] }}
+                                                <strong>Catatan</strong> {{ $item['notes'] }}
                                             </div>
                                         @endif
 
@@ -400,7 +400,7 @@
                                                class="form-control js-edit-qty-input"
                                                required>
                                         @if($produk->isProduct())
-                                            <div class="form-text small">Maksimal stok tersedia: {{ $produk->stock }} pcs</div>
+                                            <div class="form-text small">Maksimal stok tersedia {{ $produk->stock }} pcs</div>
                                         @endif
                                     </div>
 

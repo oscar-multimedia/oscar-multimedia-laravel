@@ -95,7 +95,7 @@
                                     <div class="small text-muted mt-1">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
                                 @endif
                                 @if($item->notes)
-                                    <div class="small text-muted mt-1">Catatan: {{ $item->notes }}</div>
+                                    <div class="small text-muted mt-1">Catatan {{ $item->notes }}</div>
                                 @endif
                                 <div class="d-flex flex-wrap gap-2 mt-2">
                                     @if($item->design_file_path)
@@ -171,7 +171,7 @@
                             <div class="small text-muted mb-2">Diunggah {{ $proof->created_at->format('d M Y H:i') }}</div>
                             @if($proof->rejection_reason)
                                 <div class="alert alert-danger py-1 px-2 small mb-2">
-                                    <strong>Alasan ditolak:</strong> {{ $proof->rejection_reason }}
+                                    <strong>Alasan ditolak</strong> {{ $proof->rejection_reason }}
                                 </div>
                             @endif
                             <a href="{{ cloudinary_url($proof->proof_image_path) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
@@ -191,65 +191,79 @@
                 <div class="card-body p-4">
                     <h2 class="h6 fw-bold mb-3 pb-2 border-bottom">Info Pemesan &amp; Layanan</h2>
                     <div class="small d-flex flex-column gap-1">
-                        <div><strong>Nama:</strong> {{ $order->customer_name }}</div>
-                        <div><strong>WhatsApp:</strong> {{ $order->customer_phone ?: '-' }}</div>
-                        <div><strong>Email:</strong> {{ $order->customer_email ?: '-' }}</div>
-                        <div><strong>Layanan:</strong> {{ $order->isPickup() ? 'Ambil di Toko' : 'Diantar' }}</div>
+                        <div><strong>Nama</strong> {{ $order->customer_name }}</div>
+                        <div><strong>WhatsApp</strong> {{ $order->customer_phone ?: '-' }}</div>
+                        <div><strong>Email</strong> {{ $order->customer_email ?: '-' }}</div>
+                        <div><strong>Layanan</strong> {{ $order->isPickup() ? 'Ambil di Toko' : 'Diantar' }}</div>
                         @if($order->isDelivery() && $order->shipping_address)
-                            <div><strong>Alamat:</strong> {{ $order->shipping_address }}</div>
+                            <div><strong>Alamat</strong> {{ $order->shipping_address }}</div>
                         @endif
                         @if($order->notes)
-                            <div><strong>Catatan:</strong> {{ $order->notes }}</div>
+                            <div><strong>Catatan</strong> {{ $order->notes }}</div>
                         @endif
                     </div>
                 </div>
             </div>
 
+            @php
+                $hasPendingProof = $order->paymentProofs->contains('status', 'pending');
+            @endphp
+
             @if($order->status !== 'cancelled' && $order->remaining_amount > 0)
                 <div class="card border rounded-4 shadow-sm">
                     <div class="card-body p-4">
-                        <h2 class="h6 fw-bold mb-3 pb-2 border-bottom">Upload / Upload Ulang Bukti Pembayaran</h2>
-
-                        @if(!empty($kontak?->bankAccountsList()) || !empty($kontak?->qris_image_path))
-                            <div class="mb-3">
-                                @include('customer.partials.payment-card', [
-                                    'kontak' => $kontak,
-                                    'targetAmount' => $order->remaining_amount,
-                                ])
-                            </div>
-                        @endif
-
-                        <form method="POST" action="{{ route('customer.orders.proof.store', $order) }}" enctype="multipart/form-data" class="d-flex flex-column gap-3">
-                            @csrf
-                            <div>
-                                <label for="payment_method" class="form-label small fw-semibold">Metode Pembayaran *</label>
-                                <select id="payment_method" name="payment_method" class="form-select" required>
-                                    <option value="transfer" @selected(old('payment_method') === 'transfer')>Transfer Bank</option>
-                                    <option value="qris" @selected(old('payment_method') === 'qris')>QRIS</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <span class="form-label small fw-semibold d-block">Nominal Pembayaran (Lunas)</span>
-                                <div class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-danger" style="height: 38px;">
-                                    Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}
+                        @if($hasPendingProof)
+                            <h2 class="h6 fw-bold mb-3 pb-2 border-bottom">Bukti Pembayaran Menunggu Verifikasi</h2>
+                            <div class="alert alert-warning mb-0 d-flex align-items-start gap-2 rounded-3">
+                                <i class="bi bi-hourglass-split fs-5 mt-1"></i>
+                                <div class="small">
+                                    Bukti pembayaran Anda sedang dalam proses pemeriksaan oleh admin Oscar Multimedia. Anda dapat mengunggah bukti ulang jika bukti sebelumnya ditolak.
                                 </div>
                             </div>
+                        @else
+                            <h2 class="h6 fw-bold mb-3 pb-2 border-bottom">Upload / Upload Ulang Bukti Pembayaran</h2>
 
-                            <div>
-                                <label for="proof_image" class="form-label small fw-semibold">Foto Bukti Pembayaran (maks. 2 MB) *</label>
-                                <input type="file" id="proof_image" name="proof_image" accept=".jpg,.jpeg,.png,.webp" class="form-control" required>
-                            </div>
+                            @if(!empty($kontak?->bankAccountsList()) || !empty($kontak?->qris_image_path))
+                                <div class="mb-3">
+                                    @include('customer.partials.payment-card', [
+                                        'kontak' => $kontak,
+                                        'targetAmount' => $order->remaining_amount,
+                                    ])
+                                </div>
+                            @endif
 
-                            <div>
-                                <label for="payment_notes" class="form-label small fw-semibold">Catatan (Opsional)</label>
-                                <input type="text" id="payment_notes" name="payment_notes" maxlength="255" value="{{ old('payment_notes') }}" class="form-control" placeholder="Contoh: Pelunasan sisa tagihan">
-                            </div>
+                            <form method="POST" action="{{ route('customer.orders.proof.store', $order) }}" enctype="multipart/form-data" class="d-flex flex-column gap-3">
+                                @csrf
+                                <div>
+                                    <label for="payment_method" class="form-label small fw-semibold">Metode Pembayaran *</label>
+                                    <select id="payment_method" name="payment_method" class="form-select" required>
+                                        <option value="transfer" @selected(old('payment_method') === 'transfer')>Transfer Bank</option>
+                                        <option value="qris" @selected(old('payment_method') === 'qris')>QRIS</option>
+                                    </select>
+                                </div>
 
-                            <button type="submit" class="btn fw-bold py-2 rounded-3" style="background-color: #e8b535; color: #1e1b16;">
-                                <i class="bi bi-cloud-arrow-up me-1"></i>Kirim Bukti Pembayaran
-                            </button>
-                        </form>
+                                <div>
+                                    <span class="form-label small fw-semibold d-block">Nominal Pembayaran (Lunas)</span>
+                                    <div class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-danger" style="height: 38px;">
+                                        Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label for="proof_image" class="form-label small fw-semibold">Foto Bukti Pembayaran (maks. 2 MB) *</label>
+                                    <input type="file" id="proof_image" name="proof_image" accept=".jpg,.jpeg,.png,.webp" class="form-control" required>
+                                </div>
+
+                                <div>
+                                    <label for="payment_notes" class="form-label small fw-semibold">Catatan (Opsional)</label>
+                                    <input type="text" id="payment_notes" name="payment_notes" maxlength="255" value="{{ old('payment_notes') }}" class="form-control" placeholder="Contoh Pelunasan sisa tagihan">
+                                </div>
+
+                                <button type="submit" class="btn fw-bold py-2 rounded-3" style="background-color: #e8b535; color: #1e1b16;">
+                                    <i class="bi bi-cloud-arrow-up me-1"></i>Kirim Bukti Pembayaran
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
             @endif

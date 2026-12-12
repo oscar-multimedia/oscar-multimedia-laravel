@@ -123,10 +123,12 @@
                                         <div class="hero-media-wrapper d-flex align-items-center justify-content-center h-100">
                                             <a href="{{ route('detail', $product->id) }}" class="d-flex align-items-center justify-content-center text-decoration-none w-100 h-100">
                                                 <img src="{{ $mainImageUrl }}" 
-                                                     srcset="{{ cloudinary_url($product->foto, 'f_webp,q_auto,w_600,c_limit') }} 600w,
-                                                             {{ cloudinary_url($product->foto, 'f_webp,q_auto,w_1000,c_limit') }} 1000w,
-                                                             {{ cloudinary_url($product->foto, 'f_webp,q_auto,w_1400,c_limit') }} 1400w"
-                                                     sizes="(max-width: 768px) 100vw, 1200px"
+                                                     @if(!empty($product->foto))
+                                                         srcset="{{ cloudinary_url($product->foto, 'f_webp,q_auto,w_600,c_limit') }} 600w,
+                                                                 {{ cloudinary_url($product->foto, 'f_webp,q_auto,w_1000,c_limit') }} 1000w,
+                                                                 {{ cloudinary_url($product->foto, 'f_webp,q_auto,w_1400,c_limit') }} 1400w"
+                                                         sizes="(max-width: 768px) 100vw, 1200px"
+                                                     @endif
                                                      alt="{{ $product->nama_produk ?? 'Banner Oscar Multimedia' }}" 
                                                      class="carousel-img"
                                                      @if($loop->first) fetchpriority="high" @else loading="lazy" decoding="async" @endif>

@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Opsi Produk: ' . $produk->nama_produk)
+@section('title', 'Opsi Produk ' . $produk->nama_produk)
 
 @section('content')
     <x-admin.page-header
-        :title="'Opsi Order: ' . $produk->nama_produk"
+        :title="'Opsi Order ' . $produk->nama_produk"
         subtitle="Atur pilihan varian (bahan, ukuran, laminasi, cutting) dan apakah produk membutuhkan upload desain di modal order"
         :backUrl="route('admin.produk.index')" />
 
@@ -59,7 +59,7 @@
                         <i class="bi bi-sliders me-1" style="color: var(--admin-gold-text);"></i>Grup Pilihan Produk
                     </h2>
                     <div class="small" style="color: var(--admin-muted);">
-                        Harga dasar item saat ini: <strong class="tabular-nums">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong>. Tambahan harga pada opsi akan dijumlahkan otomatis.
+                        Harga dasar item saat ini <strong class="tabular-nums">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong>. Tambahan harga pada opsi akan dijumlahkan otomatis.
                     </div>
                 </div>
                 <button type="button" id="addGroupBtn" class="btn-admin-secondary btn-admin-sm">
@@ -190,7 +190,7 @@
                     <div class="col-12 col-md-5">
                         <label class="form-label small fw-medium mb-1">Nama Grup Opsi *</label>
                         <input type="text" class="admin-input w-100 js-group-name" minlength="2" maxlength="100" required
-                               placeholder="Contoh: Bahan / Ukuran Bingkai / Laminasi" value="${escapeAttr(group.name || '')}">
+                               placeholder="Contoh Bahan / Ukuran Bingkai / Laminasi" value="${escapeAttr(group.name || '')}">
                     </div>
                     <div class="col-6 col-md-4 d-flex align-items-end pt-md-4">
                         <div class="form-check">

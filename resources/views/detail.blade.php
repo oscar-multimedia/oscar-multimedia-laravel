@@ -7,7 +7,8 @@
         ? cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_600,c_limit') 
         : asset('images/default.png');
 
-    $canOrderOnline = $produk->is_active && $produk->harga > 0 && ($produk->isService() || $produk->stock > 0);
+    $hasFixedPrice = ($produk->kategori?->nama_kategori ?? '') != 'Desain Logo' && !empty($produk->harga) && $produk->harga > 0;
+    $canOrderOnline = $produk->is_active && $hasFixedPrice && ($produk->isService() || $produk->stock > 0);
     $maxOrderQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
     $initialDesignMode = old('design_mode', auth()->check() ? 'file' : 'link');
 
@@ -518,10 +519,12 @@
             <div class="col-12 col-lg-5">
                 <div class="product-image-showcase">
                     <img src="{{ $detailImageUrl }}" 
-                         srcset="{{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_380,c_limit') }} 380w,
-                                 {{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_600,c_limit') }} 600w,
-                                 {{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_850,c_limit') }} 850w"
-                         sizes="(max-width: 576px) 380px, (max-width: 991px) 600px, 850px"
+                         @if(!empty($produk->foto))
+                             srcset="{{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_380,c_limit') }} 380w,
+                                     {{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_600,c_limit') }} 600w,
+                                     {{ cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_850,c_limit') }} 850w"
+                             sizes="(max-width: 576px) 380px, (max-width: 991px) 600px, 850px"
+                         @endif
                          class="product-hero-img" 
                          alt="{{ $produk->nama_produk }}" 
                          width="600"
@@ -547,7 +550,7 @@
 
                 {{-- Harga Produk --}}
                 <div class="mb-4">
-                    @if (($produk->kategori?->nama_kategori ?? '') != "Desain Logo" && !empty($produk->harga) && $produk->harga > 0)
+                    @if ($hasFixedPrice)
                         <div class="d-flex align-items-baseline gap-2 flex-wrap">
                             <span class="product-price">Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>
                             <span class="text-muted small">/ pcs / item</span>

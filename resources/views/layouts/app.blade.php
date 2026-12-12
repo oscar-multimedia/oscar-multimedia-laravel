@@ -370,7 +370,7 @@
                         target.value = cleaned;
                     }
                     if (cleaned.length > 0 && (cleaned.length < 8 || cleaned.length > 15)) {
-                        target.setCustomValidity('No. WhatsApp / HP harus berupa angka saja (8–15 digit).');
+                        target.setCustomValidity('No. WhatsApp / HP harus berupa angka saja (8-15 digit).');
                     } else {
                         target.setCustomValidity('');
                     }

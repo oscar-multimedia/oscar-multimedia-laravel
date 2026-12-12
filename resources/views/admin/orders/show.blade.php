@@ -489,7 +489,7 @@
                            data-digits-only
                            maxlength="15"
                            placeholder="Contoh: 081234567890 (hanya angka)">
-                    <div class="form-text" style="font-size: 0.74rem; color: var(--admin-muted);">Kosongkan jika tidak ada. Hanya angka 8–15 digit.</div>
+                    <div class="form-text" style="font-size: 0.74rem; color: var(--admin-muted);">Kosongkan jika tidak ada. Hanya angka 8-15 digit.</div>
                     @if(old('_customer_edit'))
                         @error('customer_phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     @endif

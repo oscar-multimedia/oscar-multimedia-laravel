@@ -11,10 +11,9 @@
             min-height: 100vh;
             min-height: 100dvh;
             display: flex;
-            align-items: center;
             justify-content: center;
             background: linear-gradient(180deg, #faf7f2 0%, #f1ede4 100%);
-            padding: 1.25rem;
+            padding: 24px 16px;
         }
         .auth-link-gold {
             color: #9a6b06;
@@ -70,6 +69,7 @@
         .login-card {
             width: 100%;
             max-width: 460px;
+            margin: auto;
             border: 1px solid #e2d9cb;
             border-radius: 16px;
             box-shadow: 0 12px 32px rgba(30, 27, 22, 0.08);

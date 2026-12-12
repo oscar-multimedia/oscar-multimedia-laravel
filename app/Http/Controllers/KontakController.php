@@ -74,8 +74,8 @@ class KontakController extends Controller
         $request->validate([
             'alamat' => 'required|string|max:1000',
             'email' => 'required|email|max:255',
-            'maps_link' => 'nullable|url|max:500',
-            'whatsapp_link' => 'nullable|url|max:500',
+            'maps_link' => 'nullable|url:http,https|max:500',
+            'whatsapp_link' => 'nullable|url:http,https|max:500',
             'bank_name' => 'nullable|string|max:100',
             'bank_account_number' => 'nullable|string|max:50',
             'bank_account_holder' => 'nullable|string|max:100',

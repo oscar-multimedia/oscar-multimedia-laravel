@@ -55,7 +55,7 @@ class ProdukController extends Controller
             'is_active' => 'nullable|boolean',
             'needs_design' => 'nullable|boolean',
             'deskripsi' => 'nullable|string|max:5000',
-            'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
         ], [
             'nama_produk.required' => 'Nama produk / jasa wajib diisi.',
             'nama_produk.min' => 'Nama produk / jasa minimal 2 karakter.',
@@ -74,7 +74,7 @@ class ProdukController extends Controller
             'min_stock.integer' => 'Stok minimum harus berupa angka bulat.',
             'min_stock.min' => 'Stok minimum tidak boleh bernilai negatif.',
             'foto.image' => 'File foto harus berupa gambar.',
-            'foto.max' => 'Ukuran foto maksimal adalah 5MB.',
+            'foto.max' => 'Ukuran foto maksimal adalah 4MB.',
             'foto.mimes' => 'Format foto harus jpeg, png, jpg, atau webp.',
         ]);
 
@@ -125,7 +125,7 @@ class ProdukController extends Controller
             'is_active' => 'nullable|boolean',
             'needs_design' => 'nullable|boolean',
             'deskripsi' => 'nullable|string|max:5000',
-            'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
         ], [
             'nama_produk.required' => 'Nama produk / jasa wajib diisi.',
             'nama_produk.min' => 'Nama produk / jasa minimal 2 karakter.',
@@ -144,7 +144,7 @@ class ProdukController extends Controller
             'min_stock.integer' => 'Stok minimum harus berupa angka bulat.',
             'min_stock.min' => 'Stok minimum tidak boleh bernilai negatif.',
             'foto.image' => 'File foto harus berupa gambar.',
-            'foto.max' => 'Ukuran foto maksimal adalah 5MB.',
+            'foto.max' => 'Ukuran foto maksimal adalah 4MB.',
             'foto.mimes' => 'Format foto harus jpeg, png, jpg, atau webp.',
         ]);
 
@@ -225,6 +225,7 @@ class ProdukController extends Controller
 
         // Ambil produk terkait dari kategori yang sama, jika kurang ambil produk terbaru lainnya
         $relatedProducts = Produk::with('kategori')
+            ->where('is_active', true)
             ->where('kategori_id', $produk->kategori_id)
             ->where('id', '!=', $produk->id)
             ->latest()
@@ -234,6 +235,7 @@ class ProdukController extends Controller
         if ($relatedProducts->count() < 4) {
             $excludeIds = $relatedProducts->pluck('id')->push($produk->id)->all();
             $additionalProducts = Produk::with('kategori')
+                ->where('is_active', true)
                 ->whereNotIn('id', $excludeIds)
                 ->latest()
                 ->take(4 - $relatedProducts->count())

@@ -47,7 +47,7 @@ class CustomerCartController extends Controller
             'options' => 'nullable|array',
             'design_mode' => 'nullable|in:file,link,none',
             'design_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:4096',
-            'design_link' => 'nullable|url|max:500',
+            'design_link' => 'nullable|url:http,https|max:500',
             'action' => 'nullable|in:add_to_cart,buy_now',
         ], [
             'produk_id.required' => 'Produk wajib dipilih.',
@@ -90,6 +90,13 @@ class CustomerCartController extends Controller
             : null;
 
         $projectedRowQty = $mergedKey !== null ? ($cart[$mergedKey]['quantity'] + $qty) : $qty;
+        if ($projectedRowQty > 10000) {
+            $this->deleteFileSafely($designFilePath);
+
+            return back()->withInput()->withErrors([
+                'quantity' => 'Total jumlah item ini di keranjang maksimal 10.000.',
+            ]);
+        }
         if ($produk->isProduct() && $produk->stock < $projectedRowQty) {
             $this->deleteFileSafely($designFilePath);
 
@@ -189,7 +196,7 @@ class CustomerCartController extends Controller
             'options' => 'nullable|array',
             'design_mode' => 'nullable|in:file,link,keep,none',
             'design_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:4096',
-            'design_link' => 'nullable|url|max:500',
+            'design_link' => 'nullable|url:http,https|max:500',
             'remove_design_file' => 'nullable|boolean',
         ], [
             'quantity.required' => 'Jumlah item wajib diisi.',
@@ -254,7 +261,16 @@ class CustomerCartController extends Controller
 
         if ($mergedKey !== null) {
             $combinedQty = $cart[$mergedKey]['quantity'] + $qty;
+            if ($combinedQty > 10000) {
+                $this->deleteFileSafely($newFilePath !== $oldFilePath ? $newFilePath : null);
+
+                return back()->withInput()->withErrors([
+                    'quantity' => 'Total jumlah item ini di keranjang maksimal 10.000.',
+                ]);
+            }
             if ($produk->isProduct() && $produk->stock < $combinedQty) {
+                $this->deleteFileSafely($newFilePath !== $oldFilePath ? $newFilePath : null);
+
                 return back()->withInput()->withErrors([
                     'quantity' => "Stok untuk {$produk->nama_produk} hanya tersisa {$produk->stock} (gabungan dengan item identik di keranjang melebihi stok).",
                 ]);

@@ -31,7 +31,16 @@ class AppServiceProvider extends ServiceProvider
         
         // Fix for local Windows SSL error when uploading to Cloudinary
         if (file_exists(base_path('cacert.pem'))) {
-            putenv('CURL_CA_BUNDLE=' . base_path('cacert.pem'));
+            $cacertPath = base_path('cacert.pem');
+            putenv('CURL_CA_BUNDLE=' . $cacertPath);
+            @ini_set('curl.cainfo', $cacertPath);
+            @ini_set('openssl.cafile', $cacertPath);
+
+            if (class_exists(\Cloudinary\Cloudinary::class) && class_exists(\GuzzleHttp\Client::class)) {
+                \Cloudinary\Cloudinary::setDefaultHttpClient(
+                    new \GuzzleHttp\Client(['verify' => $cacertPath])
+                );
+            }
         }
 
         // Enforce HTTPS for routes, assets, and URLs when running in production or behind HTTPS proxy

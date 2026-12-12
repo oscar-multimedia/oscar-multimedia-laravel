@@ -22,7 +22,7 @@
 
     @if($errors->any())
         <div class="alert alert-danger rounded-3 mb-4">
-            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle-fill me-1"></i>Mohon periksa data checkout Anda:</div>
+            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle-fill me-1"></i>Mohon periksa data checkout Anda</div>
             <ul class="mb-0 small">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -70,7 +70,7 @@
                                 <label class="form-label small fw-semibold">Layanan Pengambilan *</label>
                                 <div class="row g-2">
                                     <div class="col-6">
-                                        <label class="border rounded-3 p-3 w-100 d-flex align-items-center gap-2 bg-light-subtle" style="cursor: pointer;">
+                                        <label class="border rounded-3 p-3 w-100 h-100 d-flex align-items-center gap-2 bg-light-subtle" style="cursor: pointer;">
                                             <input type="radio" name="delivery_method" value="pickup" class="form-check-input mt-0"
                                                    @checked(old('delivery_method', 'pickup') === 'pickup')>
                                             <span>
@@ -80,7 +80,7 @@
                                         </label>
                                     </div>
                                     <div class="col-6">
-                                        <label class="border rounded-3 p-3 w-100 d-flex align-items-center gap-2 bg-light-subtle" style="cursor: pointer;">
+                                        <label class="border rounded-3 p-3 w-100 h-100 d-flex align-items-center gap-2 bg-light-subtle" style="cursor: pointer;">
                                             <input type="radio" name="delivery_method" value="delivery" class="form-check-input mt-0"
                                                    @checked(old('delivery_method') === 'delivery')>
                                             <span>
@@ -162,7 +162,7 @@
                                     <input type="text" id="payment_notes" name="payment_notes" maxlength="255"
                                            value="{{ old('payment_notes') }}"
                                            class="form-control @error('payment_notes') is-invalid @enderror"
-                                           placeholder="Contoh: Transfer dari BCA a.n. Budi">
+                                           placeholder="Contoh Transfer dari BCA a.n. Budi">
                                 </div>
                             </div>
                         </div>
@@ -244,13 +244,21 @@
     (function () {
         const deliveryRadios = document.querySelectorAll('input[name="delivery_method"]');
         const shippingWrap = document.getElementById('shippingAddressWrap');
+        const shippingInput = document.getElementById('shipping_address');
+        function syncDeliveryField() {
+            const selected = document.querySelector('input[name="delivery_method"]:checked');
+            const isDelivery = Boolean(selected && selected.value === 'delivery');
+            if (shippingWrap) {
+                shippingWrap.classList.toggle('d-none', !isDelivery);
+            }
+            if (shippingInput) {
+                shippingInput.required = isDelivery;
+            }
+        }
         deliveryRadios.forEach((radio) => {
-            radio.addEventListener('change', function () {
-                if (shippingWrap) {
-                    shippingWrap.classList.toggle('d-none', radio.value !== 'delivery');
-                }
-            });
+            radio.addEventListener('change', syncDeliveryField);
         });
+        syncDeliveryField();
     })();
 </script>
 @endpush

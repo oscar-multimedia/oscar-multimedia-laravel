@@ -112,7 +112,7 @@
                 if (target.value !== cleaned) target.value = cleaned;
                 target.setCustomValidity(
                     cleaned.length > 0 && (cleaned.length < 8 || cleaned.length > 15)
-                        ? 'No. WhatsApp / HP harus berupa angka saja (8–15 digit).'
+                        ? 'No. WhatsApp / HP harus berupa angka saja (8-15 digit).'
                         : ''
                 );
             }

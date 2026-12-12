@@ -36,9 +36,9 @@ class AdminOrderService
 
             foreach ($items as $row) {
                 $qty = (int) ($row['quantity'] ?? 1);
-                if ($qty < 1) {
+                if ($qty < 1 || $qty > 10000) {
                     throw ValidationException::withMessages([
-                        'items' => 'Jumlah item minimal 1.',
+                        'items' => 'Jumlah per item harus antara 1 sampai 10.000.',
                     ]);
                 }
 
@@ -77,7 +77,17 @@ class AdminOrderService
                         : $produk->harga;
                 }
 
+                if ($unitPrice > 2000000000) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Harga satuan item melebihi batas maksimum transaksi.',
+                    ]);
+                }
                 $lineSubtotal = $unitPrice * $qty;
+                if ($lineSubtotal > 2000000000 || ($subtotal + $lineSubtotal) > 2000000000) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Total nominal pesanan melebihi batas maksimum transaksi.',
+                    ]);
+                }
                 $subtotal += $lineSubtotal;
 
                 $preparedItems[] = [
@@ -95,6 +105,11 @@ class AdminOrderService
             $discount = max(0, (int) ($payload['discount'] ?? 0));
             $shippingCost = $deliveryMethod === 'delivery' ? max(0, (int) ($payload['shipping_cost'] ?? 0)) : 0;
             $total = max(0, $subtotal - $discount + $shippingCost);
+            if ($total > 2000000000) {
+                throw ValidationException::withMessages([
+                    'items' => 'Total tagihan pesanan melebihi batas maksimum transaksi.',
+                ]);
+            }
 
             $initialPaid = max(0, (int) ($payload['initial_payment_amount'] ?? 0));
             if ($initialPaid > $total) {
@@ -254,6 +269,18 @@ class AdminOrderService
                 'rejection_reason' => null,
             ]);
 
+            if ($lockedOrder->fresh()->remaining_amount <= 0) {
+                $lockedOrder->paymentProofs()
+                    ->where('status', 'pending')
+                    ->where('id', '!=', $lockedProof->id)
+                    ->update([
+                        'status' => 'rejected',
+                        'verified_by' => $admin->id,
+                        'verified_at' => now(),
+                        'rejection_reason' => 'Pesanan sudah lunas oleh bukti pembayaran lain',
+                    ]);
+            }
+
             return $payment;
         });
     }
@@ -329,12 +356,6 @@ class AdminOrderService
 
     public function updateStatus(Order $order, string $targetStatus): Order
     {
-        if ($order->status === 'cancelled') {
-            throw ValidationException::withMessages([
-                'status' => 'Pesanan yang sudah dibatalkan tidak dapat diubah statusnya.',
-            ]);
-        }
-
         $validStatuses = ['new', 'in_progress', 'ready', 'completed'];
         if (!in_array($targetStatus, $validStatuses, true)) {
             throw ValidationException::withMessages([
@@ -342,38 +363,48 @@ class AdminOrderService
             ]);
         }
 
-        if ($targetStatus === 'completed' && $order->payment_status !== 'paid') {
-            throw ValidationException::withMessages([
-                'status' => 'Pesanan belum lunas. Catat pelunasan terlebih dahulu sebelum menyelesaikan pesanan.',
-            ]);
-        }
+        return DB::transaction(function () use ($order, $targetStatus) {
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
 
-        if ($order->status === $targetStatus) {
-            return $order->fresh();
-        }
+            if ($lockedOrder->status === 'cancelled') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan yang sudah dibatalkan tidak dapat diubah statusnya.',
+                ]);
+            }
 
-        $updates = ['status' => $targetStatus];
-        if ($targetStatus === 'completed') {
-            $updates['completed_at'] = now();
-        } elseif ($order->status === 'completed') {
-            $updates['completed_at'] = null;
-        }
+            if ($targetStatus === 'completed' && $lockedOrder->payment_status !== 'paid') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan belum lunas. Catat pelunasan terlebih dahulu sebelum menyelesaikan pesanan.',
+                ]);
+            }
 
-        $order->update($updates);
+            if ($lockedOrder->status === $targetStatus) {
+                return $lockedOrder->fresh();
+            }
 
-        return $order->fresh();
+            $updates = ['status' => $targetStatus];
+            if ($targetStatus === 'completed') {
+                $updates['completed_at'] = now();
+            } elseif ($lockedOrder->status === 'completed') {
+                $updates['completed_at'] = null;
+            }
+
+            $lockedOrder->update($updates);
+
+            return $lockedOrder->fresh();
+        });
     }
 
     public function cancelOrder(Order $order, User $admin, string $reason): Order
     {
-        if (!in_array($order->status, ['new', 'in_progress', 'ready'], true)) {
-            throw ValidationException::withMessages([
-                'status' => 'Pesanan dengan status saat ini tidak dapat dibatalkan.',
-            ]);
-        }
-
         return DB::transaction(function () use ($order, $admin, $reason) {
             $lockedOrder = Order::with('items')->where('id', $order->id)->lockForUpdate()->firstOrFail();
+
+            if (!in_array($lockedOrder->status, ['new', 'in_progress', 'ready'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pesanan dengan status saat ini tidak dapat dibatalkan.',
+                ]);
+            }
 
             if ($lockedOrder->hasDeductedStock()) {
                 foreach ($lockedOrder->items as $item) {

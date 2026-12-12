@@ -40,19 +40,19 @@ class HomeController extends Controller
         // 3. Section Digital Printing dengan caching
         $digitalPrintingProducts = $printingId 
             ? Cache::remember('home_printing_' . $printingId, 1800, fn() => 
-                Produk::with('kategori')->where('kategori_id', $printingId)->latest()->take(24)->get()
+                Produk::with('kategori')->where('is_active', true)->where('kategori_id', $printingId)->latest()->take(24)->get()
               ) 
             : collect();
 
         // 4. Highlighted Products dengan caching
         $highlightedProducts = Cache::remember('home_highlighted', 1800, fn() => 
-            Produk::with('kategori')->latest()->take(4)->get()
+            Produk::with('kategori')->where('is_active', true)->latest()->take(4)->get()
         );
         $highlightProduct    = $highlightedProducts->first();
 
         // 5. Carousel Banner Products dengan caching
         $recentProducts = Cache::remember('home_recent_photos', 1800, fn() => 
-            Produk::with('kategori')->whereNotNull('foto')->latest()->take(6)->get()
+            Produk::with('kategori')->where('is_active', true)->whereNotNull('foto')->latest()->take(6)->get()
         );
 
         $carouselProducts = $recentProducts->isNotEmpty() ? $recentProducts : $highlightedProducts;
@@ -60,7 +60,7 @@ class HomeController extends Controller
         // 6. Section Desain dengan caching
         $desainProducts = $desainId 
             ? Cache::remember('home_desain_' . $desainId, 1800, fn() => 
-                Produk::with('kategori')->where('kategori_id', $desainId)->latest()->take(16)->get()
+                Produk::with('kategori')->where('is_active', true)->where('kategori_id', $desainId)->latest()->take(16)->get()
               ) 
             : collect();
 

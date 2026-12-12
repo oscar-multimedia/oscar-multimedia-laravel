@@ -24,10 +24,17 @@ class CustomerOrderService
 
         $validGroupIds = $produk->optionGroups->pluck('id')->all();
         foreach ($rawSelections as $groupKey => $val) {
-            if ($val !== null && $val !== '' && !in_array((int) $groupKey, $validGroupIds, true)) {
-                throw ValidationException::withMessages([
-                    'options' => 'Opsi yang dipilih tidak sesuai dengan produk ini.',
-                ]);
+            if ($val !== null && $val !== '') {
+                if (!is_scalar($val)) {
+                    throw ValidationException::withMessages([
+                        'options.' . $groupKey => 'Format pilihan opsi tidak valid.',
+                    ]);
+                }
+                if (!in_array((int) $groupKey, $validGroupIds, true)) {
+                    throw ValidationException::withMessages([
+                        'options' => 'Opsi yang dipilih tidak sesuai dengan produk ini.',
+                    ]);
+                }
             }
         }
 
@@ -45,6 +52,12 @@ class CustomerOrderService
                     ]);
                 }
                 continue;
+            }
+
+            if (!is_scalar($rawValue) || filter_var($rawValue, FILTER_VALIDATE_INT) === false) {
+                throw ValidationException::withMessages([
+                    'options.' . $group->id => "Pilihan untuk {$group->name} tidak valid.",
+                ]);
             }
 
             $value = $group->values->firstWhere('id', (int) $rawValue);
@@ -180,7 +193,8 @@ class CustomerOrderService
 
         return DB::transaction(function () use ($customer, $cartItems, $payload) {
             $productIds = collect($cartItems)->pluck('produk_id')->filter()->unique()->values()->all();
-            $products = Produk::with('optionGroups.values')->whereIn('id', $productIds)->get()->keyBy('id');
+            $products = Produk::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $products->load('optionGroups.values');
 
             $subtotal = 0;
             $preparedItems = [];
@@ -188,9 +202,9 @@ class CustomerOrderService
 
             foreach ($cartItems as $row) {
                 $qty = (int) ($row['quantity'] ?? 1);
-                if ($qty < 1) {
+                if ($qty < 1 || $qty > 10000) {
                     throw ValidationException::withMessages([
-                        'cart' => 'Jumlah item minimal 1.',
+                        'cart' => 'Jumlah per item harus antara 1 sampai 10.000.',
                     ]);
                 }
 
@@ -212,7 +226,17 @@ class CustomerOrderService
 
                 $resolvedOptions = $this->resolveSelectedOptions($produk, $row['selected_option_ids'] ?? []);
                 $unitPrice = (int) $produk->harga + $resolvedOptions['price_delta'];
+                if ($unitPrice > 2000000000) {
+                    throw ValidationException::withMessages([
+                        'cart' => 'Harga satuan item melebihi batas maksimum transaksi.',
+                    ]);
+                }
                 $lineSubtotal = $unitPrice * $qty;
+                if ($lineSubtotal > 2000000000 || ($subtotal + $lineSubtotal) > 2000000000) {
+                    throw ValidationException::withMessages([
+                        'cart' => 'Total nominal pesanan melebihi batas maksimum transaksi.',
+                    ]);
+                }
                 $subtotal += $lineSubtotal;
 
                 $preparedItems[] = [
@@ -289,6 +313,12 @@ class CustomerOrderService
             if ($lockedOrder->remaining_amount <= 0) {
                 throw ValidationException::withMessages([
                     'proof_image' => 'Tagihan pesanan ini sudah lunas.',
+                ]);
+            }
+
+            if ($lockedOrder->paymentProofs()->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages([
+                    'proof_image' => 'Bukti pembayaran sebelumnya masih menunggu verifikasi admin.',
                 ]);
             }
 

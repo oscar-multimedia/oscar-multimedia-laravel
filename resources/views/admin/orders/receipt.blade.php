@@ -443,7 +443,7 @@
                         <div class="brand-sub">{{ $storeSlogan }}</div>
                         @if($kontak && ($kontak->alamat || $kontak->email))
                             <div class="brand-sub">
-                                {{ $kontak->alamat }}{{ $kontak->alamat && $kontak->email ? ' • ' : '' }}{{ $kontak->email }}
+                                {{ $kontak->alamat }}{{ $kontak->alamat && $kontak->email ? ' | ' : '' }}{{ $kontak->email }}
                             </div>
                         @endif
                     </div>
