@@ -22,6 +22,7 @@
 
     {{-- CSS Framework: Bootstrap 5 (Lokal / Self-hosted, Synchronous to eliminate CLS) --}}
     <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/custom-select.css') }}">
 
     {{-- Bootstrap Icons (Lokal / Self-hosted w/ font-display: swap) --}}
     <link rel="preload" href="{{ asset('fonts/bootstrap-icons.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -101,6 +102,7 @@
     @include('layouts.footer')
 
     <script src="{{ asset('js/bootstrap.bundle.min.js') }}" defer></script>
+    <script src="{{ asset('js/custom-select.js') }}"></script>
     <script>
         document.addEventListener('input', function (e) {
             const target = e.target;

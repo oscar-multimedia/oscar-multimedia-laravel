@@ -582,6 +582,8 @@ test('cart validates required or foreign options and computes authoritative pric
 
     $this->actingAs($customer)->get(route('customer.checkout'))
         ->assertStatus(200)
+        ->assertSee('custom-select.css', false)
+        ->assertSee('custom-select.js', false)
         ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)')
         ->assertSee('Rp 56.000');
 

@@ -172,6 +172,7 @@
                 }
                 if (methodSelect && method) {
                     methodSelect.value = method;
+                    methodSelect.dispatchEvent(new Event('admin:sync-select'));
                 }
                 if (notesInput && suggestedNote && notesInput.value.trim() === '') {
                     notesInput.value = suggestedNote;
