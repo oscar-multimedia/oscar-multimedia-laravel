@@ -7,19 +7,22 @@
         ? cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_600,c_limit') 
         : asset('images/default.png');
 
+    $canOrderOnline = $produk->is_active && $produk->harga > 0 && ($produk->isService() || $produk->stock > 0);
+    $maxOrderQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
+    $initialDesignMode = old('design_mode', auth()->check() ? 'file' : 'link');
+
     $kontakSite = \App\Models\Kontak::first();
     $waUrl = 'https://wa.me/628112890087';
     if ($kontakSite && !empty($kontakSite->whatsapp_link)) {
         $waUrl = $kontakSite->whatsapp_link;
     }
-    $orderText = 'Halo Oscar Multimedia, saya tertarik dan ingin memesan produk: *' . $produk->nama_produk . '* (' . ($produk->kategori?->nama_kategori ?? 'Umum') . '). Boleh minta info detail dan prosedurnya?';
+    $waMessage = $canOrderOnline
+        ? 'Halo Oscar Multimedia, saya ingin konsultasi terkait produk *' . $produk->nama_produk . '* (' . ($produk->kategori?->nama_kategori ?? 'Umum') . '). Bisa bantu rekomendasikan bahan, ukuran, atau proses pemesanannya?'
+        : 'Halo Oscar Multimedia, saya ingin menanyakan ketersediaan, estimasi harga, dan pemesanan *' . $produk->nama_produk . '* (' . ($produk->kategori?->nama_kategori ?? 'Umum') . ').';
     $separator = str_contains($waUrl, '?') ? '&' : '?';
-    $finalWaLink = $waUrl . $separator . 'text=' . urlencode($orderText);
+    $finalWaLink = $waUrl . $separator . 'text=' . urlencode($waMessage);
 
     $deskripsiItems = preg_split('/\r\n|\r|\n/', (string)$produk->deskripsi);
-    $canOrderOnline = $produk->is_active && $produk->harga > 0 && ($produk->isService() || $produk->stock > 0);
-    $maxOrderQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
-    $initialDesignMode = old('design_mode', auth()->check() ? 'file' : 'link');
 @endphp
 
 @push('preload')
@@ -30,44 +33,6 @@
 
 @section('content')
 <style>
-    /* === Breadcrumb Navigation === */
-    .breadcrumb-wrapper {
-        margin-top: 0.5rem;
-        margin-bottom: 1.5rem;
-    }
-    .custom-breadcrumb {
-        background-color: #ffffff;
-        border: 1px solid rgba(0, 0, 0, 0.06);
-        border-radius: 50px;
-        padding: 0.5rem 1.25rem;
-        display: inline-flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.35rem;
-        font-size: 0.88rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
-    }
-    .custom-breadcrumb a {
-        color: #64748b;
-        text-decoration: none;
-        transition: color 0.15s ease;
-    }
-    .custom-breadcrumb a:hover {
-        color: #c4951d;
-    }
-    .custom-breadcrumb .divider {
-        color: #cbd5e1;
-        font-size: 0.8rem;
-    }
-    .custom-breadcrumb .active-item {
-        color: #1e293b;
-        font-weight: 600;
-        max-width: 240px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
     /* === Hero Product Detail Card === */
     .product-detail-card {
         background-color: #ffffff;
@@ -235,20 +200,47 @@
         transform: translateY(0);
     }
 
-    .btn-back-catalog {
+    .btn-consult-whatsapp {
         background-color: #ffffff;
-        color: #475569 !important;
-        border: 1px solid #cbd5e1;
+        color: #16843f !important;
+        border: 1.5px solid #1ea952;
         font-weight: 600;
         font-size: 0.95rem;
-        padding: 0.8rem 1.35rem;
+        padding: 0.8rem 1.4rem;
         border-radius: 12px;
         transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         text-decoration: none;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.65rem;
+        gap: 0.6rem;
+    }
+    .btn-consult-whatsapp:hover {
+        background-color: #effdf4;
+        border-color: #16843f;
+        color: #116631 !important;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(30, 169, 82, 0.16);
+    }
+    .btn-consult-whatsapp:active {
+        transform: translateY(0);
+    }
+
+    .btn-back-catalog {
+        background-color: #ffffff;
+        color: #475569 !important;
+        border: 1px solid #cbd5e1;
+        font-weight: 600;
+        font-size: 0.86rem;
+        padding: 0.45rem 1.05rem;
+        border-radius: 50px;
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
     }
     .btn-back-catalog i {
         transition: transform 0.2s ease;
@@ -483,25 +475,14 @@
 </style>
 
 <div class="container py-2 py-md-3">
-    {{-- Breadcrumb Navigation --}}
-    <div class="breadcrumb-wrapper">
-        <nav aria-label="breadcrumb">
-            <div class="custom-breadcrumb">
-                <a href="{{ route('home') }}">
-                    <i class="bi bi-house-door-fill me-1 text-warning"></i>Beranda
-                </a>
-                <span class="divider"><i class="bi bi-chevron-right"></i></span>
-                <a href="{{ route('produk') }}">Katalog Produk</a>
-                @if($produk->kategori)
-                    <span class="divider"><i class="bi bi-chevron-right"></i></span>
-                    <a href="{{ route('produk', ['kategori' => $produk->kategori_id]) }}">
-                        {{ $produk->kategori->nama_kategori }}
-                    </a>
-                @endif
-                <span class="divider"><i class="bi bi-chevron-right"></i></span>
-                <span class="active-item" title="{{ $produk->nama_produk }}">{{ $produk->nama_produk }}</span>
-            </div>
-        </nav>
+    {{-- Tombol Kembali ke Katalog --}}
+    <div class="mt-1 mb-3">
+        <a href="{{ route('produk') }}"
+           class="btn btn-back-catalog"
+           aria-label="Kembali ke halaman katalog produk">
+            <i class="bi bi-arrow-left"></i>
+            <span>Kembali ke Katalog</span>
+        </a>
     </div>
 
     {{-- Flash Notifications --}}
@@ -521,7 +502,7 @@
     @endif
     @if($errors->any())
         <div class="alert alert-danger rounded-3 mb-3" role="alert">
-            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle-fill me-1"></i>Mohon periksa form pesanan Anda:</div>
+            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle-fill me-1"></i>Mohon periksa form pesanan Anda</div>
             <ul class="mb-0 small">
                 @foreach($errors->all() as $err)
                     <li>{{ $err }}</li>
@@ -573,7 +554,7 @@
                         </div>
                         @if($produk->optionGroups->isNotEmpty())
                             <div class="mt-2 d-flex flex-wrap align-items-center gap-1">
-                                <span class="small text-muted me-1">Pilihan tersedia:</span>
+                                <span class="small text-muted me-1">Pilihan tersedia</span>
                                 @foreach($produk->optionGroups as $optGroup)
                                     <span class="badge bg-light text-dark border rounded-pill" style="font-size: 0.72rem;">{{ $optGroup->name }}</span>
                                 @endforeach
@@ -661,23 +642,25 @@
                             <i class="bi bi-bag-plus-fill fs-5"></i>
                             <span>Pesan Online</span>
                         </button>
-                    @endif
 
-                    <a href="{{ $finalWaLink }}" 
-                       target="_blank" 
-                       rel="noopener noreferrer"
-                       class="btn btn-order-whatsapp {{ $canOrderOnline ? '' : 'flex-grow-1' }}"
-                       aria-label="Order produk {{ $produk->nama_produk }} via WhatsApp">
-                       <i class="bi bi-whatsapp fs-5"></i>
-                       <span>Pesan via WhatsApp</span>
-                    </a>
-                    
-                    <a href="{{ route('produk') }}" 
-                       class="btn btn-back-catalog"
-                       aria-label="Kembali ke halaman katalog produk">
-                       <i class="bi bi-arrow-left fs-5"></i>
-                       <span>Katalog</span>
-                    </a>
+                        <a href="{{ $finalWaLink }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-consult-whatsapp"
+                           aria-label="Konsultasi produk {{ $produk->nama_produk }} via WhatsApp">
+                            <i class="bi bi-whatsapp fs-5"></i>
+                            <span>Konsultasi via WhatsApp</span>
+                        </a>
+                    @else
+                        <a href="{{ $finalWaLink }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-order-whatsapp flex-grow-1"
+                           aria-label="Konsultasi produk {{ $produk->nama_produk }} via WhatsApp">
+                            <i class="bi bi-whatsapp fs-5"></i>
+                            <span>Konsultasi via WhatsApp</span>
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>

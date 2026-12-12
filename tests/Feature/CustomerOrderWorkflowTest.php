@@ -498,13 +498,18 @@ test('admin can configure product options and adaptive modal renders according t
     expect($stiker->needs_design)->toBeTrue()
         ->and($stiker->optionGroups)->toHaveCount(2);
 
-    // Detail stiker (needs_design=true) -> modal-xl + panel Upload Desain + grup Bahan & Laminasi
+    // Detail stiker (needs_design=true) -> modal-xl + panel Upload Desain + grup Bahan & Laminasi + desain tombol
     $this->get(route('detail', $stiker))
         ->assertStatus(200)
         ->assertSee('modal-xl', false)
         ->assertSee('Upload Desain')
         ->assertSee('Bahan')
-        ->assertSee('Laminasi');
+        ->assertSee('Laminasi')
+        ->assertSee('Kembali ke Katalog')
+        ->assertSee('Konsultasi via WhatsApp')
+        ->assertSee('btn-consult-whatsapp', false)
+        ->assertDontSee('custom-breadcrumb', false)
+        ->assertDontSee('Pesan via WhatsApp');
 
     // Detail mouse (needs_design=false) -> modal-md tanpa panel Upload Desain
     $this->get(route('detail', $mouse))
