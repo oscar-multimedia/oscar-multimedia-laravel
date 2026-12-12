@@ -494,6 +494,9 @@
                             <tr>
                                 <td>
                                     <div class="fw-semibold">{{ $item->product_name }}</div>
+                                    @if(!empty($item->selected_options))
+                                        <div style="font-size: 0.74rem; color: var(--r-gold-text);">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
+                                    @endif
                                     @if($item->notes)
                                         <div style="font-size: 0.75rem; color: var(--r-muted);">{{ $item->notes }}</div>
                                     @endif
@@ -611,6 +614,9 @@
                 @foreach($order->items as $item)
                     <div class="mb-1">
                         <div class="fw-bold">{{ $item->product_name }}</div>
+                        @if(!empty($item->selected_options))
+                            <div style="font-size: 10.5px;">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
+                        @endif
                         @if($item->notes)
                             <div style="font-size: 10.5px;">{{ $item->notes }}</div>
                         @endif

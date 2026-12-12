@@ -209,7 +209,10 @@ test('customer checkout creates website order without deducting physical stock u
     ])->assertStatus(403);
 
     // Pastikan halaman detail produk, detail order admin (dengan pending proof), dan nota website render bersih
-    $this->actingAs($customerA)->get(route('detail', $flashdisk))->assertStatus(200)->assertSee('Form Order Online');
+    $this->actingAs($customerA)->get(route('detail', $flashdisk))
+        ->assertStatus(200)
+        ->assertSee('orderOnlineModal', false)
+        ->assertSee('Pesan Online');
     $this->actingAs($admin)->get(route('admin.orders.show', $order))
         ->assertStatus(200)
         ->assertSee('Verifikasi Bukti Pembayaran')
@@ -411,4 +414,190 @@ test('admin kontak bank and qris configuration renders on customer checkout page
         ->assertSee('8877665544')
         ->assertSee('Oscar Multimedia Studio')
         ->assertSee('Download QRIS');
+});
+
+test('admin can configure product options and adaptive modal renders according to needs_design', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $katPrinting = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $katComputer = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+
+    $stiker = Produk::create([
+        'nama_produk' => 'Cetak Stiker Custom',
+        'kategori_id' => $katPrinting->id,
+        'type' => 'service',
+        'harga' => 20000,
+        'stock' => 0,
+        'is_active' => true,
+        'needs_design' => true,
+    ]);
+
+    $mouse = Produk::create([
+        'nama_produk' => 'Mouse Office',
+        'kategori_id' => $katComputer->id,
+        'type' => 'product',
+        'sku' => 'MS-OFF-1',
+        'harga' => 60000,
+        'stock' => 15,
+        'is_active' => true,
+        'needs_design' => false,
+    ]);
+
+    // Halaman edit opsi produk lolos render & invariants .btn-admin-* berikon bi-*
+    $optHtml = $this->actingAs($admin)
+        ->get(route('admin.produk.options.edit', $stiker))
+        ->assertStatus(200)
+        ->assertDontSee('&amp;amp;', false)
+        ->assertDontSee('return confirm(', false)
+        ->getContent();
+
+    if (preg_match_all('/<(button|a)\b[^>]*class="[^"]*\bbtn-admin-(?:primary|secondary|danger(?:-solid)?)\b[^"]*"[^>]*>(.*?)<\/\1>/is', $optHtml, $btnMatches)) {
+        foreach ($btnMatches[2] as $innerHtml) {
+            expect($innerHtml)->toMatch('/<i\b[^>]*class="[^"]*\bbi-/i');
+        }
+    }
+
+    // Simpan opsi dinamis untuk stiker
+    $this->actingAs($admin)->put(route('admin.produk.options.update', $stiker), [
+        'needs_design' => '1',
+        'groups' => [
+            [
+                'name' => 'Bahan',
+                'is_required' => '1',
+                'values' => [
+                    ['label' => 'Vinyl Glossy', 'price_delta' => 0],
+                    ['label' => 'Vinyl Transparan', 'price_delta' => 5000],
+                ],
+            ],
+            [
+                'name' => 'Laminasi',
+                'is_required' => '0',
+                'values' => [
+                    ['label' => 'Laminasi Doff', 'price_delta' => 3000],
+                ],
+            ],
+        ],
+    ])->assertRedirect(route('admin.produk.options.edit', $stiker));
+
+    $stiker->refresh()->load('optionGroups.values');
+    expect($stiker->needs_design)->toBeTrue()
+        ->and($stiker->optionGroups)->toHaveCount(2);
+
+    // Detail stiker (needs_design=true) -> modal-xl + panel Upload Desain + grup Bahan & Laminasi
+    $this->get(route('detail', $stiker))
+        ->assertStatus(200)
+        ->assertSee('modal-xl', false)
+        ->assertSee('Upload Desain')
+        ->assertSee('Bahan')
+        ->assertSee('Laminasi');
+
+    // Detail mouse (needs_design=false) -> modal-md tanpa panel Upload Desain
+    $this->get(route('detail', $mouse))
+        ->assertStatus(200)
+        ->assertSee('modal-md', false)
+        ->assertDontSee('Upload Desain');
+});
+
+test('cart validates required or foreign options and computes authoritative price snapshot across checkout, admin, and receipt', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customer = User::factory()->customer()->create(['name' => 'Dina Opsi', 'email' => 'dina@example.com', 'phone' => '081234567899']);
+    $katPrinting = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+
+    $stiker = Produk::create([
+        'nama_produk' => 'Stiker Label',
+        'kategori_id' => $katPrinting->id,
+        'type' => 'service',
+        'harga' => 20000,
+        'stock' => 0,
+        'is_active' => true,
+        'needs_design' => true,
+    ]);
+
+    $bahanGroup = $stiker->optionGroups()->create(['name' => 'Bahan', 'is_required' => true, 'sort_order' => 0]);
+    $bahanGroup->values()->create(['label' => 'Vinyl Standar', 'price_delta' => 0, 'sort_order' => 0]);
+    $bahanKhusus = $bahanGroup->values()->create(['label' => 'Vinyl Transparan', 'price_delta' => 5000, 'sort_order' => 1]);
+
+    $laminasiGroup = $stiker->optionGroups()->create(['name' => 'Laminasi', 'is_required' => false, 'sort_order' => 1]);
+    $laminasiDoff = $laminasiGroup->values()->create(['label' => 'Laminasi Doff', 'price_delta' => 3000, 'sort_order' => 0]);
+
+    // Produk lain untuk uji injeksi value_id lintas produk
+    $bingkai = Produk::create([
+        'nama_produk' => 'Cetak Bingkai',
+        'kategori_id' => $katPrinting->id,
+        'type' => 'service',
+        'harga' => 50000,
+        'stock' => 0,
+        'is_active' => true,
+        'needs_design' => true,
+    ]);
+    $bingkaiGroup = $bingkai->optionGroups()->create(['name' => 'Ukuran', 'is_required' => true, 'sort_order' => 0]);
+    $bingkaiVal = $bingkaiGroup->values()->create(['label' => '10R', 'price_delta' => 25000, 'sort_order' => 0]);
+
+    // 1. Opsi wajib tidak dipilih -> ditolak
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $stiker->id,
+        'quantity' => 2,
+    ])->assertSessionHasErrors('options.' . $bahanGroup->id);
+
+    // 2. Menyuntikkan value_id milik produk lain ke group stiker -> ditolak
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $stiker->id,
+        'quantity' => 2,
+        'options' => [
+            $bahanGroup->id => $bingkaiVal->id,
+        ],
+    ])->assertSessionHasErrors('options.' . $bahanGroup->id);
+
+    // 3. Tambah ke keranjang dengan opsi valid: 20000 + 5000 + 3000 = 28000/item * 2 = 56000
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $stiker->id,
+        'quantity' => 2,
+        'notes' => 'Potong kotak',
+        'options' => [
+            $bahanGroup->id => $bahanKhusus->id,
+            $laminasiGroup->id => $laminasiDoff->id,
+        ],
+    ])->assertRedirect();
+
+    $this->actingAs($customer)->get(route('customer.cart.index'))
+        ->assertStatus(200)
+        ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)')
+        ->assertSee('Laminasi: Laminasi Doff (+Rp 3.000)')
+        ->assertSee('Rp 56.000');
+
+    $this->actingAs($customer)->get(route('customer.checkout'))
+        ->assertStatus(200)
+        ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)')
+        ->assertSee('Rp 56.000');
+
+    // Checkout tanpa bukti dulu
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => 'Dina Opsi',
+        'customer_phone' => '081234567899',
+        'delivery_method' => 'pickup',
+        'payment_option' => 'full',
+        'upload_later' => '1',
+    ])->assertRedirect();
+
+    $order = Order::with('items')->latest('id')->firstOrFail();
+    $orderItem = $order->items->firstOrFail();
+
+    expect($orderItem->unit_price)->toBe(28000)
+        ->and($orderItem->subtotal)->toBe(56000)
+        ->and($order->total)->toBe(56000)
+        ->and($orderItem->selected_options)->toBe([
+            ['group' => 'Bahan', 'label' => 'Vinyl Transparan', 'price_delta' => 5000],
+            ['group' => 'Laminasi', 'label' => 'Laminasi Doff', 'price_delta' => 3000],
+        ]);
+
+    $this->actingAs($customer)->get(route('customer.orders.show', $order))
+        ->assertStatus(200)
+        ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)');
+
+    $this->actingAs($admin)->get(route('admin.orders.show', $order))
+        ->assertStatus(200)
+        ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)');
+
+    $this->actingAs($admin)->get(route('admin.orders.receipt', $order))
+        ->assertStatus(200)
+        ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)');
 });

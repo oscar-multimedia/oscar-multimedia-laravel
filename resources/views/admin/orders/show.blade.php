@@ -214,6 +214,9 @@
                                         {{ $item->item_type === 'service' ? 'Jasa' : 'Barang' }}
                                     </x-admin.badge>
                                 </div>
+                                @if(!empty($item->selected_options))
+                                    <div style="font-size: 0.74rem; color: var(--admin-gold-text);">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
+                                @endif
                                 @if($item->notes)
                                     <div style="font-size: 0.74rem; color: var(--admin-muted);">{{ $item->notes }}</div>
                                 @endif

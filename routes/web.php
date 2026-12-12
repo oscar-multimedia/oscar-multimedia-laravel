@@ -9,6 +9,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CustomerCartController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProdukOptionController;
 use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\DashboardController;
@@ -71,6 +72,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/produk', [ProdukController::class, 'index'])->name('admin.produk.index');
     Route::post('/admin/produk', [ProdukController::class, 'store'])->name('admin.produk.store');
     Route::put('/admin/produk/{produk}', [ProdukController::class, 'update'])->name('admin.produk.update');
+    Route::get('/admin/produk/{produk}/options', [ProdukOptionController::class, 'edit'])->name('admin.produk.options.edit');
+    Route::put('/admin/produk/{produk}/options', [ProdukOptionController::class, 'update'])->name('admin.produk.options.update');
     Route::delete('/admin/produk/{produk}', [ProdukController::class, 'destroy'])->name('admin.produk.destroy');
 
     Route::get('/admin/kontak', [KontakController::class, 'form'])->name('admin.kontak.index');

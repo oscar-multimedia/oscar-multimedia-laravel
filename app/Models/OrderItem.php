@@ -15,6 +15,7 @@ class OrderItem extends Model
         'quantity',
         'subtotal',
         'notes',
+        'selected_options',
         'design_file_path',
         'design_link',
     ];
@@ -25,7 +26,27 @@ class OrderItem extends Model
             'unit_price' => 'integer',
             'quantity' => 'integer',
             'subtotal' => 'integer',
+            'selected_options' => 'array',
         ];
+    }
+
+    public static function formatOptionsList(?array $options): string
+    {
+        if (empty($options)) {
+            return '';
+        }
+
+        return collect($options)->map(function ($opt) {
+            $group = $opt['group'] ?? '';
+            $label = $opt['label'] ?? '';
+            $delta = (int) ($opt['price_delta'] ?? 0);
+            $text = "{$group}: {$label}";
+            if ($delta > 0) {
+                $text .= ' (+Rp ' . number_format($delta, 0, ',', '.') . ')';
+            }
+
+            return $text;
+        })->implode(' · ');
     }
 
     public function order()

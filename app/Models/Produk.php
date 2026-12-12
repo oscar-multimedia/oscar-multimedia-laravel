@@ -19,6 +19,7 @@ class Produk extends Model
         'stock',
         'min_stock',
         'is_active',
+        'needs_design',
         'deskripsi',
         'foto',
     ];
@@ -31,12 +32,29 @@ class Produk extends Model
             'stock' => 'integer',
             'min_stock' => 'integer',
             'is_active' => 'boolean',
+            'needs_design' => 'boolean',
         ];
     }
 
     public function kategori()
     {
         return $this->belongsTo(Kategori::class, 'kategori_id');
+    }
+
+    public function optionGroups()
+    {
+        return $this->hasMany(ProdukOptionGroup::class, 'produk_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Produk $produk) {
+            if (!array_key_exists('needs_design', $produk->attributes) && ($produk->type ?? 'product') === 'service') {
+                $produk->needs_design = true;
+            }
+        });
     }
 
     public function stockMovements()

@@ -255,6 +255,9 @@
                                     <div>
                                         <div class="fw-semibold">{{ $item['product_name'] }}</div>
                                         <div class="text-muted">{{ $item['quantity'] }} x Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</div>
+                                        @if(!empty($item['selected_options']))
+                                            <div class="text-muted">{{ \App\Models\OrderItem::formatOptionsList($item['selected_options']) }}</div>
+                                        @endif
                                         @if($item['notes'])
                                             <div class="text-muted fst-italic">{{ $item['notes'] }}</div>
                                         @endif

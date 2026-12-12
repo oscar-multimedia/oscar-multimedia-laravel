@@ -36,6 +36,9 @@
                             <tr>
                                 <td style="border-bottom:1px solid #f1ede4;">
                                     <strong>{{ $item->product_name }}</strong>
+                                    @if(!empty($item->selected_options))
+                                        <br><span style="color:#8c6310; font-size:12px;">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</span>
+                                    @endif
                                     @if($item->notes)
                                         <br><span style="color:#6e665b; font-size:12px;">{{ $item->notes }}</span>
                                     @endif

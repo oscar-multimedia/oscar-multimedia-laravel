@@ -11,7 +11,7 @@ class ProdukController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Produk::with('kategori')->latest()->orderByDesc('id');
+        $query = Produk::with('kategori')->withCount('optionGroups')->latest()->orderByDesc('id');
 
         if ($request->filled('search')) {
             $pattern = '%' . addcslashes(mb_strtolower(trim($request->search), 'UTF-8'), '%_\\') . '%';
@@ -53,6 +53,7 @@ class ProdukController extends Controller
             'stock' => 'nullable|integer|min:0|max:1000000',
             'min_stock' => 'nullable|integer|min:0|max:1000000',
             'is_active' => 'nullable|boolean',
+            'needs_design' => 'nullable|boolean',
             'deskripsi' => 'nullable|string|max:5000',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ], [
@@ -81,6 +82,9 @@ class ProdukController extends Controller
         $data['harga'] = !empty($data['harga']) ? (int)$data['harga'] : 0;
         $data['cost_price'] = (int)($data['cost_price'] ?? 0);
         $data['is_active'] = $request->boolean('is_active', true);
+        $data['needs_design'] = $request->has('needs_design')
+            ? $request->boolean('needs_design')
+            : ($data['type'] === 'service');
 
         if ($data['type'] === 'service') {
             $data['stock'] = 0;
@@ -119,6 +123,7 @@ class ProdukController extends Controller
             'stock' => 'nullable|integer|min:0|max:1000000',
             'min_stock' => 'nullable|integer|min:0|max:1000000',
             'is_active' => 'nullable|boolean',
+            'needs_design' => 'nullable|boolean',
             'deskripsi' => 'nullable|string|max:5000',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ], [
@@ -147,6 +152,7 @@ class ProdukController extends Controller
         $data['harga'] = !empty($data['harga']) ? (int)$data['harga'] : 0;
         $data['cost_price'] = (int)($data['cost_price'] ?? $produk->cost_price ?? 0);
         $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : $produk->is_active;
+        $data['needs_design'] = $request->has('needs_design') ? $request->boolean('needs_design') : $produk->needs_design;
 
         if ($data['type'] === 'service') {
             $data['stock'] = 0;
@@ -215,7 +221,7 @@ class ProdukController extends Controller
 
     public function show(Produk $produk)
     {
-        $produk->loadMissing('kategori');
+        $produk->loadMissing(['kategori', 'optionGroups.values']);
 
         // Ambil produk terkait dari kategori yang sama, jika kurang ambil produk terbaru lainnya
         $relatedProducts = Produk::with('kategori')

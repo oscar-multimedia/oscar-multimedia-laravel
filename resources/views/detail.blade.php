@@ -17,6 +17,9 @@
     $finalWaLink = $waUrl . $separator . 'text=' . urlencode($orderText);
 
     $deskripsiItems = preg_split('/\r\n|\r|\n/', (string)$produk->deskripsi);
+    $canOrderOnline = $produk->is_active && $produk->harga > 0 && ($produk->isService() || $produk->stock > 0);
+    $maxOrderQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
+    $initialDesignMode = old('design_mode', auth()->check() ? 'file' : 'link');
 @endphp
 
 @push('preload')
@@ -563,10 +566,25 @@
                 {{-- Harga Produk --}}
                 <div class="mb-4">
                     @if (($produk->kategori?->nama_kategori ?? '') != "Desain Logo" && !empty($produk->harga) && $produk->harga > 0)
-                        <div class="d-flex align-items-baseline gap-2">
+                        <div class="d-flex align-items-baseline gap-2 flex-wrap">
                             <span class="product-price">Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>
                             <span class="text-muted small">/ pcs / item</span>
                         </div>
+                        @if($produk->optionGroups->isNotEmpty())
+                            <div class="mt-2 d-flex flex-wrap align-items-center gap-1">
+                                <span class="small text-muted me-1">Pilihan tersedia:</span>
+                                @foreach($produk->optionGroups as $optGroup)
+                                    <span class="badge bg-light text-dark border rounded-pill" style="font-size: 0.72rem;">{{ $optGroup->name }}</span>
+                                @endforeach
+                            </div>
+                        @endif
+                        @if($produk->isProduct() && $produk->stock <= 0)
+                            <div class="mt-2">
+                                <span class="badge bg-warning-subtle text-dark border border-warning rounded-pill px-2 py-1" style="font-size: 0.76rem;">
+                                    <i class="bi bi-box-seam me-1"></i>Stok habis — konfirmasi ketersediaan via WhatsApp
+                                </span>
+                            </div>
+                        @endif
                     @else
                         <div class="d-flex align-items-center">
                             <span class="product-price-custom">
@@ -633,11 +651,21 @@
                 <hr class="my-4" style="border-color: #f1f5f9;">
 
                 {{-- Tombol Aksi --}}
-                <div class="d-flex flex-column flex-sm-row gap-3">
+                <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 gap-sm-3">
+                    @if($canOrderOnline)
+                        <button type="button"
+                                class="btn btn-order-gold flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2"
+                                data-bs-toggle="modal"
+                                data-bs-target="#orderOnlineModal">
+                            <i class="bi bi-bag-plus-fill fs-5"></i>
+                            <span>Pesan Online</span>
+                        </button>
+                    @endif
+
                     <a href="{{ $finalWaLink }}" 
                        target="_blank" 
                        rel="noopener noreferrer"
-                       class="btn btn-order-whatsapp flex-grow-1"
+                       class="btn btn-order-whatsapp {{ $canOrderOnline ? '' : 'flex-grow-1' }}"
                        aria-label="Order produk {{ $produk->nama_produk }} via WhatsApp">
                        <i class="bi bi-whatsapp fs-5"></i>
                        <span>Pesan via WhatsApp</span>
@@ -647,194 +675,249 @@
                        class="btn btn-back-catalog"
                        aria-label="Kembali ke halaman katalog produk">
                        <i class="bi bi-arrow-left fs-5"></i>
-                       <span>Katalog Produk</span>
+                       <span>Katalog</span>
                     </a>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Form Order Online & Upload Desain --}}
-    @php
-        $canOrderOnline = $produk->is_active && $produk->harga > 0 && ($produk->isService() || $produk->stock > 0);
-        $maxOrderQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
-        $initialDesignMode = old('design_mode', auth()->check() ? 'file' : 'link');
-    @endphp
-    @if($produk->is_active && $produk->harga > 0)
-        <div class="order-online-card p-3 p-md-4 mt-4" id="onlineOrderSection">
-            @if(!$canOrderOnline)
-                <div class="alert alert-warning mb-0 d-flex align-items-center gap-2">
-                    <i class="bi bi-box-seam fs-5"></i>
-                    <span>Stok barang sedang habis. Silakan klik <strong>Pesan via WhatsApp</strong> di atas untuk konfirmasi ketersediaan stok.</span>
-                </div>
-            @else
-                <form method="POST" action="{{ route('customer.cart.add') }}" enctype="multipart/form-data" id="onlineOrderForm">
-                    @csrf
-                    <input type="hidden" name="produk_id" value="{{ $produk->id }}">
-                    <input type="hidden" name="design_mode" id="designModeInput" value="{{ $initialDesignMode }}">
-
-                    <div class="row g-4">
-                        {{-- Kolom Kiri: Form Order --}}
-                        <div class="col-12 col-lg-6">
-                            <div class="order-section-title">
-                                <i class="bi bi-clipboard2-check"></i>
-                                <span>Form Order Online</span>
-                            </div>
-
-                            <div class="row g-3">
-                                <div class="col-12 col-sm-6">
-                                    <label for="orderQtyInput" class="form-label small fw-semibold">Jumlah *</label>
-                                    <div>
-                                        <div class="qty-stepper">
-                                            <button type="button" id="qtyMinusBtn" aria-label="Kurangi jumlah">−</button>
-                                            <input type="number"
-                                                   id="orderQtyInput"
-                                                   name="quantity"
-                                                   min="1"
-                                                   max="{{ $maxOrderQty }}"
-                                                   value="{{ old('quantity', 1) }}"
-                                                   required>
-                                            <button type="button" id="qtyPlusBtn" aria-label="Tambah jumlah">+</button>
-                                        </div>
-                                        @if($produk->isProduct())
-                                            <div class="form-text small text-muted mt-1">Stok tersedia: {{ $produk->stock }} pcs</div>
-                                        @endif
-                                    </div>
-                                    @error('quantity')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
-                                </div>
-
-                                <div class="col-12 col-sm-6">
-                                    <label class="form-label small fw-semibold">Harga Satuan</label>
-                                    <input type="text"
-                                           class="form-control bg-light fw-bold"
-                                           value="Rp {{ number_format($produk->harga, 0, ',', '.') }}"
-                                           readonly>
-                                </div>
-
-                                <div class="col-12">
-                                    <label for="orderNotesInput" class="form-label small fw-semibold">Catatan Spesifikasi</label>
-                                    <textarea id="orderNotesInput"
-                                              name="notes"
-                                              rows="4"
-                                              maxlength="500"
-                                              class="form-control @error('notes') is-invalid @enderror"
-                                              placeholder="Contoh: Ukuran 3x1m, finishing mata ayam 4 sudut, laminasi doff...">{{ old('notes') }}</textarea>
-                                    <div class="form-text small text-muted">Opsional (maks. 500 karakter).</div>
-                                    @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    {{-- Modal Order Online Adaptif --}}
+    @if($canOrderOnline)
+        <div class="modal fade" id="orderOnlineModal" tabindex="-1" aria-labelledby="orderOnlineModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable {{ $produk->needs_design ? 'modal-xl' : 'modal-md' }}">
+                <div class="modal-content rounded-4 border-0 shadow-lg">
+                    <div class="modal-header border-bottom px-4 py-3" style="background-color: #faf7f2;">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            <img src="{{ $produk->foto ? cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_96,h_96,c_fill') : asset('images/default.png') }}"
+                                 alt="{{ $produk->nama_produk }}"
+                                 class="rounded-3 border flex-shrink-0"
+                                 style="width: 48px; height: 48px; object-fit: cover;">
+                            <div class="min-w-0">
+                                <h2 class="modal-title h6 fw-bold mb-0 text-truncate" id="orderOnlineModalLabel">
+                                    Pesan Online: {{ $produk->nama_produk }}
+                                </h2>
+                                <div class="small text-muted">
+                                    Harga dasar: <strong class="text-danger">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong> / item
                                 </div>
                             </div>
                         </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
 
-                        {{-- Kolom Kanan: Upload Desain --}}
-                        <div class="col-12 col-lg-6">
-                            <div class="order-section-title">
-                                <i class="bi bi-cloud-arrow-up"></i>
-                                <span>Upload Desain</span>
-                            </div>
+                    <form method="POST" action="{{ route('customer.cart.add') }}" enctype="multipart/form-data" id="onlineOrderForm" class="d-flex flex-column overflow-hidden">
+                        @csrf
+                        <input type="hidden" name="produk_id" value="{{ $produk->id }}">
+                        @if($produk->needs_design)
+                            <input type="hidden" name="design_mode" id="designModeInput" value="{{ $initialDesignMode }}">
+                        @else
+                            <input type="hidden" name="design_mode" value="none">
+                        @endif
 
-                            <div class="design-tabs" role="tablist">
-                                <button type="button"
-                                        class="design-tab-btn {{ $initialDesignMode === 'file' ? 'active' : '' }}"
-                                        data-design-tab="file">
-                                    <i class="bi bi-upload me-1"></i>Upload File
-                                </button>
-                                <button type="button"
-                                        class="design-tab-btn {{ $initialDesignMode === 'link' ? 'active' : '' }}"
-                                        data-design-tab="link">
-                                    <i class="bi bi-link-45deg me-1"></i>Link Desain
-                                </button>
-                            </div>
+                        <div class="modal-body p-4 overflow-auto">
+                            @if($errors->any())
+                                <div class="alert alert-danger py-2 small mb-3">
+                                    <ul class="mb-0 ps-3">
+                                        @foreach($errors->all() as $err)
+                                            <li>{{ $err }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
 
-                            {{-- Tab 1: Upload File --}}
-                            <div id="designTabFile" class="{{ $initialDesignMode === 'file' ? '' : 'd-none' }}">
-                                @auth
-                                    <div class="row g-3 align-items-stretch">
-                                        <div class="col-12 col-sm-6">
-                                            <div class="design-upload-zone h-100 d-flex flex-column justify-content-center align-items-center" id="designDropZone">
-                                                <i class="bi bi-cloud-arrow-up-fill fs-2 mb-2" style="color: #e8b535;"></i>
-                                                <div class="small fw-semibold mb-1">Pilih file desain Anda</div>
-                                                <div class="text-muted mb-2" style="font-size: 0.75rem;" id="selectedDesignFileName">JPG, PNG, WEBP, atau PDF (Maks. 4 MB)</div>
-                                                <label for="designFileInput" class="btn btn-sm btn-order-gold px-3 mb-0" style="cursor: pointer;">
-                                                    <i class="bi bi-folder2-open me-1"></i>Pilih File
+                            <div class="row g-4">
+                                {{-- Kolom Kiri (atau Full untuk Produk Tanpa Upload Desain): Opsi, Qty & Catatan --}}
+                                <div class="{{ $produk->needs_design ? 'col-12 col-lg-6' : 'col-12' }}">
+                                    <div class="order-section-title">
+                                        <i class="bi bi-clipboard2-check"></i>
+                                        <span>Spesifikasi Pesanan</span>
+                                    </div>
+
+                                    <div class="row g-3">
+                                        @foreach($produk->optionGroups as $group)
+                                            <div class="col-12">
+                                                <label for="optionGroup-{{ $group->id }}" class="form-label small fw-semibold">
+                                                    {{ $group->name }} @if($group->is_required)<span class="text-danger">*</span>@endif
                                                 </label>
-                                                <input type="file"
-                                                       id="designFileInput"
-                                                       name="design_file"
-                                                       class="d-none @error('design_file') is-invalid @enderror"
-                                                       accept=".jpg,.jpeg,.png,.webp,.pdf">
+                                                <select id="optionGroup-{{ $group->id }}"
+                                                        name="options[{{ $group->id }}]"
+                                                        class="form-select js-order-option @error('options.' . $group->id) is-invalid @enderror"
+                                                        @if($group->is_required) required @endif>
+                                                    @if(!$group->is_required)
+                                                        <option value="" data-price-delta="0">— Tanpa Tambahan (Opsional) —</option>
+                                                    @endif
+                                                    @foreach($group->values as $val)
+                                                        @php
+                                                            $oldOpt = old('options.' . $group->id);
+                                                            $isOptSelected = $oldOpt !== null
+                                                                ? (string) $oldOpt === (string) $val->id
+                                                                : ($group->is_required && $loop->first);
+                                                        @endphp
+                                                        <option value="{{ $val->id }}"
+                                                                data-price-delta="{{ (int) $val->price_delta }}"
+                                                                @selected($isOptSelected)>
+                                                            {{ $val->label }}{{ $val->price_delta > 0 ? ' (+Rp ' . number_format($val->price_delta, 0, ',', '.') . ')' : '' }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                                @error('options.' . $group->id)<div class="invalid-feedback">{{ $message }}</div>@enderror
                                             </div>
-                                        </div>
+                                        @endforeach
+
                                         <div class="col-12 col-sm-6">
-                                            <div class="design-tips-box h-100">
-                                                <div class="fw-bold mb-2"><i class="bi bi-lightbulb-fill me-1 text-warning"></i>Tips Upload Desain</div>
+                                            <label for="orderQtyInput" class="form-label small fw-semibold">Jumlah *</label>
+                                            <div>
+                                                <div class="qty-stepper">
+                                                    <button type="button" id="qtyMinusBtn" aria-label="Kurangi jumlah">−</button>
+                                                    <input type="number"
+                                                           id="orderQtyInput"
+                                                           name="quantity"
+                                                           min="1"
+                                                           max="{{ $maxOrderQty }}"
+                                                           value="{{ old('quantity', 1) }}"
+                                                           required>
+                                                    <button type="button" id="qtyPlusBtn" aria-label="Tambah jumlah">+</button>
+                                                </div>
+                                                @if($produk->isProduct())
+                                                    <div class="form-text small text-muted mt-1">Stok tersedia: {{ $produk->stock }} pcs</div>
+                                                @endif
+                                            </div>
+                                            @error('quantity')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                                        </div>
+
+                                        <div class="col-12 col-sm-6">
+                                            <label class="form-label small fw-semibold">Harga Satuan Akhir</label>
+                                            <input type="text"
+                                                   id="orderUnitPriceDisplay"
+                                                   class="form-control bg-light fw-bold"
+                                                   value="Rp {{ number_format($produk->harga, 0, ',', '.') }}"
+                                                   readonly>
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label for="orderNotesInput" class="form-label small fw-semibold">Catatan Tambahan</label>
+                                            <textarea id="orderNotesInput"
+                                                      name="notes"
+                                                      rows="{{ $produk->needs_design ? 3 : 2 }}"
+                                                      maxlength="500"
+                                                      class="form-control @error('notes') is-invalid @enderror"
+                                                      placeholder="Tulis catatan khusus untuk pesanan ini (opsional)...">{{ old('notes') }}</textarea>
+                                            @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Kolom Kanan: Upload Desain (Hanya jika needs_design = true) --}}
+                                @if($produk->needs_design)
+                                    <div class="col-12 col-lg-6">
+                                        <div class="order-section-title">
+                                            <i class="bi bi-cloud-arrow-up"></i>
+                                            <span>Upload Desain</span>
+                                        </div>
+
+                                        <div class="design-tabs" role="tablist">
+                                            <button type="button"
+                                                    class="design-tab-btn {{ $initialDesignMode === 'file' ? 'active' : '' }}"
+                                                    data-design-tab="file">
+                                                <i class="bi bi-upload me-1"></i>Upload File
+                                            </button>
+                                            <button type="button"
+                                                    class="design-tab-btn {{ $initialDesignMode === 'link' ? 'active' : '' }}"
+                                                    data-design-tab="link">
+                                                <i class="bi bi-link-45deg me-1"></i>Link Desain
+                                            </button>
+                                        </div>
+
+                                        {{-- Tab 1: Upload File --}}
+                                        <div id="designTabFile" class="{{ $initialDesignMode === 'file' ? '' : 'd-none' }}">
+                                            @auth
+                                                <div class="row g-3 align-items-stretch">
+                                                    <div class="col-12 col-sm-6">
+                                                        <div class="design-upload-zone h-100 d-flex flex-column justify-content-center align-items-center" id="designDropZone">
+                                                            <i class="bi bi-cloud-arrow-up-fill fs-2 mb-2" style="color: #e8b535;"></i>
+                                                            <div class="small fw-semibold mb-1">Pilih file desain Anda</div>
+                                                            <div class="text-muted mb-2" style="font-size: 0.75rem;" id="selectedDesignFileName">JPG, PNG, WEBP, atau PDF (Maks. 4 MB)</div>
+                                                            <label for="designFileInput" class="btn btn-sm btn-order-gold px-3 mb-0" style="cursor: pointer;">
+                                                                <i class="bi bi-folder2-open me-1"></i>Pilih File
+                                                            </label>
+                                                            <input type="file"
+                                                                   id="designFileInput"
+                                                                   name="design_file"
+                                                                   class="d-none @error('design_file') is-invalid @enderror"
+                                                                   accept=".jpg,.jpeg,.png,.webp,.pdf">
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-12 col-sm-6">
+                                                        <div class="design-tips-box h-100">
+                                                            <div class="fw-bold mb-2"><i class="bi bi-lightbulb-fill me-1 text-warning"></i>Tips Upload Desain</div>
+                                                            <ul class="ps-3 mb-0 small d-flex flex-column gap-1">
+                                                                <li>Pastikan desain sudah siap cetak.</li>
+                                                                <li>Resolusi minimal 300 DPI agar tajam.</li>
+                                                                <li>Gunakan mode warna CMYK untuk hasil akurat.</li>
+                                                                <li>File &gt; 4 MB atau CDR/AI/PSD gunakan tab <strong>Link Desain</strong>.</li>
+                                                            </ul>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                @error('design_file')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+                                            @else
+                                                <div class="alert alert-warning mb-0 small">
+                                                    <div class="fw-semibold mb-1"><i class="bi bi-shield-lock me-1"></i>Masuk Terlebih Dahulu untuk Upload File</div>
+                                                    <p class="mb-2">Pengunjung dapat menambah produk ke keranjang menggunakan tab <strong>Link Desain</strong> (Google Drive / Canva / Figma), atau masuk ke akun terlebih dahulu untuk unggah file langsung.</p>
+                                                    <div class="d-flex flex-wrap gap-2">
+                                                        <a href="{{ route('login') }}" class="btn btn-sm btn-dark text-warning fw-semibold">Masuk Akun</a>
+                                                        <button type="button" class="btn btn-sm btn-outline-dark fw-semibold" id="switchToLinkTabBtn">Gunakan Link Desain</button>
+                                                    </div>
+                                                </div>
+                                            @endauth
+                                        </div>
+
+                                        {{-- Tab 2: Link Desain --}}
+                                        <div id="designTabLink" class="{{ $initialDesignMode === 'link' ? '' : 'd-none' }}">
+                                            <div class="mb-3">
+                                                <label for="designLinkInput" class="form-label small fw-semibold">URL Link Desain (Google Drive / Canva / Figma / WeTransfer)</label>
+                                                <input type="url"
+                                                       id="designLinkInput"
+                                                       name="design_link"
+                                                       maxlength="500"
+                                                       value="{{ old('design_link') }}"
+                                                       class="form-control @error('design_link') is-invalid @enderror"
+                                                       placeholder="https://drive.google.com/file/d/...">
+                                                @error('design_link')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                            </div>
+                                            <div class="design-tips-box">
+                                                <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1 text-warning"></i>Tips Bagikan Link Desain</div>
                                                 <ul class="ps-3 mb-0 small d-flex flex-column gap-1">
-                                                    <li>Pastikan desain sudah siap cetak.</li>
-                                                    <li>Resolusi minimal 300 DPI agar tajam.</li>
-                                                    <li>Gunakan mode warna CMYK untuk hasil akurat.</li>
-                                                    <li>File &gt; 4 MB atau CDR/AI/PSD gunakan tab <strong>Link Desain</strong>.</li>
+                                                    <li>Pastikan akses link diset ke <strong>"Anyone with the link can view"</strong>.</li>
+                                                    <li>Cocok untuk file besar (CDR, AI, PSD, RAR/ZIP, atau PDF di atas 4 MB).</li>
+                                                    <li>Opsional: boleh dikosongkan jika belum ada desain atau ingin konsultasi dulu.</li>
                                                 </ul>
                                             </div>
                                         </div>
                                     </div>
-                                    @error('design_file')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
-                                @else
-                                    <div class="alert alert-warning mb-0 small">
-                                        <div class="fw-semibold mb-1"><i class="bi bi-shield-lock me-1"></i>Masuk Terlebih Dahulu untuk Upload File</div>
-                                        <p class="mb-2">Pengunjung dapat menambah produk ke keranjang menggunakan tab <strong>Link Desain</strong> (Google Drive / Canva / Figma), atau masuk ke akun terlebih dahulu untuk unggah file langsung.</p>
-                                        <div class="d-flex flex-wrap gap-2">
-                                            <a href="{{ route('login') }}" class="btn btn-sm btn-dark text-warning fw-semibold">Masuk Akun</a>
-                                            <button type="button" class="btn btn-sm btn-outline-dark fw-semibold" id="switchToLinkTabBtn">Gunakan Link Desain</button>
-                                        </div>
-                                    </div>
-                                @endauth
+                                @endif
                             </div>
+                        </div>
 
-                            {{-- Tab 2: Link Desain --}}
-                            <div id="designTabLink" class="{{ $initialDesignMode === 'link' ? '' : 'd-none' }}">
-                                <div class="mb-3">
-                                    <label for="designLinkInput" class="form-label small fw-semibold">URL Link Desain (Google Drive / Canva / Figma / WeTransfer)</label>
-                                    <input type="url"
-                                           id="designLinkInput"
-                                           name="design_link"
-                                           maxlength="500"
-                                           value="{{ old('design_link') }}"
-                                           class="form-control @error('design_link') is-invalid @enderror"
-                                           placeholder="https://drive.google.com/file/d/...">
-                                    @error('design_link')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                </div>
-                                <div class="design-tips-box">
-                                    <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1 text-warning"></i>Tips Bagikan Link Desain</div>
-                                    <ul class="ps-3 mb-0 small d-flex flex-column gap-1">
-                                        <li>Pastikan akses link diset ke <strong>"Anyone with the link can view"</strong>.</li>
-                                        <li>Cocok untuk file besar (CDR, AI, PSD, RAR/ZIP, atau PDF di atas 4 MB).</li>
-                                        <li>Opsional: boleh dikosongkan jika belum ada desain atau ingin konsultasi dulu.</li>
-                                    </ul>
+                        <div class="modal-footer border-top px-4 py-3 d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-3" style="background-color: #faf7f2;">
+                            <div>
+                                <div class="small text-muted">Total Pesanan</div>
+                                <div class="fs-4 fw-bold text-danger" id="orderSubtotalDisplay" data-base-price="{{ (int) $produk->harga }}">
+                                    Rp {{ number_format((int) $produk->harga * (int) old('quantity', 1), 0, ',', '.') }}
                                 </div>
                             </div>
-                        </div>
-                    </div>
-
-                    {{-- Footer Aksi Checkout --}}
-                    <hr class="my-4" style="border-color: #f1f5f9;">
-                    <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-3">
-                        <div>
-                            <div class="small text-muted">Subtotal Pesanan</div>
-                            <div class="fs-4 fw-bold text-danger" id="orderSubtotalDisplay" data-unit-price="{{ (int) $produk->harga }}">
-                                Rp {{ number_format((int) $produk->harga * (int) old('quantity', 1), 0, ',', '.') }}
+                            <div class="d-flex flex-column flex-sm-row gap-2">
+                                <button type="submit" name="action" value="add_to_cart" class="btn btn-cart-outline">
+                                    <i class="bi bi-cart-plus me-1"></i>Tambah ke Keranjang
+                                </button>
+                                <button type="submit" name="action" value="buy_now" class="btn btn-order-gold">
+                                    <i class="bi bi-bag-check-fill me-1"></i>Pesan Sekarang
+                                </button>
                             </div>
                         </div>
-
-                        <div class="d-flex flex-column flex-sm-row gap-2">
-                            <button type="submit" name="action" value="add_to_cart" class="btn btn-cart-outline">
-                                <i class="bi bi-cart-plus me-1"></i>Tambah ke Keranjang
-                            </button>
-                            <button type="submit" name="action" value="buy_now" class="btn btn-order-gold">
-                                <i class="bi bi-bag-check-fill me-1"></i>Pesan Sekarang
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            @endif
+                    </form>
+                </div>
+            </div>
         </div>
     @endif
 
@@ -910,7 +993,9 @@
         const qtyInput = document.getElementById('orderQtyInput');
         const qtyMinusBtn = document.getElementById('qtyMinusBtn');
         const qtyPlusBtn = document.getElementById('qtyPlusBtn');
+        const unitPriceEl = document.getElementById('orderUnitPriceDisplay');
         const subtotalEl = document.getElementById('orderSubtotalDisplay');
+        const optionSelects = document.querySelectorAll('.js-order-option');
         const modeInput = document.getElementById('designModeInput');
         const fileTabEl = document.getElementById('designTabFile');
         const linkTabEl = document.getElementById('designTabLink');
@@ -920,16 +1005,37 @@
         const fileNameLabel = document.getElementById('selectedDesignFileName');
         const dropZone = document.getElementById('designDropZone');
 
+        function currentOptionsDelta() {
+            let delta = 0;
+            optionSelects.forEach((sel) => {
+                const selected = sel.options[sel.selectedIndex];
+                if (selected) {
+                    delta += Number(selected.dataset.priceDelta || 0);
+                }
+            });
+            return delta;
+        }
+
         function refreshSubtotal() {
             if (!qtyInput || !subtotalEl) return;
-            const unit = Number(subtotalEl.dataset.unitPrice || 0);
+            const basePrice = Number(subtotalEl.dataset.basePrice || 0);
+            const unit = basePrice + currentOptionsDelta();
             const maxQty = Number(qtyInput.max || 10000);
             let qty = parseInt(qtyInput.value || '1', 10);
             if (Number.isNaN(qty) || qty < 1) qty = 1;
             if (qty > maxQty) qty = maxQty;
             qtyInput.value = qty;
-            subtotalEl.textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(unit * qty);
+
+            const fmt = new Intl.NumberFormat('id-ID');
+            if (unitPriceEl) {
+                unitPriceEl.value = 'Rp ' + fmt.format(unit);
+            }
+            subtotalEl.textContent = 'Rp ' + fmt.format(unit * qty);
         }
+
+        optionSelects.forEach((sel) => {
+            sel.addEventListener('change', refreshSubtotal);
+        });
 
         if (qtyMinusBtn && qtyInput) {
             qtyMinusBtn.addEventListener('click', function () {
@@ -1001,6 +1107,15 @@
                 }
             });
         }
+
+        @if($errors->any())
+            document.addEventListener('DOMContentLoaded', function () {
+                const orderModalEl = document.getElementById('orderOnlineModal');
+                if (orderModalEl && typeof bootstrap !== 'undefined') {
+                    bootstrap.Modal.getOrCreateInstance(orderModalEl).show();
+                }
+            });
+        @endif
     })();
 </script>
 @endpush

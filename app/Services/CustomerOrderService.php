@@ -14,6 +14,63 @@ class CustomerOrderService
     public function __construct(private readonly AdminOrderService $adminOrderService) {}
 
     /**
+     * Validate and resolve selected option IDs for a product using database prices.
+     *
+     * @return array{option_ids: array<int, int>, snapshot: array<int, array<string, mixed>>, price_delta: int}
+     */
+    public function resolveSelectedOptions(Produk $produk, array $rawSelections): array
+    {
+        $produk->loadMissing('optionGroups.values');
+
+        $validGroupIds = $produk->optionGroups->pluck('id')->all();
+        foreach ($rawSelections as $groupKey => $val) {
+            if ($val !== null && $val !== '' && !in_array((int) $groupKey, $validGroupIds, true)) {
+                throw ValidationException::withMessages([
+                    'options' => 'Opsi yang dipilih tidak sesuai dengan produk ini.',
+                ]);
+            }
+        }
+
+        $optionIds = [];
+        $snapshot = [];
+        $priceDelta = 0;
+
+        foreach ($produk->optionGroups as $group) {
+            $rawValue = $rawSelections[$group->id] ?? $rawSelections[(string) $group->id] ?? null;
+
+            if ($rawValue === null || $rawValue === '') {
+                if ($group->is_required) {
+                    throw ValidationException::withMessages([
+                        'options.' . $group->id => "Pilihan {$group->name} wajib dipilih.",
+                    ]);
+                }
+                continue;
+            }
+
+            $value = $group->values->firstWhere('id', (int) $rawValue);
+            if (!$value) {
+                throw ValidationException::withMessages([
+                    'options.' . $group->id => "Pilihan untuk {$group->name} tidak valid.",
+                ]);
+            }
+
+            $optionIds[(int) $group->id] = (int) $value->id;
+            $snapshot[] = [
+                'group' => $group->name,
+                'label' => $value->label,
+                'price_delta' => (int) $value->price_delta,
+            ];
+            $priceDelta += (int) $value->price_delta;
+        }
+
+        return [
+            'option_ids' => $optionIds,
+            'snapshot' => $snapshot,
+            'price_delta' => $priceDelta,
+        ];
+    }
+
+    /**
      * Hydrate session cart entries with live Produk models and compute totals.
      *
      * @return array{items: array<int, array<string, mixed>>, subtotal: int, total_qty: int}
@@ -25,7 +82,7 @@ class CustomerOrderService
         }
 
         $productIds = collect($cart)->pluck('produk_id')->filter()->unique()->values()->all();
-        $products = Produk::with('kategori')->whereIn('id', $productIds)->get()->keyBy('id');
+        $products = Produk::with(['kategori', 'optionGroups.values'])->whereIn('id', $productIds)->get()->keyBy('id');
 
         $items = [];
         $subtotal = 0;
@@ -34,9 +91,24 @@ class CustomerOrderService
         foreach ($cart as $key => $row) {
             $produk = $products->get($row['produk_id'] ?? null);
             $qty = max(1, (int) ($row['quantity'] ?? 1));
-            $unitPrice = $produk ? (int) $produk->harga : 0;
+            $selectedOptions = is_array($row['selected_options'] ?? null) ? $row['selected_options'] : [];
+            $optionsDelta = 0;
+            $optionsValid = true;
+
+            if ($produk) {
+                try {
+                    $resolved = $this->resolveSelectedOptions($produk, $row['selected_option_ids'] ?? []);
+                    $selectedOptions = $resolved['snapshot'];
+                    $optionsDelta = $resolved['price_delta'];
+                } catch (ValidationException) {
+                    $optionsValid = false;
+                }
+            }
+
+            $unitPrice = $produk ? ((int) $produk->harga + $optionsDelta) : 0;
             $lineSubtotal = $unitPrice * $qty;
             $available = $produk
+                && $optionsValid
                 && $produk->is_active
                 && $produk->harga > 0
                 && ($produk->isService() || $produk->stock >= $qty);
@@ -55,6 +127,7 @@ class CustomerOrderService
                 'quantity' => $qty,
                 'subtotal' => $lineSubtotal,
                 'notes' => $row['notes'] ?? null,
+                'selected_options' => $selectedOptions,
                 'design_file_path' => $row['design_file_path'] ?? null,
                 'design_link' => $row['design_link'] ?? null,
                 'is_available' => $available,
@@ -78,7 +151,7 @@ class CustomerOrderService
 
         return DB::transaction(function () use ($customer, $cartItems, $payload) {
             $productIds = collect($cartItems)->pluck('produk_id')->filter()->unique()->values()->all();
-            $products = Produk::whereIn('id', $productIds)->get()->keyBy('id');
+            $products = Produk::with('optionGroups.values')->whereIn('id', $productIds)->get()->keyBy('id');
 
             $subtotal = 0;
             $preparedItems = [];
@@ -108,7 +181,8 @@ class CustomerOrderService
                     }
                 }
 
-                $unitPrice = (int) $produk->harga;
+                $resolvedOptions = $this->resolveSelectedOptions($produk, $row['selected_option_ids'] ?? []);
+                $unitPrice = (int) $produk->harga + $resolvedOptions['price_delta'];
                 $lineSubtotal = $unitPrice * $qty;
                 $subtotal += $lineSubtotal;
 
@@ -120,6 +194,7 @@ class CustomerOrderService
                     'quantity' => $qty,
                     'subtotal' => $lineSubtotal,
                     'notes' => $row['notes'] ?? null,
+                    'selected_options' => !empty($resolvedOptions['snapshot']) ? $resolvedOptions['snapshot'] : null,
                     'design_file_path' => $row['design_file_path'] ?? null,
                     'design_link' => $row['design_link'] ?? null,
                 ];

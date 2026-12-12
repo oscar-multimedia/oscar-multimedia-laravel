@@ -72,6 +72,11 @@
                                                 <div class="small text-muted">
                                                     Harga satuan: <strong class="text-dark">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong>
                                                 </div>
+                                                @if(!empty($item['selected_options']))
+                                                    <div class="small text-muted mt-1">
+                                                        {{ \App\Models\OrderItem::formatOptionsList($item['selected_options']) }}
+                                                    </div>
+                                                @endif
                                             </div>
                                             <div class="text-sm-end">
                                                 <div class="fw-bold text-danger">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</div>

@@ -23,7 +23,7 @@ class CustomerCartController extends Controller
         ]);
     }
 
-    public function add(Request $request)
+    public function add(Request $request, CustomerOrderService $service)
     {
         $cleanLink = is_string($request->design_link) ? trim($request->design_link) : null;
         $cleanNotes = is_string($request->notes) ? trim($request->notes) : null;
@@ -43,6 +43,7 @@ class CustomerCartController extends Controller
             'produk_id' => 'required|integer|exists:produks,id',
             'quantity' => 'required|integer|min:1|max:10000',
             'notes' => 'nullable|string|max:500',
+            'options' => 'nullable|array',
             'design_mode' => 'nullable|in:file,link,none',
             'design_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:4096',
             'design_link' => 'nullable|url|max:500',
@@ -62,10 +63,12 @@ class CustomerCartController extends Controller
             'design_link.max' => 'Link desain maksimal 500 karakter.',
         ]);
 
-        $produk = Produk::findOrFail($data['produk_id']);
+        $produk = Produk::with('optionGroups.values')->findOrFail($data['produk_id']);
         if (!$produk->is_active || $produk->harga <= 0) {
             return back()->withInput()->with('error', 'Produk ini belum tersedia untuk pemesanan online.');
         }
+
+        $resolvedOptions = $service->resolveSelectedOptions($produk, $request->input('options', []));
 
         $cart = session(self::SESSION_KEY, []);
         $qty = (int) $data['quantity'];
@@ -79,14 +82,15 @@ class CustomerCartController extends Controller
             }
         }
 
-        $designMode = $data['design_mode'] ?? ($request->hasFile('design_file') ? 'file' : ($data['design_link'] ? 'link' : 'none'));
         $designFilePath = null;
         $designLink = null;
-
-        if ($designMode === 'file' && $request->hasFile('design_file')) {
-            $designFilePath = $request->file('design_file')->store('order-designs', 'cloudinary');
-        } elseif ($designMode === 'link' && !empty($data['design_link'])) {
-            $designLink = $data['design_link'];
+        if ($produk->needs_design) {
+            $designMode = $data['design_mode'] ?? ($request->hasFile('design_file') ? 'file' : ($data['design_link'] ? 'link' : 'none'));
+            if ($designMode === 'file' && $request->hasFile('design_file')) {
+                $designFilePath = $request->file('design_file')->store('order-designs', 'cloudinary');
+            } elseif ($designMode === 'link' && !empty($data['design_link'])) {
+                $designLink = $data['design_link'];
+            }
         }
 
         $mergedKey = null;
@@ -94,6 +98,7 @@ class CustomerCartController extends Controller
             foreach ($cart as $existingKey => $existingRow) {
                 if (
                     (int) ($existingRow['produk_id'] ?? 0) === $produk->id
+                    && ($existingRow['selected_option_ids'] ?? []) === $resolvedOptions['option_ids']
                     && ($existingRow['notes'] ?? null) === ($data['notes'] ?? null)
                     && ($existingRow['design_link'] ?? null) === $designLink
                     && empty($existingRow['design_file_path'])
@@ -106,6 +111,7 @@ class CustomerCartController extends Controller
 
         if ($mergedKey !== null) {
             $cart[$mergedKey]['quantity'] += $qty;
+            $cart[$mergedKey]['selected_options'] = $resolvedOptions['snapshot'];
         } else {
             $key = Str::lower(Str::random(10));
             $cart[$key] = [
@@ -113,6 +119,8 @@ class CustomerCartController extends Controller
                 'produk_id' => $produk->id,
                 'quantity' => $qty,
                 'notes' => $data['notes'] ?? null,
+                'selected_option_ids' => $resolvedOptions['option_ids'],
+                'selected_options' => $resolvedOptions['snapshot'],
                 'design_file_path' => $designFilePath,
                 'design_link' => $designLink,
             ];

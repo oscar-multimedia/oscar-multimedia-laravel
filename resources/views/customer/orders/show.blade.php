@@ -88,6 +88,9 @@
                                     </div>
                                     <div class="fw-bold text-nowrap">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</div>
                                 </div>
+                                @if(!empty($item->selected_options))
+                                    <div class="small text-muted mt-1">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
+                                @endif
                                 @if($item->notes)
                                     <div class="small text-muted mt-1">Catatan: {{ $item->notes }}</div>
                                 @endif

@@ -116,6 +116,10 @@
                     </td>
                     <td class="text-end text-nowrap">
                         <div class="d-inline-flex gap-1">
+                            <a href="{{ route('admin.produk.options.edit', $produk) }}" class="btn-admin-secondary btn-admin-sm" title="Atur Opsi & Upload Desain">
+                                <i class="bi bi-sliders"></i>
+                                <span>Opsi{{ $produk->option_groups_count > 0 ? ' (' . $produk->option_groups_count . ')' : '' }}</span>
+                            </a>
                             <button type="button" class="btn-admin-secondary btn-admin-sm" data-bs-toggle="modal" data-bs-target="#editModal{{ $produk->id }}">
                                 <i class="bi bi-pencil-square"></i>
                                 <span>Edit</span>
@@ -229,11 +233,16 @@
                             <label class="form-label small fw-medium mb-1">Ganti Foto (Opsional)</label>
                             <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="admin-input w-100">
                         </div>
-                        <div class="col-md-5 d-flex align-items-end">
+                        <div class="col-md-5 d-flex flex-column justify-content-end gap-2">
                             <div class="form-check">
                                 <input type="hidden" name="is_active" value="0">
                                 <input class="form-check-input" type="checkbox" name="is_active" value="1" id="activeEdit{{ $produk->id }}" @checked($produk->is_active)>
                                 <label class="form-check-label small" for="activeEdit{{ $produk->id }}">Aktif di Katalog &amp; POS</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="hidden" name="needs_design" value="0">
+                                <input class="form-check-input" type="checkbox" name="needs_design" value="1" id="needsDesignEdit{{ $produk->id }}" @checked($produk->needs_design)>
+                                <label class="form-check-label small" for="needsDesignEdit{{ $produk->id }}">Butuh Upload Desain</label>
                             </div>
                         </div>
                     </div>
@@ -310,10 +319,17 @@
                         <label class="form-label small fw-medium mb-1">Deskripsi</label>
                         <textarea name="deskripsi" rows="2" class="admin-input w-100" placeholder="Spesifikasi singkat produk atau jasa"></textarea>
                     </div>
-                    <div class="col-12">
+                    <div class="col-12 col-md-7">
                         <label class="form-label small fw-medium mb-1">Foto Produk</label>
                         <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="admin-input w-100">
                         <img id="previewFoto" src="#" alt="Preview Foto" class="mt-2 rounded border" style="max-width: 140px; display: none;"/>
+                    </div>
+                    <div class="col-12 col-md-5 d-flex align-items-end">
+                        <div class="form-check">
+                            <input type="hidden" name="needs_design" value="0">
+                            <input class="form-check-input js-needs-design-auto" type="checkbox" name="needs_design" value="1" id="needsDesignCreate">
+                            <label class="form-check-label small" for="needsDesignCreate">Butuh Upload Desain</label>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -364,6 +380,10 @@
                 if (note) {
                     note.classList.toggle('d-none', !isService);
                     note.classList.toggle('d-flex', isService);
+                }
+                const needsDesignAuto = form.querySelector('.js-needs-design-auto');
+                if (needsDesignAuto) {
+                    needsDesignAuto.checked = isService;
                 }
             }
 
