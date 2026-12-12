@@ -67,6 +67,10 @@ class AdminDemoSeeder extends Seeder
                 'email' => 'cs@oscarmultimedia.test',
                 'maps_link' => 'https://maps.google.com/?q=-6.9825,110.4091',
                 'whatsapp_link' => 'https://wa.me/628112890087',
+                'bank_name' => 'BCA',
+                'bank_account_number' => '0098765432',
+                'bank_account_holder' => 'Oscar Multimedia',
+                'qris_image_path' => 'https://placehold.co/320x320/faf7f2/1e1b16.png?text=QRIS+DEMO%0AOscar+Multimedia',
             ]
         );
 
