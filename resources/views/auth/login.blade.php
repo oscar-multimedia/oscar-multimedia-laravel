@@ -139,7 +139,7 @@
 
                 <div class="d-grid mt-4">
                     <button type="submit" class="btn btn-oscar-gold py-2">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
+                        Masuk
                     </button>
                 </div>
             </form>

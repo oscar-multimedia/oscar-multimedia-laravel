@@ -177,7 +177,7 @@
 
                 <div class="d-grid mt-4">
                     <button type="submit" class="btn btn-oscar-gold py-2">
-                        <i class="bi bi-person-plus me-1"></i> Daftar Sekarang
+                        Daftar Sekarang
                     </button>
                 </div>
             </form>
