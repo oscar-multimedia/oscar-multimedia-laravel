@@ -37,7 +37,12 @@ Route::get('/keranjang', [CustomerCartController::class, 'index'])->name('custom
 Route::post('/keranjang/tambah', [CustomerCartController::class, 'add'])
     ->middleware('throttle:20,1')
     ->name('customer.cart.add');
+Route::post('/keranjang/hapus-terpilih', [CustomerCartController::class, 'removeSelected'])->name('customer.cart.removeSelected');
+Route::post('/keranjang/checkout-terpilih', [CustomerCartController::class, 'proceedToCheckout'])->name('customer.cart.checkoutSelected');
 Route::patch('/keranjang/{key}', [CustomerCartController::class, 'update'])->name('customer.cart.update');
+Route::put('/keranjang/{key}/edit', [CustomerCartController::class, 'editItem'])
+    ->middleware('throttle:20,1')
+    ->name('customer.cart.edit');
 Route::delete('/keranjang/{key}', [CustomerCartController::class, 'remove'])->name('customer.cart.remove');
 
 // Checkout & Riwayat Pesanan Customer (Wajib login)

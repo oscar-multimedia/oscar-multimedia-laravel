@@ -73,16 +73,34 @@ class CustomerOrderService
     /**
      * Hydrate session cart entries with live Produk models and compute totals.
      *
+     * @param  array<int, string>|null  $selectedKeys
      * @return array{items: array<int, array<string, mixed>>, subtotal: int, total_qty: int}
      */
-    public function hydrateCart(array $cart): array
+    public function hydrateCart(array $cart, ?array $selectedKeys = null): array
     {
+        if ($selectedKeys !== null) {
+            $allowed = array_flip($selectedKeys);
+            $cart = array_filter(
+                $cart,
+                fn ($row, $k) => isset($allowed[(string) ($row['key'] ?? $k)]),
+                ARRAY_FILTER_USE_BOTH
+            );
+        }
+
         if (empty($cart)) {
             return ['items' => [], 'subtotal' => 0, 'total_qty' => 0];
         }
 
         $productIds = collect($cart)->pluck('produk_id')->filter()->unique()->values()->all();
         $products = Produk::with(['kategori', 'optionGroups.values'])->whereIn('id', $productIds)->get()->keyBy('id');
+
+        $aggregateQtyByProduct = [];
+        foreach ($cart as $row) {
+            $pid = $row['produk_id'] ?? null;
+            if ($pid) {
+                $aggregateQtyByProduct[$pid] = ($aggregateQtyByProduct[$pid] ?? 0) + max(1, (int) ($row['quantity'] ?? 1));
+            }
+        }
 
         $items = [];
         $subtotal = 0;
@@ -92,26 +110,32 @@ class CustomerOrderService
             $produk = $products->get($row['produk_id'] ?? null);
             $qty = max(1, (int) ($row['quantity'] ?? 1));
             $selectedOptions = is_array($row['selected_options'] ?? null) ? $row['selected_options'] : [];
+            $selectedOptionIds = is_array($row['selected_option_ids'] ?? null) ? $row['selected_option_ids'] : [];
             $optionsDelta = 0;
             $optionsValid = true;
 
             if ($produk) {
                 try {
-                    $resolved = $this->resolveSelectedOptions($produk, $row['selected_option_ids'] ?? []);
+                    $resolved = $this->resolveSelectedOptions($produk, $selectedOptionIds);
                     $selectedOptions = $resolved['snapshot'];
+                    $selectedOptionIds = $resolved['option_ids'];
                     $optionsDelta = $resolved['price_delta'];
                 } catch (ValidationException) {
                     $optionsValid = false;
                 }
             }
 
-            $unitPrice = $produk ? ((int) $produk->harga + $optionsDelta) : 0;
+            $basePrice = $produk ? (int) $produk->harga : 0;
+            $unitPrice = $produk ? ($basePrice + $optionsDelta) : 0;
             $lineSubtotal = $unitPrice * $qty;
             $available = $produk
                 && $optionsValid
                 && $produk->is_active
                 && $produk->harga > 0
                 && ($produk->isService() || $produk->stock >= $qty);
+
+            $aggregateQty = $produk ? ($aggregateQtyByProduct[$produk->id] ?? $qty) : $qty;
+            $exceedsAggregateStock = $produk && $produk->isProduct() && $aggregateQty > $produk->stock;
 
             if ($produk) {
                 $subtotal += $lineSubtotal;
@@ -123,14 +147,19 @@ class CustomerOrderService
                 'produk' => $produk,
                 'produk_id' => $row['produk_id'] ?? null,
                 'product_name' => $produk?->nama_produk ?? 'Produk tidak ditemukan',
+                'base_price' => $basePrice,
+                'options_price_delta' => $optionsDelta,
                 'unit_price' => $unitPrice,
                 'quantity' => $qty,
                 'subtotal' => $lineSubtotal,
                 'notes' => $row['notes'] ?? null,
+                'selected_option_ids' => $selectedOptionIds,
                 'selected_options' => $selectedOptions,
                 'design_file_path' => $row['design_file_path'] ?? null,
                 'design_link' => $row['design_link'] ?? null,
                 'is_available' => $available,
+                'product_stock' => $produk?->stock ?? 0,
+                'exceeds_aggregate_stock' => $exceedsAggregateStock,
             ];
         }
 

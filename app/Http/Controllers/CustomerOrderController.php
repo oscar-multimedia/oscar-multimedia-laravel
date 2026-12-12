@@ -7,26 +7,34 @@ use App\Models\Kontak;
 use App\Models\Order;
 use App\Services\CustomerOrderService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
 class CustomerOrderController extends Controller
 {
     private const SESSION_KEY = 'customer_cart';
+    private const CHECKOUT_KEYS_SESSION = 'customer_checkout_keys';
 
     public function checkout(CustomerOrderService $service)
     {
-        $summary = $service->hydrateCart(session(self::SESSION_KEY, []));
+        $cart = session(self::SESSION_KEY, []);
+        $checkoutKeys = $this->resolveCheckoutKeys($cart);
+        $summary = $service->hydrateCart($cart, $checkoutKeys);
+
         if (empty($summary['items'])) {
             return redirect()->route('customer.cart.index')
                 ->with('error', 'Keranjang belanja masih kosong. Pilih produk terlebih dahulu.');
         }
 
         $kontak = Kontak::first();
+        $hasDesignItems = collect($summary['items'])->contains(fn ($item) => (bool) ($item['produk']?->needs_design));
 
         return view('customer.checkout', [
             'cartItems' => $summary['items'],
             'subtotal' => $summary['subtotal'],
             'kontak' => $kontak,
+            'hasDesignItems' => $hasDesignItems,
+            'totalCartCount' => count($cart),
         ]);
     }
 
@@ -37,6 +45,16 @@ class CustomerOrderController extends Controller
             return redirect()->route('customer.cart.index')
                 ->with('error', 'Keranjang belanja masih kosong.');
         }
+
+        $checkoutKeys = $this->resolveCheckoutKeys($cart);
+        $checkoutCart = Arr::only($cart, $checkoutKeys);
+        $summary = $service->hydrateCart($checkoutCart);
+        if (empty($summary['items'])) {
+            return redirect()->route('customer.cart.index')
+                ->with('error', 'Pilih minimal 1 item untuk menyelesaikan checkout.');
+        }
+
+        $hasDesignItems = collect($summary['items'])->contains(fn ($item) => (bool) ($item['produk']?->needs_design));
 
         $cleanPhone = is_string($request->customer_phone) ? trim($request->customer_phone) : $request->customer_phone;
         $cleanName = is_string($request->customer_name) ? trim($request->customer_name) : $request->customer_name;
@@ -52,7 +70,7 @@ class CustomerOrderController extends Controller
             'payment_notes' => $cleanPayNotes !== '' ? $cleanPayNotes : null,
         ]);
 
-        $data = $request->validate([
+        $rules = [
             'customer_name' => 'required|string|min:2|max:100',
             'customer_phone' => ['required', 'string', 'regex:/^[0-9]{8,15}$/'],
             'delivery_method' => 'required|in:pickup,delivery',
@@ -61,7 +79,12 @@ class CustomerOrderController extends Controller
             'payment_method' => 'required|in:transfer,qris',
             'proof_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
             'payment_notes' => 'nullable|string|max:255',
-        ], [
+        ];
+        if ($hasDesignItems) {
+            $rules['confirm_design'] = 'accepted';
+        }
+
+        $data = $request->validate($rules, [
             'customer_name.required' => 'Nama lengkap wajib diisi.',
             'customer_name.min' => 'Nama lengkap minimal 2 karakter.',
             'customer_phone.required' => 'No. WhatsApp / HP wajib diisi.',
@@ -73,12 +96,13 @@ class CustomerOrderController extends Controller
             'proof_image.image' => 'Bukti pembayaran harus berupa gambar.',
             'proof_image.mimes' => 'Format bukti pembayaran harus JPG, PNG, atau WEBP.',
             'proof_image.max' => 'Ukuran gambar bukti pembayaran maksimal 2 MB.',
+            'confirm_design.accepted' => 'Centang konfirmasi bahwa varian, catatan, dan desain sudah benar.',
         ]);
 
         $proofPath = $request->file('proof_image')->store('payment-proofs', 'cloudinary');
 
         try {
-            $order = $service->createFromCart($request->user(), array_values($cart), [
+            $order = $service->createFromCart($request->user(), array_values($checkoutCart), [
                 ...$data,
                 'customer_email' => $request->user()->email,
                 'proof_image_path' => $proofPath,
@@ -91,7 +115,13 @@ class CustomerOrderController extends Controller
             throw $e;
         }
 
-        session()->forget(self::SESSION_KEY);
+        $remainingCart = Arr::except($cart, $checkoutKeys);
+        if (empty($remainingCart)) {
+            session()->forget(self::SESSION_KEY);
+        } else {
+            session([self::SESSION_KEY => $remainingCart]);
+        }
+        session()->forget(self::CHECKOUT_KEYS_SESSION);
 
         OrderInvoiceMail::sendSafe($order, 'created');
 
@@ -157,5 +187,21 @@ class CustomerOrderController extends Controller
 
         return redirect()->route('customer.orders.show', $order)
             ->with('success', 'Bukti pembayaran berhasil diunggah dan sedang menunggu verifikasi admin.');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function resolveCheckoutKeys(array $cart): array
+    {
+        $selectedKeys = session(self::CHECKOUT_KEYS_SESSION);
+        if (is_array($selectedKeys) && !empty($selectedKeys)) {
+            $valid = array_values(array_intersect(array_keys($cart), $selectedKeys));
+            if (!empty($valid)) {
+                return $valid;
+            }
+        }
+
+        return array_keys($cart);
     }
 }

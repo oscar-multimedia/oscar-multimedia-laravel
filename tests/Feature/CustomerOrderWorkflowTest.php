@@ -346,10 +346,9 @@ test('admin can reject payment proof with reason and customer can upload new pro
         'customer_name' => $customer->name,
         'customer_phone' => $customer->phone,
         'delivery_method' => 'pickup',
-        'payment_option' => 'full',
         'payment_method' => 'transfer',
-        'claimed_amount' => 120000,
         'proof_image' => fakePngUpload('buram.png'),
+        'confirm_design' => '1',
     ]);
 
     $order = Order::firstOrFail();
@@ -586,7 +585,7 @@ test('cart validates required or foreign options and computes authoritative pric
         ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)')
         ->assertSee('Rp 56.000');
 
-    // Checkout wajib upload bukti lunas
+    // Checkout wajib konfirmasi desain + upload bukti lunas
     Storage::fake('cloudinary');
     $this->actingAs($customer)->post(route('customer.checkout.store'), [
         'customer_name' => 'Dina Opsi',
@@ -594,6 +593,15 @@ test('cart validates required or foreign options and computes authoritative pric
         'delivery_method' => 'pickup',
         'payment_method' => 'transfer',
         'proof_image' => fakePngUpload('bukti-opsi.png'),
+    ])->assertSessionHasErrors('confirm_design');
+
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => 'Dina Opsi',
+        'customer_phone' => '081234567899',
+        'delivery_method' => 'pickup',
+        'payment_method' => 'transfer',
+        'proof_image' => fakePngUpload('bukti-opsi.png'),
+        'confirm_design' => '1',
     ])->assertRedirect();
 
     $order = Order::with('items')->latest('id')->firstOrFail();
@@ -618,4 +626,218 @@ test('cart validates required or foreign options and computes authoritative pric
     $this->actingAs($admin)->get(route('admin.orders.receipt', $order))
         ->assertStatus(200)
         ->assertSee('Bahan: Vinyl Transparan (+Rp 5.000)');
+});
+
+test('selective checkout processes only checked items and preserves unchecked items in cart, including buy_now and guest persistence', function () {
+    Storage::fake('cloudinary');
+
+    $customer = User::factory()->customer()->create(['phone' => '08123456789']);
+    $katComputer = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+
+    $mouse = Produk::create([
+        'nama_produk' => 'Mouse A',
+        'kategori_id' => $katComputer->id,
+        'type' => 'product',
+        'sku' => 'MS-A',
+        'harga' => 50000,
+        'stock' => 10,
+        'is_active' => true,
+        'needs_design' => false,
+    ]);
+    $flashdisk = Produk::create([
+        'nama_produk' => 'Flashdisk B',
+        'kategori_id' => $katComputer->id,
+        'type' => 'product',
+        'sku' => 'FD-B',
+        'harga' => 70000,
+        'stock' => 10,
+        'is_active' => true,
+        'needs_design' => false,
+    ]);
+
+    // 1. Guest tambah 2 item, centang hanya item A -> login -> langsung masuk /checkout hanya dengan item A
+    $this->post(route('customer.cart.add'), ['produk_id' => $mouse->id, 'quantity' => 1]);
+    $this->post(route('customer.cart.add'), ['produk_id' => $flashdisk->id, 'quantity' => 1]);
+
+    $guestCart = session('customer_cart', []);
+    $keys = array_keys($guestCart);
+    expect($keys)->toHaveCount(2);
+    $keyA = $keys[0];
+    $keyB = $keys[1];
+
+    // Harus pilih minimal 1 item
+    $this->post(route('customer.cart.checkoutSelected'), ['selected_keys' => []])
+        ->assertSessionHasErrors('selected_keys');
+
+    $this->post(route('customer.cart.checkoutSelected'), ['selected_keys' => [$keyA]])
+        ->assertRedirect(route('customer.checkout'));
+
+    // Guest klik /checkout diarahkan ke /login, setelah login langsung kembali ke /checkout membawa hanya Mouse A
+    $this->get(route('customer.checkout'))->assertRedirect(route('login'));
+    $this->post('/login', ['email' => $customer->email, 'password' => 'password'])
+        ->assertRedirect(route('customer.checkout', absolute: false));
+
+    $this->get(route('customer.checkout'))
+        ->assertStatus(200)
+        ->assertSee('Mouse A')
+        ->assertDontSee('Flashdisk B');
+
+    // Checkout item A -> Flashdisk B tetap utuh di keranjang!
+    $this->post(route('customer.checkout.store'), [
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'delivery_method' => 'pickup',
+        'payment_method' => 'transfer',
+        'proof_image' => fakePngUpload('bukti-a.png'),
+    ])->assertRedirect();
+
+    $order1 = Order::with('items')->latest('id')->firstOrFail();
+    expect($order1->items)->toHaveCount(1)
+        ->and($order1->items->first()->product_name)->toBe('Mouse A')
+        ->and(session('customer_cart', []))->toHaveCount(1)
+        ->and(array_key_first(session('customer_cart', [])))->toBe($keyB);
+
+    // 2. Uji buy_now: dengan Flashdisk B masih di keranjang, buy_now Mouse A hanya checkout Mouse A
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $mouse->id,
+        'quantity' => 2,
+        'action' => 'buy_now',
+    ])->assertRedirect(route('customer.checkout'));
+
+    $this->actingAs($customer)->get(route('customer.checkout'))
+        ->assertStatus(200)
+        ->assertSee('Mouse A')
+        ->assertDontSee('Flashdisk B');
+});
+
+test('customer can edit cart item options, qty, notes, design link with auto-merge and bulk delete', function () {
+    Storage::fake('cloudinary');
+
+    $customer = User::factory()->customer()->create(['phone' => '08123456789']);
+    $katPrinting = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+
+    $stiker = Produk::create([
+        'nama_produk' => 'Stiker Edit Test',
+        'kategori_id' => $katPrinting->id,
+        'type' => 'service',
+        'harga' => 15000,
+        'stock' => 0,
+        'is_active' => true,
+        'needs_design' => true,
+    ]);
+    $bahanGroup = $stiker->optionGroups()->create(['name' => 'Bahan', 'is_required' => true, 'sort_order' => 0]);
+    $vinylBiasa = $bahanGroup->values()->create(['label' => 'Vinyl Biasa', 'price_delta' => 0, 'sort_order' => 0]);
+    $vinylHologram = $bahanGroup->values()->create(['label' => 'Vinyl Hologram', 'price_delta' => 5000, 'sort_order' => 1]);
+
+    // Tambah 2 baris berbeda
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $stiker->id,
+        'quantity' => 1,
+        'notes' => 'Potong bulat',
+        'design_mode' => 'link',
+        'design_link' => 'https://drive.google.com/file/d/sama/view',
+        'options' => [$bahanGroup->id => $vinylHologram->id],
+    ]);
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $stiker->id,
+        'quantity' => 2,
+        'notes' => 'Potong kotak',
+        'design_mode' => 'link',
+        'design_link' => 'https://drive.google.com/file/d/lama/view',
+        'options' => [$bahanGroup->id => $vinylBiasa->id],
+    ]);
+
+    $cart = session('customer_cart', []);
+    $keys = array_keys($cart);
+    expect($keys)->toHaveCount(2);
+    $key1 = $keys[0];
+    $key2 = $keys[1];
+
+    // Edit baris kedua agar sama persis dengan baris pertama -> harus auto-merge menjadi 1 baris qty 3 (harga satuan 20.000)
+    $this->actingAs($customer)->put(route('customer.cart.edit', $key2), [
+        'quantity' => 2,
+        'notes' => 'Potong bulat',
+        'design_mode' => 'link',
+        'design_link' => 'https://drive.google.com/file/d/sama/view',
+        'options' => [$bahanGroup->id => $vinylHologram->id],
+    ])->assertRedirect(route('customer.cart.index'));
+
+    $updatedCart = session('customer_cart', []);
+    expect($updatedCart)->toHaveCount(1)
+        ->and($updatedCart[$key1]['quantity'])->toBe(3);
+
+    $this->actingAs($customer)->get(route('customer.cart.index'))
+        ->assertStatus(200)
+        ->assertSee('Rp 60.000');
+
+    // Hapus terpilih
+    $this->actingAs($customer)->post(route('customer.cart.removeSelected'), [
+        'selected_keys' => [$key1],
+    ])->assertRedirect(route('customer.cart.index'));
+
+    expect(session('customer_cart', []))->toBeEmpty();
+});
+
+test('multi-variant physical product enforces aggregate stock guard across selected items', function () {
+    Storage::fake('cloudinary');
+
+    $customer = User::factory()->customer()->create(['phone' => '08123456789']);
+    $katComputer = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+
+    $kertas = Produk::create([
+        'nama_produk' => 'Kertas Foto Stok 5',
+        'kategori_id' => $katComputer->id,
+        'type' => 'product',
+        'sku' => 'KRT-STK-5',
+        'harga' => 30000,
+        'stock' => 5,
+        'is_active' => true,
+        'needs_design' => false,
+    ]);
+    $packGroup = $kertas->optionGroups()->create(['name' => 'Kemasan', 'is_required' => true, 'sort_order' => 0]);
+    $glossy = $packGroup->values()->create(['label' => 'Glossy', 'price_delta' => 0, 'sort_order' => 0]);
+    $silky = $packGroup->values()->create(['label' => 'Silky', 'price_delta' => 5000, 'sort_order' => 1]);
+
+    // Tambah varian Glossy (3 pcs) dan varian Silky (3 pcs) -> total 6 pcs sementara stok hanya 5
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $kertas->id,
+        'quantity' => 3,
+        'options' => [$packGroup->id => $glossy->id],
+    ]);
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $kertas->id,
+        'quantity' => 3,
+        'options' => [$packGroup->id => $silky->id],
+    ]);
+
+    $cart = session('customer_cart', []);
+    $keys = array_keys($cart);
+    expect($keys)->toHaveCount(2);
+
+    // Peringatan gabungan tampil di keranjang
+    $this->actingAs($customer)->get(route('customer.cart.index'))
+        ->assertStatus(200)
+        ->assertSee('Gabungan beberapa varian produk ini melebihi stok tersedia');
+
+    // Checkout kedua varian sekaligus -> ditolak aggregate stock guard
+    $this->actingAs($customer)->post(route('customer.cart.checkoutSelected'), [
+        'selected_keys' => $keys,
+    ])->assertRedirect(route('customer.cart.index'))
+        ->assertSessionHasErrors('cart');
+
+    // Pilih hanya 1 varian (3 pcs <= 5 stok) -> lolos ke checkout dan sukses buat pesanan
+    $this->actingAs($customer)->post(route('customer.cart.checkoutSelected'), [
+        'selected_keys' => [$keys[0]],
+    ])->assertRedirect(route('customer.checkout'));
+
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'delivery_method' => 'pickup',
+        'payment_method' => 'qris',
+        'proof_image' => fakePngUpload('bukti-kertas.png'),
+    ])->assertRedirect();
+
+    expect(Order::latest('id')->firstOrFail()->total)->toBe(90000)
+        ->and(session('customer_cart', []))->toHaveCount(1);
 });

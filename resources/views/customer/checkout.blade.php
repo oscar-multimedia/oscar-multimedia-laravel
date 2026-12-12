@@ -174,7 +174,14 @@
             <div class="col-12 col-lg-5">
                 <div class="card border rounded-4 shadow-sm position-sticky" style="top: 84px;">
                     <div class="card-body p-4">
-                        <h2 class="h6 fw-bold mb-3 pb-2 border-bottom">Ringkasan Item ({{ count($cartItems) }})</h2>
+                        <h2 class="h6 fw-bold mb-1">Ringkasan Item ({{ count($cartItems) }})</h2>
+                        @if(($totalCartCount ?? count($cartItems)) > count($cartItems))
+                            <div class="small text-muted mb-3">
+                                Menampilkan {{ count($cartItems) }} dari {{ $totalCartCount }} item keranjang &mdash; sisa item lain tetap tersimpan di keranjang.
+                            </div>
+                        @else
+                            <div class="border-bottom mb-3 pb-2"></div>
+                        @endif
 
                         <div class="d-flex flex-column gap-2 mb-3">
                             @foreach($cartItems as $item)
@@ -198,6 +205,22 @@
                             <span class="fw-bold">Total Tagihan</span>
                             <span class="fs-4 fw-bold text-danger">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                         </div>
+
+                        @if($hasDesignItems ?? false)
+                            <div class="form-check p-3 rounded-3 border bg-light-subtle mb-3">
+                                <input class="form-check-input @error('confirm_design') is-invalid @enderror"
+                                       type="checkbox"
+                                       value="1"
+                                       id="confirmDesignCheck"
+                                       name="confirm_design"
+                                       @checked(old('confirm_design'))
+                                       required>
+                                <label class="form-check-label small" for="confirmDesignCheck">
+                                    Saya sudah memeriksa varian, catatan spesifikasi, dan lampiran file/link desain sudah benar dan siap cetak.
+                                </label>
+                                @error('confirm_design')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+                        @endif
 
                         <div class="d-grid">
                             <button type="submit" class="btn fw-bold py-2 rounded-3" style="background-color: #e8b535; color: #1e1b16;">
