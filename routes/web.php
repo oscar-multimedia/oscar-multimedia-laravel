@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KategoriController;
+use App\Http\Controllers\AdminUserController;
 
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -114,6 +115,14 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::put('/admin/stock-opnames/{opname}', [StockOpnameController::class, 'update'])->name('admin.stock-opnames.update');
     Route::post('/admin/stock-opnames/{opname}/finalize', [StockOpnameController::class, 'finalize'])->name('admin.stock-opnames.finalize');
     Route::get('/admin/stock-opnames/{opname}/export', [StockOpnameController::class, 'exportExcel'])->name('admin.stock-opnames.export');
+
+    // Manajemen Pelanggan & Pengguna Admin
+    Route::get('/admin/users', [AdminUserController::class, 'index'])->name('admin.users.index');
+    Route::post('/admin/users', [AdminUserController::class, 'store'])->name('admin.users.store');
+    Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])->name('admin.users.show');
+    Route::put('/admin/users/{user}', [AdminUserController::class, 'update'])->name('admin.users.update');
+    Route::patch('/admin/users/{user}/password', [AdminUserController::class, 'updatePassword'])->name('admin.users.password.update');
+    Route::delete('/admin/users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
 
 });
 

@@ -78,6 +78,8 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         route('admin.kontak.index'),
         route('admin.profile.index'),
         route('admin.popup.index'),
+        route('admin.users.index'),
+        route('admin.users.show', $admin),
     ];
 
     foreach ($routesToCheck as $url) {
@@ -173,6 +175,25 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         ->assertSee('Export Excel')
         ->assertSee('admin-metric-strip-3', false)
         ->assertSee('Simpan Hitung Fisik');
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index'))
+        ->assertStatus(200)
+        ->assertSee('Pelanggan &amp; Pengguna', false)
+        ->assertSee('data-auto-filter', false)
+        ->assertSee('data-filter-results', false)
+        ->assertSee('data-filter-modals', false)
+        ->assertSee('modal-dialog-centered', false)
+        ->assertSee('createUserModal', false);
+
+    $staff = User::factory()->staff()->create();
+    $this->actingAs($staff)
+        ->get(route('admin.users.index'))
+        ->assertStatus(200)
+        ->assertDontSee('createUserModal', false)
+        ->assertDontSee('editUserModal', false)
+        ->assertDontSee('resetPasswordModal', false)
+        ->assertDontSee('Tambah Akun');
 
     // Uji hapus kategori dengan karakter '&' yg masih dipakai produk tidak double-escape
     $katAmp = Kategori::create(['nama_kategori' => 'Print & Fotokopi']);

@@ -4,6 +4,7 @@ return [
     'accepted' => ':attribute harus diterima.',
     'array' => ':attribute harus berupa daftar.',
     'boolean' => ':attribute harus bernilai ya atau tidak.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
     'date' => ':attribute harus berupa tanggal yang valid.',
     'digits' => ':attribute harus terdiri dari :digits digit angka.',
     'digits_between' => ':attribute harus terdiri dari :min sampai :max digit angka.',
@@ -80,6 +81,11 @@ return [
         'konten' => 'Konten',
         'logo' => 'Logo',
         'image' => 'Gambar pop-up',
+        'name' => 'Nama lengkap',
+        'phone' => 'No. WhatsApp / HP',
+        'role' => 'Role',
+        'password' => 'Kata sandi',
+        'password_confirmation' => 'Konfirmasi kata sandi',
     ],
 ];
 

@@ -46,6 +46,12 @@
                         <span class="admin-badge admin-badge-danger ms-auto sidebar-badge" style="font-size: 0.68rem; padding: 0.1rem 0.42rem;">{{ $pendingProofCount }}</span>
                     @endif
                 </a>
+                <a href="{{ route('admin.users.index') }}" title="Pelanggan & Pengguna" class="admin-nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-people"></i>
+                        <span class="sidebar-text">Pelanggan &amp; Pengguna</span>
+                    </div>
+                </a>
                 <a href="{{ route('admin.stock-movements.index') }}" title="Kartu Stok" class="admin-nav-link {{ request()->routeIs('admin.stock-movements.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-arrow-left-right"></i>
