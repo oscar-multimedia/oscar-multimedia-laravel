@@ -698,7 +698,7 @@
                                     Pesan Online: {{ $produk->nama_produk }}
                                 </h2>
                                 <div class="small text-muted">
-                                    Harga dasar: <strong class="text-danger">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong> / item
+                                    <strong id="orderUnitPriceDisplay" class="text-danger">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong> / item
                                 </div>
                             </div>
                         </div>
@@ -764,7 +764,7 @@
                                             </div>
                                         @endforeach
 
-                                        <div class="col-12 col-sm-6">
+                                        <div class="col-12">
                                             <label for="orderQtyInput" class="form-label small fw-semibold">Jumlah *</label>
                                             <div>
                                                 <div class="qty-stepper">
@@ -783,15 +783,6 @@
                                                 @endif
                                             </div>
                                             @error('quantity')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
-                                        </div>
-
-                                        <div class="col-12 col-sm-6">
-                                            <span class="form-label small fw-semibold d-block">Harga Satuan Akhir</span>
-                                            <div id="orderUnitPriceDisplay"
-                                                 class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-dark"
-                                                 style="height: 40px;">
-                                                Rp {{ number_format($produk->harga, 0, ',', '.') }}
-                                            </div>
                                         </div>
 
                                         <div class="col-12">
@@ -901,7 +892,9 @@
 
                         <div class="modal-footer border-top px-4 py-3 d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-3" style="background-color: #faf7f2;">
                             <div>
-                                <div class="small text-muted">Total Pesanan</div>
+                                <div class="small text-muted">
+                                    Total Pesanan &middot; <span id="orderPriceBreakdown">{{ (int) old('quantity', 1) }} &times; Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>
+                                </div>
                                 <div class="fs-4 fw-bold text-danger" id="orderSubtotalDisplay" data-base-price="{{ (int) $produk->harga }}">
                                     Rp {{ number_format((int) $produk->harga * (int) old('quantity', 1), 0, ',', '.') }}
                                 </div>
@@ -994,6 +987,7 @@
         const qtyMinusBtn = document.getElementById('qtyMinusBtn');
         const qtyPlusBtn = document.getElementById('qtyPlusBtn');
         const unitPriceEl = document.getElementById('orderUnitPriceDisplay');
+        const breakdownEl = document.getElementById('orderPriceBreakdown');
         const subtotalEl = document.getElementById('orderSubtotalDisplay');
         const optionSelects = document.querySelectorAll('.js-order-option');
         const modeInput = document.getElementById('designModeInput');
@@ -1029,6 +1023,9 @@
             const fmt = new Intl.NumberFormat('id-ID');
             if (unitPriceEl) {
                 unitPriceEl.textContent = 'Rp ' + fmt.format(unit);
+            }
+            if (breakdownEl) {
+                breakdownEl.textContent = qty + ' × Rp ' + fmt.format(unit);
             }
             subtotalEl.textContent = 'Rp ' + fmt.format(unit * qty);
         }
