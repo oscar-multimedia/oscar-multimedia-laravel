@@ -1,77 +1,148 @@
-@extends('layouts.guest')
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Akun - Oscar Multimedia</title>
+    <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/bootstrap-icons.min.css') }}">
+    <style>
+        html, body {
+            min-height: 100%;
+        }
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(180deg, #faf7f2 0%, #f1ede4 100%);
+            padding: 1.25rem;
+        }
+        .register-card {
+            width: 100%;
+            max-width: 480px;
+            border: 1px solid #e2d9cb;
+            border-radius: 16px;
+            box-shadow: 0 12px 32px rgba(30, 27, 22, 0.08);
+            background: #ffffff;
+        }
+        .btn-oscar-gold {
+            background-color: #e8b535;
+            border-color: #d9a426;
+            color: #1e1b16;
+            font-weight: 700;
+        }
+        .btn-oscar-gold:hover {
+            background-color: #d9a426;
+            border-color: #c4921e;
+            color: #1e1b16;
+        }
+    </style>
+</head>
+<body>
 
-@section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">{{ __('Register') }}</div>
+    <div class="card register-card p-3 p-sm-4">
+        <div class="card-body">
+            <div class="text-center mb-4">
+                <a href="{{ route('home') }}" class="d-inline-block">
+                    <img src="{{ asset('logo_oscar_old.png') }}" alt="Oscar Multimedia Logo" style="width: 150px;">
+                </a>
+                <h1 class="h5 fw-bold mt-3 mb-1" style="color: #1e1b16;">Daftar Akun Pelanggan</h1>
+                <p class="text-muted small mb-0">Buat akun untuk checkout lebih cepat dan pantau riwayat pesanan Anda.</p>
+            </div>
 
-                <div class="card-body">
-                    <form method="POST" action="{{ route('register') }}">
-                        @csrf
+            <form method="POST" action="{{ route('register') }}">
+                @csrf
 
-                        <div class="row mb-3">
-                            <label for="name" class="col-md-4 col-form-label text-md-end">{{ __('Name') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="name" type="text" class="form-control @error('name') is-invalid @enderror" name="name" value="{{ old('name') }}" required autocomplete="name" autofocus>
-
-                                @error('name')
-                                    <span class="invalid-feedback" role="alert">
-                                        <strong>{{ $message }}</strong>
-                                    </span>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <label for="email" class="col-md-4 col-form-label text-md-end">{{ __('Email Address') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="email" type="email" class="form-control @error('email') is-invalid @enderror" name="email" value="{{ old('email') }}" required autocomplete="email">
-
-                                @error('email')
-                                    <span class="invalid-feedback" role="alert">
-                                        <strong>{{ $message }}</strong>
-                                    </span>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <label for="password" class="col-md-4 col-form-label text-md-end">{{ __('Password') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="password" type="password" class="form-control @error('password') is-invalid @enderror" name="password" required autocomplete="new-password">
-
-                                @error('password')
-                                    <span class="invalid-feedback" role="alert">
-                                        <strong>{{ $message }}</strong>
-                                    </span>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <label for="password-confirm" class="col-md-4 col-form-label text-md-end">{{ __('Confirm Password') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="password-confirm" type="password" class="form-control" name="password_confirmation" required autocomplete="new-password">
-                            </div>
-                        </div>
-
-                        <div class="row mb-0">
-                            <div class="col-md-6 offset-md-4">
-                                <button type="submit" class="btn btn-primary">
-                                    {{ __('Register') }}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
+                <div class="mb-3">
+                    <label for="name" class="form-label small fw-semibold">Nama Lengkap *</label>
+                    <input id="name" type="text"
+                        class="form-control @error('name') is-invalid @enderror"
+                        name="name" value="{{ old('name') }}" required autofocus autocomplete="name"
+                        minlength="2" maxlength="100" placeholder="Nama lengkap / instansi">
+                    @error('name')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
+
+                <div class="mb-3">
+                    <label for="email" class="form-label small fw-semibold">Email *</label>
+                    <input id="email" type="email"
+                        class="form-control @error('email') is-invalid @enderror"
+                        name="email" value="{{ old('email') }}" required autocomplete="email"
+                        placeholder="nama@email.com (untuk nota & notifikasi)">
+                    @error('email')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="mb-3">
+                    <label for="phone" class="form-label small fw-semibold">No. WhatsApp / HP *</label>
+                    <input id="phone" type="tel"
+                        class="form-control @error('phone') is-invalid @enderror"
+                        name="phone" value="{{ old('phone') }}" required
+                        inputmode="numeric" data-digits-only maxlength="15"
+                        placeholder="Contoh: 081234567890">
+                    <div class="form-text" style="font-size: 0.75rem;">Hanya angka 8–15 digit, digunakan untuk konfirmasi pesanan via WhatsApp.</div>
+                    @error('phone')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="mb-3">
+                    <label for="password" class="form-label small fw-semibold">Kata Sandi *</label>
+                    <input id="password" type="password"
+                        class="form-control @error('password') is-invalid @enderror"
+                        name="password" required autocomplete="new-password"
+                        placeholder="Minimal 8 karakter">
+                    @error('password')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="mb-3">
+                    <label for="password_confirmation" class="form-label small fw-semibold">Konfirmasi Kata Sandi *</label>
+                    <input id="password_confirmation" type="password"
+                        class="form-control"
+                        name="password_confirmation" required autocomplete="new-password"
+                        placeholder="Ulangi kata sandi">
+                </div>
+
+                <div class="d-grid mt-4">
+                    <button type="submit" class="btn btn-oscar-gold py-2">
+                        <i class="bi bi-person-plus me-1"></i> Daftar Sekarang
+                    </button>
+                </div>
+            </form>
+
+            <hr class="my-4" style="border-color: #ece7dd;">
+
+            <div class="text-center small text-muted">
+                Sudah punya akun?
+                <a href="{{ route('login') }}" class="fw-semibold text-decoration-none" style="color: #9a6b06;">
+                    Masuk di sini
+                </a>
+            </div>
+            <div class="text-center mt-2">
+                <a href="{{ route('home') }}" class="small text-muted text-decoration-none">
+                    <i class="bi bi-arrow-left me-1"></i>Kembali ke Beranda
+                </a>
             </div>
         </div>
     </div>
-</div>
-@endsection
+
+    <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        document.addEventListener('input', function (e) {
+            const target = e.target;
+            if (!(target instanceof HTMLInputElement) || !target.hasAttribute('data-digits-only')) return;
+            const cleaned = target.value.replace(/\D+/g, '');
+            if (target.value !== cleaned) target.value = cleaned;
+            target.setCustomValidity(
+                cleaned.length > 0 && (cleaned.length < 8 || cleaned.length > 15)
+                    ? 'No. WhatsApp / HP harus berupa angka saja (8–15 digit).'
+                    : ''
+            );
+        });
+    </script>
+</body>
+</html>

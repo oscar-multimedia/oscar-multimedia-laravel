@@ -12,5 +12,9 @@ class Kontak extends Model
         'email',
         'maps_link',
         'whatsapp_link',
+        'bank_name',
+        'bank_account_number',
+        'bank_account_holder',
+        'qris_image_path',
     ];
 }

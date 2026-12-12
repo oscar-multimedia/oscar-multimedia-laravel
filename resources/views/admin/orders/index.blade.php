@@ -102,11 +102,11 @@
                         <div class="fw-medium">{{ $order->customer_name }}</div>
                         <div style="font-size: 0.72rem; color: var(--admin-muted);">{{ $order->customer_phone ?: '-' }}</div>
                         <div class="d-xl-none" style="font-size: 0.71rem; color: var(--admin-subtle);">
-                            {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} &middot; {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
+                            {{ $order->channelLabel() }} &middot; {{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}
                         </div>
                     </td>
                     <td class="d-none d-xl-table-cell text-nowrap" style="color: var(--admin-muted);">
-                        {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }} &middot; {{ $order->isPickup() ? 'Pick Up' : 'Diantar' }}
+                        {{ $order->channelLabel() }} &middot; {{ $order->isPickup() ? 'Pick Up' : 'Diantar' }}
                     </td>
                     <td class="text-end tabular-nums fw-medium text-nowrap">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
                     <td class="text-end tabular-nums fw-medium text-nowrap" style="color: {{ $order->remaining_amount > 0 ? 'var(--admin-gold-text)' : 'var(--admin-success-text)' }};">
@@ -114,6 +114,11 @@
                     </td>
                     <td class="text-center text-nowrap">
                         <x-admin.badge :tone="$payTone">{{ $payLabel }}</x-admin.badge>
+                        @if($order->paymentProofs->where('status', 'pending')->isNotEmpty())
+                            <div class="mt-1">
+                                <x-admin.badge tone="warning">Verifikasi Bukti</x-admin.badge>
+                            </div>
+                        @endif
                     </td>
                     <td class="text-center text-nowrap">
                         <x-admin.badge :tone="$statusTone">{{ $statusLabel }}</x-admin.badge>

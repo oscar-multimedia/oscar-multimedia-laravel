@@ -30,7 +30,7 @@ class AuthenticatedSessionController extends Controller
 
         $defaultRoute = $request->user()?->canAccessAdmin()
             ? route('dashboard', absolute: false)
-            : route('home', absolute: false);
+            : route('customer.orders.index', absolute: false);
 
         return redirect()->intended($defaultRoute);
     }
@@ -40,12 +40,14 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $wasAdmin = $request->user()?->canAccessAdmin() ?? false;
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect($wasAdmin ? route('login', absolute: false) : route('home', absolute: false));
     }
 }

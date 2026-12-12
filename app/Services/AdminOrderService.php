@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Models\OrderPaymentProof;
 use App\Models\Produk;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -114,6 +115,7 @@ class AdminOrderService
                 'channel' => $payload['channel'] ?? 'walk_in',
                 'customer_name' => $payload['customer_name'],
                 'customer_phone' => $payload['customer_phone'] ?? null,
+                'customer_email' => $payload['customer_email'] ?? null,
                 'delivery_method' => $deliveryMethod,
                 'shipping_address' => $deliveryMethod === 'delivery' ? ($payload['shipping_address'] ?? null) : null,
                 'status' => 'new',
@@ -123,6 +125,7 @@ class AdminOrderService
                 'shipping_cost' => $shippingCost,
                 'total' => $total,
                 'paid_amount' => $initialPaid,
+                'stock_deducted_at' => now(),
                 'due_date' => $payload['due_date'] ?? null,
                 'notes' => $payload['notes'] ?? null,
             ]);
@@ -160,50 +163,168 @@ class AdminOrderService
         return DB::transaction(function () use ($order, $admin, $payload) {
             $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
 
+            return $this->applyPayment($lockedOrder, $admin, $payload);
+        });
+    }
+
+    public function approvePaymentProof(OrderPaymentProof $proof, User $admin, ?int $verifiedAmount = null): OrderPayment
+    {
+        return DB::transaction(function () use ($proof, $admin, $verifiedAmount) {
+            $lockedProof = OrderPaymentProof::where('id', $proof->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedProof->status !== 'pending' || $lockedProof->order_payment_id !== null) {
+                throw ValidationException::withMessages([
+                    'proof' => 'Bukti pembayaran ini sudah diverifikasi sebelumnya.',
+                ]);
+            }
+
+            $lockedOrder = Order::with('items')->where('id', $lockedProof->order_id)->lockForUpdate()->firstOrFail();
+
             if ($lockedOrder->status === 'cancelled') {
                 throw ValidationException::withMessages([
-                    'amount' => 'Tidak dapat mencatat pembayaran untuk pesanan yang sudah dibatalkan.',
+                    'proof' => 'Pesanan sudah dibatalkan sehingga bukti pembayaran tidak dapat disetujui.',
                 ]);
             }
 
-            if ($lockedOrder->payment_status === 'paid' || $lockedOrder->remaining_amount <= 0) {
-                throw ValidationException::withMessages([
-                    'amount' => 'Pesanan ini sudah lunas.',
-                ]);
+            if (!$lockedOrder->hasDeductedStock()) {
+                $productIds = $lockedOrder->items
+                    ->where('item_type', 'product')
+                    ->pluck('produk_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $lockedProducts = Produk::whereIn('id', $productIds)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($lockedOrder->items as $item) {
+                    if ($item->item_type !== 'product' || !$item->produk_id) {
+                        continue;
+                    }
+
+                    $produk = $lockedProducts->get($item->produk_id);
+                    if (!$produk) {
+                        throw ValidationException::withMessages([
+                            'proof' => "Produk {$item->product_name} tidak ditemukan di katalog.",
+                        ]);
+                    }
+
+                    if ($produk->stock < $item->quantity) {
+                        throw ValidationException::withMessages([
+                            'proof' => "Stok untuk {$produk->nama_produk} tidak mencukupi (tersisa {$produk->stock}).",
+                        ]);
+                    }
+
+                    $before = $produk->stock;
+                    $after = $before - $item->quantity;
+                    $produk->update(['stock' => $after]);
+
+                    StockMovement::create([
+                        'produk_id' => $produk->id,
+                        'user_id' => $admin->id,
+                        'type' => 'order_out',
+                        'quantity' => -$item->quantity,
+                        'stock_before' => $before,
+                        'stock_after' => $after,
+                        'unit_cost' => $produk->cost_price,
+                        'reference_type' => Order::class,
+                        'reference_id' => $lockedOrder->id,
+                        'notes' => "Pesanan {$lockedOrder->order_number} ({$lockedOrder->customer_name})",
+                    ]);
+                }
+
+                $lockedOrder->update(['stock_deducted_at' => now()]);
             }
 
-            $amount = (int) $payload['amount'];
-            if ($amount <= 0) {
-                throw ValidationException::withMessages([
-                    'amount' => 'Nominal pembayaran harus lebih dari 0.',
-                ]);
-            }
-
-            if ($amount > $lockedOrder->remaining_amount) {
-                throw ValidationException::withMessages([
-                    'amount' => 'Nominal pembayaran melebihi sisa tagihan (Rp ' . number_format($lockedOrder->remaining_amount, 0, ',', '.') . ').',
-                ]);
-            }
-
-            $newPaid = $lockedOrder->paid_amount + $amount;
-            $isSettlement = $newPaid >= $lockedOrder->total;
-
-            $payment = $lockedOrder->payments()->create([
-                'received_by' => $admin->id,
-                'type' => $isSettlement ? 'settlement' : 'down_payment',
-                'method' => $payload['method'] ?? 'cash',
+            $amount = $verifiedAmount ?? $lockedProof->claimed_amount;
+            $payment = $this->applyPayment($lockedOrder, $admin, [
                 'amount' => $amount,
-                'paid_at' => now(),
-                'notes' => $payload['notes'] ?? null,
+                'method' => $lockedProof->method,
+                'notes' => 'Verifikasi bukti bayar #' . $lockedProof->id,
             ]);
 
-            $lockedOrder->update([
-                'paid_amount' => $newPaid,
-                'payment_status' => $isSettlement ? 'paid' : 'partial',
+            $lockedProof->update([
+                'status' => 'approved',
+                'order_payment_id' => $payment->id,
+                'verified_by' => $admin->id,
+                'verified_at' => now(),
+                'rejection_reason' => null,
             ]);
 
             return $payment;
         });
+    }
+
+    public function rejectPaymentProof(OrderPaymentProof $proof, User $admin, string $reason): OrderPaymentProof
+    {
+        return DB::transaction(function () use ($proof, $admin, $reason) {
+            $lockedProof = OrderPaymentProof::where('id', $proof->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedProof->status !== 'pending') {
+                throw ValidationException::withMessages([
+                    'rejection_reason' => 'Hanya bukti pembayaran berstatus menunggu yang dapat ditolak.',
+                ]);
+            }
+
+            $lockedProof->update([
+                'status' => 'rejected',
+                'verified_by' => $admin->id,
+                'verified_at' => now(),
+                'rejection_reason' => trim($reason),
+            ]);
+
+            return $lockedProof->fresh();
+        });
+    }
+
+    private function applyPayment(Order $lockedOrder, User $admin, array $payload): OrderPayment
+    {
+        if ($lockedOrder->status === 'cancelled') {
+            throw ValidationException::withMessages([
+                'amount' => 'Tidak dapat mencatat pembayaran untuk pesanan yang sudah dibatalkan.',
+            ]);
+        }
+
+        if ($lockedOrder->payment_status === 'paid' || $lockedOrder->remaining_amount <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'Pesanan ini sudah lunas.',
+            ]);
+        }
+
+        $amount = (int) $payload['amount'];
+        if ($amount <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'Nominal pembayaran harus lebih dari 0.',
+            ]);
+        }
+
+        if ($amount > $lockedOrder->remaining_amount) {
+            throw ValidationException::withMessages([
+                'amount' => 'Nominal pembayaran melebihi sisa tagihan (Rp ' . number_format($lockedOrder->remaining_amount, 0, ',', '.') . ').',
+            ]);
+        }
+
+        $newPaid = $lockedOrder->paid_amount + $amount;
+        $isSettlement = $newPaid >= $lockedOrder->total;
+
+        $payment = $lockedOrder->payments()->create([
+            'received_by' => $admin->id,
+            'type' => $isSettlement ? 'settlement' : 'down_payment',
+            'method' => $payload['method'] ?? 'cash',
+            'amount' => $amount,
+            'paid_at' => now(),
+            'notes' => $payload['notes'] ?? null,
+        ]);
+
+        $lockedOrder->update([
+            'paid_amount' => $newPaid,
+            'payment_status' => $isSettlement ? 'paid' : 'partial',
+        ]);
+
+        return $payment;
     }
 
     public function updateStatus(Order $order, string $targetStatus): Order
@@ -254,29 +375,40 @@ class AdminOrderService
         return DB::transaction(function () use ($order, $admin, $reason) {
             $lockedOrder = Order::with('items')->where('id', $order->id)->lockForUpdate()->firstOrFail();
 
-            foreach ($lockedOrder->items as $item) {
-                if ($item->item_type === 'product' && $item->produk_id) {
-                    $produk = Produk::where('id', $item->produk_id)->lockForUpdate()->first();
-                    if ($produk) {
-                        $before = $produk->stock;
-                        $after = $before + $item->quantity;
-                        $produk->update(['stock' => $after]);
+            if ($lockedOrder->hasDeductedStock()) {
+                foreach ($lockedOrder->items as $item) {
+                    if ($item->item_type === 'product' && $item->produk_id) {
+                        $produk = Produk::where('id', $item->produk_id)->lockForUpdate()->first();
+                        if ($produk) {
+                            $before = $produk->stock;
+                            $after = $before + $item->quantity;
+                            $produk->update(['stock' => $after]);
 
-                        StockMovement::create([
-                            'produk_id' => $produk->id,
-                            'user_id' => $admin->id,
-                            'type' => 'order_cancel_in',
-                            'quantity' => $item->quantity,
-                            'stock_before' => $before,
-                            'stock_after' => $after,
-                            'unit_cost' => $produk->cost_price,
-                            'reference_type' => Order::class,
-                            'reference_id' => $lockedOrder->id,
-                            'notes' => "Pembatalan pesanan {$lockedOrder->order_number}: {$reason}",
-                        ]);
+                            StockMovement::create([
+                                'produk_id' => $produk->id,
+                                'user_id' => $admin->id,
+                                'type' => 'order_cancel_in',
+                                'quantity' => $item->quantity,
+                                'stock_before' => $before,
+                                'stock_after' => $after,
+                                'unit_cost' => $produk->cost_price,
+                                'reference_type' => Order::class,
+                                'reference_id' => $lockedOrder->id,
+                                'notes' => "Pembatalan pesanan {$lockedOrder->order_number}: {$reason}",
+                            ]);
+                        }
                     }
                 }
             }
+
+            $lockedOrder->paymentProofs()
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'rejected',
+                    'verified_by' => $admin->id,
+                    'verified_at' => now(),
+                    'rejection_reason' => 'Pesanan dibatalkan',
+                ]);
 
             $existingNotes = $lockedOrder->notes ? $lockedOrder->notes . "\n" : '';
             $lockedOrder->update([
@@ -289,7 +421,7 @@ class AdminOrderService
         });
     }
 
-    private function generateOrderNumber(): string
+    public function generateOrderNumber(): string
     {
         do {
             $code = 'ORD-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6));

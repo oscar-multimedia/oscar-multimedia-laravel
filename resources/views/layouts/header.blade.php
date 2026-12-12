@@ -321,6 +321,10 @@
     }
 </style>
 
+@php
+    $cartItemCount = collect(session('customer_cart', []))->sum('quantity');
+@endphp
+
 <nav class="navbar fixed-top shadow-sm navbar-custom" style="background-color: #E8B535;" id="topHeaderNavbar">
     <div class="container-fluid d-flex flex-nowrap justify-content-between align-items-center px-2 px-md-4">
         
@@ -332,7 +336,7 @@
         </div>
 
         <!-- Menu Link Desktop (Hanya Tampil di Layar Tablet & Desktop >= 768px) -->
-        <div class="d-none d-md-flex align-items-center justify-content-end gap-2 gap-md-3 flex-shrink-0">
+        <div class="d-none d-md-flex align-items-center justify-content-end gap-2 flex-shrink-0">
             <!-- Link Home -->
             <a class="text-dark d-inline-flex align-items-center text-decoration-none nav-link-custom {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}" title="Beranda">
                 <svg class="nav-icon" stroke="currentColor" fill="currentColor" stroke-width="0"
@@ -342,17 +346,59 @@
             </a>
             <a class="text-dark text-decoration-none nav-link-custom {{ request()->routeIs('produk') ? 'active' : '' }}" href="{{ route('produk') }}">Katalog Produk</a>
             <a class="text-dark text-decoration-none nav-link-custom {{ request()->routeIs('profile') ? 'active' : '' }}" href="{{ route('profile') }}">Profile</a>
-            <a class="text-dark text-decoration-none nav-link-custom {{ request()->routeIs('kontak') ? 'active' : '' }}" href="{{ route('kontak') }}">Alamat & Kontak</a>
+            <a class="text-dark text-decoration-none nav-link-custom {{ request()->routeIs('kontak') ? 'active' : '' }}" href="{{ route('kontak') }}">Alamat &amp; Kontak</a>
+
+            <a class="text-dark text-decoration-none nav-link-custom position-relative {{ request()->routeIs('customer.cart.*') ? 'active' : '' }}"
+               href="{{ route('customer.cart.index') }}"
+               title="Keranjang Belanja">
+                <i class="bi bi-cart3 me-1"></i>
+                <span>Keranjang</span>
+                @if($cartItemCount > 0)
+                    <span class="badge rounded-pill bg-dark text-warning ms-1" style="font-size: 0.7rem;">{{ $cartItemCount }}</span>
+                @endif
+            </a>
+
+            @auth
+                @if(auth()->user()->canAccessAdmin())
+                    <a class="text-dark text-decoration-none nav-link-custom" href="{{ route('dashboard') }}">
+                        <i class="bi bi-speedometer2 me-1"></i>Dashboard Admin
+                    </a>
+                @endif
+                <a class="text-dark text-decoration-none nav-link-custom {{ request()->routeIs('customer.orders.*') ? 'active' : '' }}" href="{{ route('customer.orders.index') }}">
+                    <i class="bi bi-bag-check me-1"></i>Pesanan Saya
+                </a>
+                <form method="POST" action="{{ route('logout') }}" class="d-inline m-0">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
+                        Keluar
+                    </button>
+                </form>
+            @else
+                <a class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold" href="{{ route('login') }}">
+                    Masuk
+                </a>
+                <a class="btn btn-sm btn-dark text-warning rounded-pill px-3 fw-semibold" href="{{ route('register') }}">
+                    Daftar
+                </a>
+            @endauth
         </div>
 
         {{-- Trigger Menu Mobile (Pojok Kanan Header, Sejajar dengan Running Text) --}}
-        @if(!request()->routeIs('home'))
-        <div class="d-flex d-md-none align-items-center ms-2 flex-shrink-0">
-            <button class="btn btn-sm text-dark p-1 border-0 d-flex align-items-center justify-content-center" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNavDrawer" aria-controls="mobileNavDrawer" aria-label="Buka Menu" style="line-height: 1;">
-                <i class="bi bi-list fs-4"></i>
-            </button>
+        <div class="d-flex d-md-none align-items-center gap-1 ms-2 flex-shrink-0">
+            <a href="{{ route('customer.cart.index') }}" class="btn btn-sm text-dark p-1 border-0 position-relative" aria-label="Keranjang Belanja" style="line-height: 1;">
+                <i class="bi bi-cart3 fs-5"></i>
+                @if($cartItemCount > 0)
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-dark text-warning" style="font-size: 0.6rem;">
+                        {{ $cartItemCount }}
+                    </span>
+                @endif
+            </a>
+            @if(!request()->routeIs('home'))
+                <button class="btn btn-sm text-dark p-1 border-0 d-flex align-items-center justify-content-center" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNavDrawer" aria-controls="mobileNavDrawer" aria-label="Buka Menu" style="line-height: 1;">
+                    <i class="bi bi-list fs-4"></i>
+                </button>
+            @endif
         </div>
-        @endif
 
     </div>
 </nav>
@@ -450,8 +496,8 @@
                             <i class="bi bi-geo-alt-fill"></i>
                         </span>
                         <div>
-                            <div class="nav-card-title">Alamat & Kontak</div>
-                            <div class="nav-card-desc">Lokasi toko & CS WhatsApp</div>
+                            <div class="nav-card-title">Alamat &amp; Kontak</div>
+                            <div class="nav-card-desc">Lokasi toko &amp; CS WhatsApp</div>
                         </div>
                     </div>
                     @if(request()->routeIs('kontak'))
@@ -460,6 +506,73 @@
                         <i class="bi bi-chevron-right text-muted" style="font-size: 0.75rem; opacity: 0.4;"></i>
                     @endif
                 </a>
+            </div>
+
+            {{-- Bagian Akun & Pemesanan --}}
+            <div class="drawer-section-title">PESANAN &amp; AKUN</div>
+            <div class="drawer-nav-list mb-3">
+                <a href="{{ route('customer.cart.index') }}" class="drawer-nav-card {{ request()->routeIs('customer.cart.*') ? 'active' : '' }}">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="nav-squircle">
+                            <i class="bi bi-cart3"></i>
+                        </span>
+                        <div>
+                            <div class="nav-card-title">Keranjang Belanja</div>
+                            <div class="nav-card-desc">{{ $cartItemCount > 0 ? $cartItemCount . ' item siap checkout' : 'Belum ada item' }}</div>
+                        </div>
+                    </div>
+                    @if($cartItemCount > 0)
+                        <span class="badge rounded-pill bg-dark text-warning">{{ $cartItemCount }}</span>
+                    @else
+                        <i class="bi bi-chevron-right text-muted" style="font-size: 0.75rem; opacity: 0.4;"></i>
+                    @endif
+                </a>
+
+                @auth
+                    @if(auth()->user()->canAccessAdmin())
+                        <a href="{{ route('dashboard') }}" class="drawer-nav-card">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="nav-squircle">
+                                    <i class="bi bi-speedometer2"></i>
+                                </span>
+                                <div>
+                                    <div class="nav-card-title">Dashboard Admin</div>
+                                    <div class="nav-card-desc">Kelola toko &amp; pesanan</div>
+                                </div>
+                            </div>
+                            <i class="bi bi-chevron-right text-muted" style="font-size: 0.75rem; opacity: 0.4;"></i>
+                        </a>
+                    @endif
+
+                    <a href="{{ route('customer.orders.index') }}" class="drawer-nav-card {{ request()->routeIs('customer.orders.*') ? 'active' : '' }}">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="nav-squircle">
+                                <i class="bi bi-bag-check-fill"></i>
+                            </span>
+                            <div>
+                                <div class="nav-card-title">Pesanan Saya</div>
+                                <div class="nav-card-desc">{{ auth()->user()->name }}</div>
+                            </div>
+                        </div>
+                        <i class="bi bi-chevron-right text-muted" style="font-size: 0.75rem; opacity: 0.4;"></i>
+                    </a>
+
+                    <form method="POST" action="{{ route('logout') }}" class="mt-2">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100 rounded-pill py-2 fw-semibold">
+                            <i class="bi bi-box-arrow-right me-1"></i> Keluar Akun
+                        </button>
+                    </form>
+                @else
+                    <div class="d-grid gap-2 mt-2">
+                        <a href="{{ route('login') }}" class="btn btn-outline-dark btn-sm rounded-pill py-2 fw-semibold">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
+                        </a>
+                        <a href="{{ route('register') }}" class="btn btn-dark text-warning btn-sm rounded-pill py-2 fw-semibold">
+                            <i class="bi bi-person-plus me-1"></i> Daftar Akun Baru
+                        </a>
+                    </div>
+                @endauth
             </div>
 
             {{-- Bagian Kategori Produk Berikon --}}

@@ -7,14 +7,22 @@ use Illuminate\Foundation\Configuration\Middleware;
 if (!function_exists('cloudinary_url')) {
     function cloudinary_url($path, $transformations = 'f_webp,q_auto:eco') {
         if (!$path) return '';
-        $trans = $transformations ? trim($transformations, '/') : 'f_webp,q_auto:eco';
-        $trans = str_replace('f_auto', 'f_webp', $trans);
-        if (str_contains($trans, 'q_auto') && !str_contains($trans, 'q_auto:')) {
-            $trans = str_replace('q_auto', 'q_auto:eco', $trans);
+        $isPdf = str_ends_with(strtolower((string) parse_url($path, PHP_URL_PATH)), '.pdf');
+        $trans = ($transformations === null || $transformations === '' || $isPdf)
+            ? ''
+            : trim($transformations, '/');
+        if ($trans !== '') {
+            $trans = str_replace('f_auto', 'f_webp', $trans);
+            if (str_contains($trans, 'q_auto') && !str_contains($trans, 'q_auto:')) {
+                $trans = str_replace('q_auto', 'q_auto:eco', $trans);
+            }
         }
 
         // Jika path sudah berupa URL Cloudinary lengkap (misal tersimpan di DB)
         if (str_contains($path, 'res.cloudinary.com')) {
+            if ($trans === '') {
+                return $path;
+            }
             if (preg_match('#/image/upload/(?:([a-zA-Z0-9_,:]+)/)?(.*)$#', $path, $matches)) {
                 $firstSegment = $matches[1] ?? '';
                 // Jika sudah ada segment transformasi (mengandung _ atau , atau :)
@@ -38,7 +46,8 @@ if (!function_exists('cloudinary_url')) {
             $cloudName = env('EXTERNAL_S3_CLOUDINARY_NAME', 'wetpkzmj');
         }
         $cleanPath = ltrim($path, '/');
-        return "https://res.cloudinary.com/{$cloudName}/image/upload/{$trans}/{$cleanPath}";
+        $transSegment = $trans !== '' ? $trans . '/' : '';
+        return "https://res.cloudinary.com/{$cloudName}/image/upload/{$transSegment}{$cleanPath}";
     }
 }
 

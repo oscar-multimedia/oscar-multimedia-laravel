@@ -6,6 +6,8 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KontakController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\CustomerCartController;
+use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\StockOpnameController;
@@ -14,11 +16,6 @@ use App\Http\Controllers\KategoriController;
 
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
-
-
-Route::get('/register', function () {
-    return redirect('/login');
-});
 
 Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
 // Route::get('/profile', function () {
@@ -33,6 +30,27 @@ Route::get('/kontak', [KontakController::class, 'show'])->name('kontak');
 Route::get('/produk/{produk}', [ProdukController::class, 'show'])->name('detail');
 
 Route::get('/produk', [ProdukController::class, 'katalog'])->name('produk');
+
+// Keranjang Pelanggan (Bisa diakses guest & user login)
+Route::get('/keranjang', [CustomerCartController::class, 'index'])->name('customer.cart.index');
+Route::post('/keranjang/tambah', [CustomerCartController::class, 'add'])
+    ->middleware('throttle:20,1')
+    ->name('customer.cart.add');
+Route::patch('/keranjang/{key}', [CustomerCartController::class, 'update'])->name('customer.cart.update');
+Route::delete('/keranjang/{key}', [CustomerCartController::class, 'remove'])->name('customer.cart.remove');
+
+// Checkout & Riwayat Pesanan Customer (Wajib login)
+Route::middleware('auth')->group(function () {
+    Route::get('/checkout', [CustomerOrderController::class, 'checkout'])->name('customer.checkout');
+    Route::post('/checkout', [CustomerOrderController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('customer.checkout.store');
+    Route::get('/pesanan-saya', [CustomerOrderController::class, 'index'])->name('customer.orders.index');
+    Route::get('/pesanan-saya/{order}', [CustomerOrderController::class, 'show'])->name('customer.orders.show');
+    Route::post('/pesanan-saya/{order}/bukti-bayar', [CustomerOrderController::class, 'storeProof'])
+        ->middleware('throttle:10,1')
+        ->name('customer.orders.proof.store');
+});
 
 Route::middleware(['auth', 'admin'])->group(function () {
     // Halaman dashboard operasional (KPI & Low Stock)
@@ -72,6 +90,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/admin/orders/{order}/payments', [AdminOrderController::class, 'storePayment'])->name('admin.orders.payments.store');
     Route::patch('/admin/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('admin.orders.status');
     Route::post('/admin/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('admin.orders.cancel');
+    Route::post('/admin/orders/{order}/proofs/{proof}/approve', [AdminOrderController::class, 'approveProof'])->name('admin.orders.proofs.approve');
+    Route::post('/admin/orders/{order}/proofs/{proof}/reject', [AdminOrderController::class, 'rejectProof'])->name('admin.orders.proofs.reject');
     Route::get('/admin/orders/{order}/receipt', [AdminOrderController::class, 'receipt'])->name('admin.orders.receipt');
 
     // Kartu Stok & Restock Barang Masuk

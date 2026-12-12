@@ -26,6 +26,14 @@
             </a>
         </div>
 
+        @php
+            try {
+                $pendingProofCount = \App\Models\OrderPaymentProof::where('status', 'pending')->count();
+            } catch (\Throwable) {
+                $pendingProofCount = 0;
+            }
+        @endphp
+
         <div>
             <div class="sidebar-section-label">Operasional</div>
             <div class="d-flex flex-column gap-1">
@@ -34,6 +42,9 @@
                         <i class="bi bi-receipt"></i>
                         <span class="sidebar-text">Pesanan</span>
                     </div>
+                    @if($pendingProofCount > 0)
+                        <span class="admin-badge admin-badge-danger ms-auto sidebar-badge" style="font-size: 0.68rem; padding: 0.1rem 0.42rem;">{{ $pendingProofCount }}</span>
+                    @endif
                 </a>
                 <a href="{{ route('admin.stock-movements.index') }}" title="Kartu Stok" class="admin-nav-link {{ request()->routeIs('admin.stock-movements.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">

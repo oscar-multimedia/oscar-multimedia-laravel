@@ -101,6 +101,25 @@
     @include('layouts.footer')
 
     <script src="{{ asset('js/bootstrap.bundle.min.js') }}" defer></script>
+    <script>
+        document.addEventListener('input', function (e) {
+            const target = e.target;
+            if (!(target instanceof HTMLInputElement)) return;
+            if (target.hasAttribute('data-digits-only')) {
+                const cleaned = target.value.replace(/\D+/g, '');
+                if (target.value !== cleaned) target.value = cleaned;
+                target.setCustomValidity(
+                    cleaned.length > 0 && (cleaned.length < 8 || cleaned.length > 15)
+                        ? 'No. WhatsApp / HP harus berupa angka saja (8–15 digit).'
+                        : ''
+                );
+            }
+            if (target.type === 'number' && target.min !== '' && Number(target.min) >= 0 && target.value !== '') {
+                const num = Number(target.value);
+                if (!Number.isNaN(num) && num < Number(target.min)) target.value = target.min;
+            }
+        });
+    </script>
     @stack('scripts')
 </body>
 </html>

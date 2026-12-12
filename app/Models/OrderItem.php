@@ -15,6 +15,8 @@ class OrderItem extends Model
         'quantity',
         'subtotal',
         'notes',
+        'design_file_path',
+        'design_link',
     ];
 
     protected function casts(): array

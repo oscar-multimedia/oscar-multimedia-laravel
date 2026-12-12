@@ -3,74 +3,104 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Oscar Multimedia</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
+    <title>Masuk - Oscar Multimedia</title>
+    <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/bootstrap-icons.min.css') }}">
     <style>
-        /* Style kustom untuk layout */
         html, body {
-            height: 100%; /* Membuat body memenuhi tinggi layar */
+            min-height: 100%;
         }
-
         body {
-            display: flex; /* Menggunakan Flexbox untuk centering */
-            align-items: center; /* Menengahkan secara vertikal */
-            justify-content: center; /* Menengahkan secara horizontal */
-            background-color: #f8f9fa; /* Warna latar belakang abu-abu muda */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(180deg, #faf7f2 0%, #f1ede4 100%);
+            padding: 1.25rem;
         }
-
-        /* Kustomisasi kartu login */
         .login-card {
             width: 100%;
-            max-width: 500px;
-            /* Gunakan kode warna ini untuk abu-abu yang lebih terang */
-            border: 1px solid #ced4da; /* Abu-abu terang, warna border default Bootstrap */
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            max-width: 460px;
+            border: 1px solid #e2d9cb;
+            border-radius: 16px;
+            box-shadow: 0 12px 32px rgba(30, 27, 22, 0.08);
+            background: #ffffff;
+        }
+        .btn-oscar-gold {
+            background-color: #e8b535;
+            border-color: #d9a426;
+            color: #1e1b16;
+            font-weight: 700;
+        }
+        .btn-oscar-gold:hover {
+            background-color: #d9a426;
+            border-color: #c4921e;
+            color: #1e1b16;
         }
     </style>
 </head>
 <body>
 
-    <div class="card login-card p-4">
+    <div class="card login-card p-3 p-sm-4">
         <div class="card-body">
-            
             <div class="text-center mb-4">
-                {{-- Ganti 'path/ke/logo.png' dengan path logo Anda --}}
-                <img src="{{ asset('logo_oscar_old.png') }}" alt="Oscar Multimedia Logo" style="width: 150px;">
+                <a href="{{ route('home') }}" class="d-inline-block">
+                    <img src="{{ asset('logo_oscar_old.png') }}" alt="Oscar Multimedia Logo" style="width: 150px;">
+                </a>
+                <h1 class="h5 fw-bold mt-3 mb-1" style="color: #1e1b16;">Masuk ke Akun Anda</h1>
+                <p class="text-muted small mb-0">Masuk untuk melanjutkan checkout dan memantau status pesanan Anda.</p>
             </div>
+
+            @if(session('status'))
+                <div class="alert alert-success small py-2 mb-3">{{ session('status') }}</div>
+            @endif
 
             <form method="POST" action="{{ route('login') }}">
                 @csrf
                 <div class="mb-3">
-                    <label for="email" class="form-label">Email Address</label>
+                    <label for="email" class="form-label small fw-semibold">Email</label>
                     <input id="email" type="email"
                         class="form-control @error('email') is-invalid @enderror"
-                        name="email" value="{{ old('email') }}" required autofocus>
+                        name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
+                        placeholder="nama@email.com">
                     @error('email')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
                 </div>
 
                 <div class="mb-3">
-                    <label for="password" class="form-label">Password</label>
+                    <label for="password" class="form-label small fw-semibold">Kata Sandi</label>
                     <input id="password" type="password"
                         class="form-control @error('password') is-invalid @enderror"
-                        name="password" required>
+                        name="password" required autocomplete="current-password"
+                        placeholder="Masukkan kata sandi">
                     @error('password')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
                 </div>
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-primary">
-                        Login
+
+                <div class="d-grid mt-4">
+                    <button type="submit" class="btn btn-oscar-gold py-2">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
                     </button>
                 </div>
             </form>
 
+            <hr class="my-4" style="border-color: #ece7dd;">
+
+            <div class="text-center small text-muted">
+                Belum punya akun?
+                <a href="{{ route('register') }}" class="fw-semibold text-decoration-none" style="color: #9a6b06;">
+                    Daftar sekarang
+                </a>
+            </div>
+            <div class="text-center mt-2">
+                <a href="{{ route('home') }}" class="small text-muted text-decoration-none">
+                    <i class="bi bi-arrow-left me-1"></i>Kembali ke Beranda
+                </a>
+            </div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
 </body>
 </html>

@@ -354,6 +354,129 @@
         transform: translateY(-3px) scale(1.05) !important;
         box-shadow: 0 8px 22px rgba(232, 181, 53, 0.5);
     }
+
+    /* === Online Order & Design Upload Card === */
+    .order-online-card {
+        background-color: #ffffff;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+    }
+    .order-section-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e1b16;
+        padding-bottom: 0.65rem;
+        border-bottom: 2px solid #e8b535;
+        margin-bottom: 1.15rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .order-section-title i {
+        color: #b8860b;
+    }
+    .qty-stepper {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+    .qty-stepper button {
+        width: 38px;
+        height: 40px;
+        border: none;
+        background: #faf7f2;
+        color: #1e1b16;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .qty-stepper button:hover {
+        background: #f3e4b8;
+    }
+    .qty-stepper input {
+        width: 72px;
+        height: 40px;
+        border: none;
+        border-left: 1px solid #e2e8f0;
+        border-right: 1px solid #e2e8f0;
+        text-align: center;
+        font-weight: 700;
+    }
+    .design-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: #faf7f2;
+        border: 1px solid #e2d9cb;
+        border-radius: 12px;
+        padding: 4px;
+        gap: 4px;
+        margin-bottom: 1rem;
+    }
+    .design-tab-btn {
+        border: none;
+        background: transparent;
+        border-radius: 9px;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #64748b;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .design-tab-btn.active {
+        background: #ffffff;
+        color: #9a6b06;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+    .design-upload-zone {
+        border: 2px dashed #e2d9cb;
+        border-radius: 14px;
+        background: #fcfbf8;
+        padding: 1.25rem;
+        text-align: center;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .design-upload-zone.is-dragover {
+        border-color: #e8b535;
+        background: #fffdf5;
+    }
+    .design-tips-box {
+        background: #fff8e6;
+        border: 1px solid #f3d88a;
+        border-radius: 14px;
+        padding: 1rem 1.1rem;
+        font-size: 0.84rem;
+        color: #5c4810;
+    }
+    .btn-order-gold {
+        background: linear-gradient(135deg, #e8b535 0%, #f4c842 100%);
+        color: #1a1a1a !important;
+        border: 1px solid #d9a426;
+        font-weight: 700;
+        border-radius: 12px;
+        padding: 0.75rem 1.4rem;
+        transition: all 0.2s ease;
+    }
+    .btn-order-gold:hover {
+        background: linear-gradient(135deg, #d9a426 0%, #e8b535 100%);
+        transform: translateY(-1px);
+    }
+    .btn-cart-outline {
+        background: #ffffff;
+        color: #1e1b16 !important;
+        border: 1.5px solid #cbd5e1;
+        font-weight: 600;
+        border-radius: 12px;
+        padding: 0.75rem 1.35rem;
+        transition: all 0.2s ease;
+    }
+    .btn-cart-outline:hover {
+        background: #faf7f2;
+        border-color: #e8b535;
+    }
 </style>
 
 <div class="container py-2 py-md-3">
@@ -377,6 +500,31 @@
             </div>
         </nav>
     </div>
+
+    {{-- Flash Notifications --}}
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show rounded-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert">
+            <div><i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}</div>
+            <a href="{{ route('customer.cart.index') }}" class="btn btn-sm btn-success fw-semibold">
+                <i class="bi bi-cart3 me-1"></i>Lihat Keranjang
+            </a>
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger rounded-3 mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('error') }}
+        </div>
+    @endif
+    @if($errors->any())
+        <div class="alert alert-danger rounded-3 mb-3" role="alert">
+            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle-fill me-1"></i>Mohon periksa form pesanan Anda:</div>
+            <ul class="mb-0 small">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     {{-- Main Product Card --}}
     <div class="product-detail-card p-3 p-md-4 p-lg-5">
@@ -506,6 +654,190 @@
         </div>
     </div>
 
+    {{-- Form Order Online & Upload Desain --}}
+    @php
+        $canOrderOnline = $produk->is_active && $produk->harga > 0 && ($produk->isService() || $produk->stock > 0);
+        $maxOrderQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
+        $initialDesignMode = old('design_mode', auth()->check() ? 'file' : 'link');
+    @endphp
+    @if($produk->is_active && $produk->harga > 0)
+        <div class="order-online-card p-3 p-md-4 mt-4" id="onlineOrderSection">
+            @if(!$canOrderOnline)
+                <div class="alert alert-warning mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-box-seam fs-5"></i>
+                    <span>Stok barang sedang habis. Silakan klik <strong>Pesan via WhatsApp</strong> di atas untuk konfirmasi ketersediaan stok.</span>
+                </div>
+            @else
+                <form method="POST" action="{{ route('customer.cart.add') }}" enctype="multipart/form-data" id="onlineOrderForm">
+                    @csrf
+                    <input type="hidden" name="produk_id" value="{{ $produk->id }}">
+                    <input type="hidden" name="design_mode" id="designModeInput" value="{{ $initialDesignMode }}">
+
+                    <div class="row g-4">
+                        {{-- Kolom Kiri: Form Order --}}
+                        <div class="col-12 col-lg-6">
+                            <div class="order-section-title">
+                                <i class="bi bi-clipboard2-check"></i>
+                                <span>Form Order Online</span>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-12 col-sm-6">
+                                    <label for="orderQtyInput" class="form-label small fw-semibold">Jumlah *</label>
+                                    <div>
+                                        <div class="qty-stepper">
+                                            <button type="button" id="qtyMinusBtn" aria-label="Kurangi jumlah">−</button>
+                                            <input type="number"
+                                                   id="orderQtyInput"
+                                                   name="quantity"
+                                                   min="1"
+                                                   max="{{ $maxOrderQty }}"
+                                                   value="{{ old('quantity', 1) }}"
+                                                   required>
+                                            <button type="button" id="qtyPlusBtn" aria-label="Tambah jumlah">+</button>
+                                        </div>
+                                        @if($produk->isProduct())
+                                            <div class="form-text small text-muted mt-1">Stok tersedia: {{ $produk->stock }} pcs</div>
+                                        @endif
+                                    </div>
+                                    @error('quantity')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                                </div>
+
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label small fw-semibold">Harga Satuan</label>
+                                    <input type="text"
+                                           class="form-control bg-light fw-bold"
+                                           value="Rp {{ number_format($produk->harga, 0, ',', '.') }}"
+                                           readonly>
+                                </div>
+
+                                <div class="col-12">
+                                    <label for="orderNotesInput" class="form-label small fw-semibold">Catatan Spesifikasi</label>
+                                    <textarea id="orderNotesInput"
+                                              name="notes"
+                                              rows="4"
+                                              maxlength="500"
+                                              class="form-control @error('notes') is-invalid @enderror"
+                                              placeholder="Contoh: Ukuran 3x1m, finishing mata ayam 4 sudut, laminasi doff...">{{ old('notes') }}</textarea>
+                                    <div class="form-text small text-muted">Opsional (maks. 500 karakter).</div>
+                                    @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Kolom Kanan: Upload Desain --}}
+                        <div class="col-12 col-lg-6">
+                            <div class="order-section-title">
+                                <i class="bi bi-cloud-arrow-up"></i>
+                                <span>Upload Desain</span>
+                            </div>
+
+                            <div class="design-tabs" role="tablist">
+                                <button type="button"
+                                        class="design-tab-btn {{ $initialDesignMode === 'file' ? 'active' : '' }}"
+                                        data-design-tab="file">
+                                    <i class="bi bi-upload me-1"></i>Upload File
+                                </button>
+                                <button type="button"
+                                        class="design-tab-btn {{ $initialDesignMode === 'link' ? 'active' : '' }}"
+                                        data-design-tab="link">
+                                    <i class="bi bi-link-45deg me-1"></i>Link Desain
+                                </button>
+                            </div>
+
+                            {{-- Tab 1: Upload File --}}
+                            <div id="designTabFile" class="{{ $initialDesignMode === 'file' ? '' : 'd-none' }}">
+                                @auth
+                                    <div class="row g-3 align-items-stretch">
+                                        <div class="col-12 col-sm-6">
+                                            <div class="design-upload-zone h-100 d-flex flex-column justify-content-center align-items-center" id="designDropZone">
+                                                <i class="bi bi-cloud-arrow-up-fill fs-2 mb-2" style="color: #e8b535;"></i>
+                                                <div class="small fw-semibold mb-1">Pilih file desain Anda</div>
+                                                <div class="text-muted mb-2" style="font-size: 0.75rem;" id="selectedDesignFileName">JPG, PNG, WEBP, atau PDF (Maks. 4 MB)</div>
+                                                <label for="designFileInput" class="btn btn-sm btn-order-gold px-3 mb-0" style="cursor: pointer;">
+                                                    <i class="bi bi-folder2-open me-1"></i>Pilih File
+                                                </label>
+                                                <input type="file"
+                                                       id="designFileInput"
+                                                       name="design_file"
+                                                       class="d-none @error('design_file') is-invalid @enderror"
+                                                       accept=".jpg,.jpeg,.png,.webp,.pdf">
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-sm-6">
+                                            <div class="design-tips-box h-100">
+                                                <div class="fw-bold mb-2"><i class="bi bi-lightbulb-fill me-1 text-warning"></i>Tips Upload Desain</div>
+                                                <ul class="ps-3 mb-0 small d-flex flex-column gap-1">
+                                                    <li>Pastikan desain sudah siap cetak.</li>
+                                                    <li>Resolusi minimal 300 DPI agar tajam.</li>
+                                                    <li>Gunakan mode warna CMYK untuk hasil akurat.</li>
+                                                    <li>File &gt; 4 MB atau CDR/AI/PSD gunakan tab <strong>Link Desain</strong>.</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    @error('design_file')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+                                @else
+                                    <div class="alert alert-warning mb-0 small">
+                                        <div class="fw-semibold mb-1"><i class="bi bi-shield-lock me-1"></i>Masuk Terlebih Dahulu untuk Upload File</div>
+                                        <p class="mb-2">Pengunjung dapat menambah produk ke keranjang menggunakan tab <strong>Link Desain</strong> (Google Drive / Canva / Figma), atau masuk ke akun terlebih dahulu untuk unggah file langsung.</p>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <a href="{{ route('login') }}" class="btn btn-sm btn-dark text-warning fw-semibold">Masuk Akun</a>
+                                            <button type="button" class="btn btn-sm btn-outline-dark fw-semibold" id="switchToLinkTabBtn">Gunakan Link Desain</button>
+                                        </div>
+                                    </div>
+                                @endauth
+                            </div>
+
+                            {{-- Tab 2: Link Desain --}}
+                            <div id="designTabLink" class="{{ $initialDesignMode === 'link' ? '' : 'd-none' }}">
+                                <div class="mb-3">
+                                    <label for="designLinkInput" class="form-label small fw-semibold">URL Link Desain (Google Drive / Canva / Figma / WeTransfer)</label>
+                                    <input type="url"
+                                           id="designLinkInput"
+                                           name="design_link"
+                                           maxlength="500"
+                                           value="{{ old('design_link') }}"
+                                           class="form-control @error('design_link') is-invalid @enderror"
+                                           placeholder="https://drive.google.com/file/d/...">
+                                    @error('design_link')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
+                                <div class="design-tips-box">
+                                    <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1 text-warning"></i>Tips Bagikan Link Desain</div>
+                                    <ul class="ps-3 mb-0 small d-flex flex-column gap-1">
+                                        <li>Pastikan akses link diset ke <strong>"Anyone with the link can view"</strong>.</li>
+                                        <li>Cocok untuk file besar (CDR, AI, PSD, RAR/ZIP, atau PDF di atas 4 MB).</li>
+                                        <li>Opsional: boleh dikosongkan jika belum ada desain atau ingin konsultasi dulu.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Footer Aksi Checkout --}}
+                    <hr class="my-4" style="border-color: #f1f5f9;">
+                    <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-3">
+                        <div>
+                            <div class="small text-muted">Subtotal Pesanan</div>
+                            <div class="fs-4 fw-bold text-danger" id="orderSubtotalDisplay" data-unit-price="{{ (int) $produk->harga }}">
+                                Rp {{ number_format((int) $produk->harga * (int) old('quantity', 1), 0, ',', '.') }}
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            <button type="submit" name="action" value="add_to_cart" class="btn btn-cart-outline">
+                                <i class="bi bi-cart-plus me-1"></i>Tambah ke Keranjang
+                            </button>
+                            <button type="submit" name="action" value="buy_now" class="btn btn-order-gold">
+                                <i class="bi bi-bag-check-fill me-1"></i>Pesan Sekarang
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            @endif
+        </div>
+    @endif
+
     {{-- Section Produk Terkait --}}
     @if(isset($relatedProducts) && $relatedProducts->count() > 0)
         <div class="mt-5 pt-3">
@@ -571,3 +903,104 @@
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const qtyInput = document.getElementById('orderQtyInput');
+        const qtyMinusBtn = document.getElementById('qtyMinusBtn');
+        const qtyPlusBtn = document.getElementById('qtyPlusBtn');
+        const subtotalEl = document.getElementById('orderSubtotalDisplay');
+        const modeInput = document.getElementById('designModeInput');
+        const fileTabEl = document.getElementById('designTabFile');
+        const linkTabEl = document.getElementById('designTabLink');
+        const tabBtns = document.querySelectorAll('[data-design-tab]');
+        const switchToLinkBtn = document.getElementById('switchToLinkTabBtn');
+        const fileInput = document.getElementById('designFileInput');
+        const fileNameLabel = document.getElementById('selectedDesignFileName');
+        const dropZone = document.getElementById('designDropZone');
+
+        function refreshSubtotal() {
+            if (!qtyInput || !subtotalEl) return;
+            const unit = Number(subtotalEl.dataset.unitPrice || 0);
+            const maxQty = Number(qtyInput.max || 10000);
+            let qty = parseInt(qtyInput.value || '1', 10);
+            if (Number.isNaN(qty) || qty < 1) qty = 1;
+            if (qty > maxQty) qty = maxQty;
+            qtyInput.value = qty;
+            subtotalEl.textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(unit * qty);
+        }
+
+        if (qtyMinusBtn && qtyInput) {
+            qtyMinusBtn.addEventListener('click', function () {
+                qtyInput.value = Math.max(1, (parseInt(qtyInput.value || '1', 10) || 1) - 1);
+                refreshSubtotal();
+            });
+        }
+        if (qtyPlusBtn && qtyInput) {
+            qtyPlusBtn.addEventListener('click', function () {
+                const maxQty = Number(qtyInput.max || 10000);
+                qtyInput.value = Math.min(maxQty, (parseInt(qtyInput.value || '1', 10) || 1) + 1);
+                refreshSubtotal();
+            });
+        }
+        if (qtyInput) {
+            qtyInput.addEventListener('input', refreshSubtotal);
+            refreshSubtotal();
+        }
+
+        function setDesignTab(mode) {
+            if (!modeInput || !fileTabEl || !linkTabEl) return;
+            modeInput.value = mode;
+            fileTabEl.classList.toggle('d-none', mode !== 'file');
+            linkTabEl.classList.toggle('d-none', mode !== 'link');
+            tabBtns.forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.designTab === mode);
+            });
+        }
+
+        tabBtns.forEach((btn) => {
+            btn.addEventListener('click', function () {
+                setDesignTab(btn.dataset.designTab);
+            });
+        });
+
+        if (switchToLinkBtn) {
+            switchToLinkBtn.addEventListener('click', function () {
+                setDesignTab('link');
+            });
+        }
+
+        if (fileInput && fileNameLabel) {
+            fileInput.addEventListener('change', function () {
+                if (fileInput.files && fileInput.files.length > 0) {
+                    fileNameLabel.textContent = fileInput.files[0].name;
+                }
+            });
+        }
+
+        if (dropZone && fileInput) {
+            ['dragenter', 'dragover'].forEach((evt) => {
+                dropZone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    dropZone.classList.add('is-dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach((evt) => {
+                dropZone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    dropZone.classList.remove('is-dragover');
+                });
+            });
+            dropZone.addEventListener('drop', function (e) {
+                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    fileInput.files = e.dataTransfer.files;
+                    if (fileNameLabel) {
+                        fileNameLabel.textContent = e.dataTransfer.files[0].name;
+                    }
+                }
+            });
+        }
+    })();
+</script>
+@endpush

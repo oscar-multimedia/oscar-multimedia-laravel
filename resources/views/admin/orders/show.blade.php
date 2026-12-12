@@ -34,7 +34,7 @@
 
     <x-admin.page-header
         :title="$order->order_number"
-        :subtitle="'Dibuat ' . $order->created_at->format('d M Y H:i') . ' oleh ' . ($order->creator?->name ?? 'Admin')"
+        :subtitle="'Dibuat ' . $order->created_at->format('d M Y H:i') . ' · ' . ($order->creator?->name ? 'Kasir: ' . $order->creator->name : 'Order via Website')"
         :backUrl="route('admin.orders.index')">
         <x-slot:actions>
             @if($waSummary = $order->whatsappSummaryUrl())
@@ -128,7 +128,7 @@
         {{-- Bar 2: Meta Info Pelanggan & Ringkasan Status --}}
         <div class="admin-order-meta-strip">
             <div>
-                <div class="admin-order-meta-label">Pelanggan &amp; WA</div>
+                <div class="admin-order-meta-label">Pelanggan, WA &amp; Email</div>
                 <div class="fw-semibold" style="color: var(--admin-text);">{{ $order->customer_name }}</div>
                 <div style="font-size: 0.76rem; color: var(--admin-muted);">
                     @if($order->customer_phone)
@@ -140,12 +140,17 @@
                         @endif
                     @endif
                 </div>
+                @if($order->customer_email)
+                    <div style="font-size: 0.74rem; color: var(--admin-muted);">{{ $order->customer_email }}</div>
+                @endif
             </div>
 
             <div>
                 <div class="admin-order-meta-label">Sumber Order</div>
-                <div class="fw-semibold" style="color: var(--admin-text);">{{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }}</div>
-                <div style="font-size: 0.76rem; color: var(--admin-muted);">Kasir: {{ $order->creator?->name ?? 'Admin' }}</div>
+                <div class="fw-semibold" style="color: var(--admin-text);">{{ $order->channelLabel() }}</div>
+                <div style="font-size: 0.76rem; color: var(--admin-muted);">
+                    {{ $order->creator ? 'Kasir: ' . $order->creator->name : 'Pelanggan Online' }}
+                </div>
             </div>
 
             <div>
@@ -212,6 +217,24 @@
                                 @if($item->notes)
                                     <div style="font-size: 0.74rem; color: var(--admin-muted);">{{ $item->notes }}</div>
                                 @endif
+                                @if($item->design_file_path || $item->design_link)
+                                    <div class="d-flex flex-wrap gap-1 mt-1">
+                                        @if($item->design_file_path)
+                                            <a href="{{ cloudinary_url($item->design_file_path) }}" target="_blank" rel="noopener noreferrer"
+                                               class="btn-admin-secondary py-0 px-2" style="font-size: 0.72rem;">
+                                                <i class="bi bi-file-earmark-arrow-down"></i>
+                                                <span>File Desain</span>
+                                            </a>
+                                        @endif
+                                        @if($item->design_link)
+                                            <a href="{{ $item->design_link }}" target="_blank" rel="noopener noreferrer"
+                                               class="btn-admin-secondary py-0 px-2" style="font-size: 0.72rem;">
+                                                <i class="bi bi-link-45deg"></i>
+                                                <span>Link Desain</span>
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             <td class="text-end tabular-nums text-nowrap">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
                             <td class="text-center tabular-nums text-nowrap">{{ $item->quantity }}</td>
@@ -243,6 +266,110 @@
                 <span class="tabular-nums">Rp {{ number_format($order->total, 0, ',', '.') }}</span>
             </div>
         </div>
+
+        @if($order->paymentProofs->isNotEmpty())
+            {{-- Bar 3.5: Verifikasi Bukti Pembayaran Online --}}
+            <div class="admin-order-section-head">
+                <h2 class="mb-0 fw-semibold d-flex align-items-center gap-2" style="font-size: 0.88rem; color: var(--admin-text);">
+                    <i class="bi bi-shield-check" style="color: var(--admin-gold-text);"></i>
+                    <span>Verifikasi Bukti Pembayaran</span>
+                </h2>
+                <x-admin.badge :tone="$order->paymentProofs->where('status', 'pending')->isNotEmpty() ? 'warning' : 'neutral'">
+                    {{ $order->paymentProofs->where('status', 'pending')->count() }} menunggu
+                </x-admin.badge>
+            </div>
+            <div class="p-3 d-flex flex-column gap-3" style="background-color: var(--admin-bg);">
+                @foreach($order->paymentProofs as $proof)
+                    @php
+                        $proofTone = match($proof->status) {
+                            'approved' => 'success',
+                            'rejected' => 'danger',
+                            default => 'warning',
+                        };
+                        $proofLabel = match($proof->status) {
+                            'approved' => 'Disetujui',
+                            'rejected' => 'Ditolak',
+                            default => 'Menunggu Verifikasi',
+                        };
+                    @endphp
+                    <div class="p-3 rounded-3 border bg-white d-flex flex-column flex-md-row gap-3 align-items-md-center justify-content-between">
+                        <div class="d-flex align-items-start gap-3">
+                            <a href="{{ cloudinary_url($proof->proof_image_path) }}" target="_blank" rel="noopener noreferrer" class="flex-shrink-0">
+                                <img src="{{ cloudinary_url($proof->proof_image_path, 'f_webp,q_auto:eco,w_140,c_limit') }}"
+                                     alt="Bukti #{{ $proof->id }}"
+                                     class="rounded-2 border"
+                                     style="width: 72px; height: 72px; object-fit: cover;">
+                            </a>
+                            <div class="small">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span class="fw-bold tabular-nums">Rp {{ number_format($proof->claimed_amount, 0, ',', '.') }}</span>
+                                    <x-admin.badge tone="neutral">{{ strtoupper($proof->method) }}</x-admin.badge>
+                                    <x-admin.badge :tone="$proofTone">{{ $proofLabel }}</x-admin.badge>
+                                </div>
+                                <div style="color: var(--admin-muted);">
+                                    Diunggah {{ $proof->created_at->format('d M Y H:i') }}
+                                    @if($proof->verifier)
+                                        &middot; Diverifikasi oleh {{ $proof->verifier->name }}
+                                    @endif
+                                </div>
+                                @if($proof->notes)
+                                    <div style="color: var(--admin-muted);">Catatan: {{ $proof->notes }}</div>
+                                @endif
+                                @if($proof->rejection_reason)
+                                    <div class="mt-1" style="color: var(--admin-danger-text);">Alasan ditolak: {{ $proof->rejection_reason }}</div>
+                                @endif
+                                <div class="mt-1">
+                                    <a href="{{ cloudinary_url($proof->proof_image_path) }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-semibold" style="color: var(--admin-gold-text);">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Buka Gambar Penuh
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if($proof->isPending() && $order->status !== 'cancelled')
+                            <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-end gap-2">
+                                <form action="{{ route('admin.orders.proofs.approve', [$order, $proof]) }}"
+                                      method="POST"
+                                      data-confirm="1"
+                                      data-confirm-tone="warning"
+                                      data-confirm-title="Setujui Bukti Pembayaran?"
+                                      data-confirm-message="Pembayaran sebesar nominal terverifikasi akan dicatat dan stok barang (jika belum dipotong) akan dikurangi otomatis."
+                                      data-confirm-label="Ya, Setujui"
+                                      data-confirm-icon="bi-check2-circle"
+                                      class="d-flex flex-wrap align-items-end gap-2">
+                                    @csrf
+                                    <div>
+                                        <label for="verifiedAmount-{{ $proof->id }}" class="form-label mb-1" style="font-size: 0.72rem; color: var(--admin-muted);">Nominal Disetujui</label>
+                                        <input type="number"
+                                               id="verifiedAmount-{{ $proof->id }}"
+                                               name="verified_amount"
+                                               min="1"
+                                               max="{{ max(1, $order->remaining_amount) }}"
+                                               value="{{ min($proof->claimed_amount, max(1, $order->remaining_amount)) }}"
+                                               class="admin-input tabular-nums"
+                                               style="width: 145px;"
+                                               required>
+                                    </div>
+                                    <button type="submit" class="btn-admin-primary btn-admin-sm">
+                                        <i class="bi bi-check2-circle"></i>
+                                        <span>Setujui Pembayaran</span>
+                                    </button>
+                                </form>
+
+                                <button type="button"
+                                        class="btn-admin-danger btn-admin-sm"
+                                        data-reject-proof-url="{{ route('admin.orders.proofs.reject', [$order, $proof]) }}"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#rejectProofModal">
+                                    <i class="bi bi-x-circle"></i>
+                                    <span>Tolak Bukti</span>
+                                </button>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
 
         {{-- Bar 4: Riwayat Pembayaran & Inline Form Pelunasan --}}
         <div class="admin-order-section-head">
@@ -365,6 +492,20 @@
                     @endif
                 </div>
 
+                <div>
+                    <label for="editCustomerEmail" class="form-label small fw-medium mb-1">Email Pelanggan</label>
+                    <input type="email"
+                           id="editCustomerEmail"
+                           name="customer_email"
+                           class="admin-input w-100 @if(old('_customer_edit')) @error('customer_email') is-invalid @enderror @endif"
+                           value="{{ old('_customer_edit') ? old('customer_email', $order->customer_email) : $order->customer_email }}"
+                           maxlength="255"
+                           placeholder="nama@email.com (opsional)">
+                    @if(old('_customer_edit'))
+                        @error('customer_email')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    @endif
+                </div>
+
                 @if($order->isDelivery())
                     <div>
                         <label for="editShippingAddress" class="form-label small fw-medium mb-1">Alamat Pengiriman <span class="text-danger">*</span></label>
@@ -394,6 +535,45 @@
                     @endif
                 </div>
             </form>
+        </x-admin.modal>
+    @endif
+
+    {{-- Modal Tolak Bukti Pembayaran --}}
+    @if($order->status !== 'cancelled' && $order->paymentProofs->where('status', 'pending')->isNotEmpty())
+        @php $firstPendingProof = $order->paymentProofs->where('status', 'pending')->first(); @endphp
+        <x-admin.modal id="rejectProofModal" title="Tolak Bukti Pembayaran" size="md">
+            <form id="rejectProofForm"
+                  action="{{ old('_reject_proof_action', route('admin.orders.proofs.reject', [$order, $firstPendingProof])) }}"
+                  method="POST"
+                  class="d-flex flex-column gap-2">
+                @csrf
+                <input type="hidden" name="_reject_proof_action" id="rejectProofActionField" value="{{ old('_reject_proof_action', route('admin.orders.proofs.reject', [$order, $firstPendingProof])) }}">
+                <p class="small mb-2" style="color: var(--admin-muted);">
+                    Tuliskan alasan penolakan agar pelanggan dapat mengunggah ulang bukti pembayaran yang benar.
+                </p>
+                <div>
+                    <label for="rejectionReasonInput" class="form-label small fw-medium mb-1">Alasan Penolakan <span class="text-danger">*</span></label>
+                    <textarea id="rejectionReasonInput"
+                              name="rejection_reason"
+                              rows="3"
+                              required
+                              minlength="3"
+                              maxlength="255"
+                              class="admin-input w-100 @error('rejection_reason') is-invalid @enderror"
+                              placeholder="Contoh: Foto buram / nominal transfer tidak sesuai...">{{ old('rejection_reason') }}</textarea>
+                    @error('rejection_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            </form>
+            <x-slot:footer>
+                <button type="button" class="btn-admin-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg"></i>
+                    <span>Tutup</span>
+                </button>
+                <button type="submit" form="rejectProofForm" class="btn-admin-danger-solid">
+                    <i class="bi bi-x-circle"></i>
+                    <span>Tolak Bukti</span>
+                </button>
+            </x-slot:footer>
         </x-admin.modal>
     @endif
 
@@ -532,10 +712,25 @@
         }
 
         // 3. Re-open modal automatically when validation fails inside modal
+        document.querySelectorAll('[data-reject-proof-url]').forEach((btn) => {
+            btn.addEventListener('click', function () {
+                const url = btn.getAttribute('data-reject-proof-url');
+                const form = document.getElementById('rejectProofForm');
+                const actionField = document.getElementById('rejectProofActionField');
+                if (form && url) form.action = url;
+                if (actionField && url) actionField.value = url;
+            });
+        });
+
         @if(old('_customer_edit') && $errors->any())
             const editModalEl = document.getElementById('editCustomerModal');
             if (editModalEl && typeof bootstrap !== 'undefined') {
                 bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+            }
+        @elseif($errors->has('rejection_reason'))
+            const rejectProofModalEl = document.getElementById('rejectProofModal');
+            if (rejectProofModalEl && typeof bootstrap !== 'undefined') {
+                bootstrap.Modal.getOrCreateInstance(rejectProofModalEl).show();
             }
         @elseif($errors->has('reason'))
             const cancelModalEl = document.getElementById('cancelOrderModal');

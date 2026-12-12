@@ -474,8 +474,8 @@
                 <div class="text-sm-end">
                     <div class="meta-cap">Detail Transaksi</div>
                     <div>Layanan: <strong>{{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}</strong></div>
-                    <div style="color: var(--r-muted);">Sumber: {{ $order->channel === 'whatsapp' ? 'WhatsApp' : 'Walk-in' }}</div>
-                    <div style="color: var(--r-muted);">Kasir: {{ $order->creator?->name ?? 'Admin' }}</div>
+                    <div style="color: var(--r-muted);">Sumber: {{ $order->channelLabel() }}</div>
+                    <div style="color: var(--r-muted);">Kasir: {{ $order->creator?->name ?? ($order->channel === 'website' ? 'Website' : 'Admin') }}</div>
                 </div>
             </div>
 
@@ -578,7 +578,7 @@
                     </div>
                     <div class="sign-box">
                         <div class="sign-space"></div>
-                        Hormat Kami ({{ $order->creator?->name ?? 'Admin' }})
+                        Hormat Kami ({{ $order->creator?->name ?? ($order->channel === 'website' ? 'Website' : 'Admin') }})
                     </div>
                 </div>
             </div>
@@ -604,7 +604,7 @@
                     <div class="th-row"><span>WA:</span><span>{{ $order->customer_phone }}</span></div>
                 @endif
                 <div class="th-row"><span>Layanan:</span><span>{{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}</span></div>
-                <div class="th-row"><span>Kasir:</span><span>{{ $order->creator?->name ?? 'Admin' }}</span></div>
+                <div class="th-row"><span>Kasir:</span><span>{{ $order->creator?->name ?? ($order->channel === 'website' ? 'Website' : 'Admin') }}</span></div>
 
                 <div class="th-dash"></div>
 

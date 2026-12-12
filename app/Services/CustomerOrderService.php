@@ -1,0 +1,210 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use App\Models\OrderPaymentProof;
+use App\Models\Produk;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class CustomerOrderService
+{
+    public function __construct(private readonly AdminOrderService $adminOrderService) {}
+
+    /**
+     * Hydrate session cart entries with live Produk models and compute totals.
+     *
+     * @return array{items: array<int, array<string, mixed>>, subtotal: int, total_qty: int}
+     */
+    public function hydrateCart(array $cart): array
+    {
+        if (empty($cart)) {
+            return ['items' => [], 'subtotal' => 0, 'total_qty' => 0];
+        }
+
+        $productIds = collect($cart)->pluck('produk_id')->filter()->unique()->values()->all();
+        $products = Produk::with('kategori')->whereIn('id', $productIds)->get()->keyBy('id');
+
+        $items = [];
+        $subtotal = 0;
+        $totalQty = 0;
+
+        foreach ($cart as $key => $row) {
+            $produk = $products->get($row['produk_id'] ?? null);
+            $qty = max(1, (int) ($row['quantity'] ?? 1));
+            $unitPrice = $produk ? (int) $produk->harga : 0;
+            $lineSubtotal = $unitPrice * $qty;
+            $available = $produk
+                && $produk->is_active
+                && $produk->harga > 0
+                && ($produk->isService() || $produk->stock >= $qty);
+
+            if ($produk) {
+                $subtotal += $lineSubtotal;
+                $totalQty += $qty;
+            }
+
+            $items[] = [
+                'key' => (string) ($row['key'] ?? $key),
+                'produk' => $produk,
+                'produk_id' => $row['produk_id'] ?? null,
+                'product_name' => $produk?->nama_produk ?? 'Produk tidak ditemukan',
+                'unit_price' => $unitPrice,
+                'quantity' => $qty,
+                'subtotal' => $lineSubtotal,
+                'notes' => $row['notes'] ?? null,
+                'design_file_path' => $row['design_file_path'] ?? null,
+                'design_link' => $row['design_link'] ?? null,
+                'is_available' => $available,
+            ];
+        }
+
+        return [
+            'items' => $items,
+            'subtotal' => $subtotal,
+            'total_qty' => $totalQty,
+        ];
+    }
+
+    public function createFromCart(User $customer, array $cartItems, array $payload): Order
+    {
+        if (empty($cartItems)) {
+            throw ValidationException::withMessages([
+                'cart' => 'Keranjang belanja masih kosong.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($customer, $cartItems, $payload) {
+            $productIds = collect($cartItems)->pluck('produk_id')->filter()->unique()->values()->all();
+            $products = Produk::whereIn('id', $productIds)->get()->keyBy('id');
+
+            $subtotal = 0;
+            $preparedItems = [];
+            $requestedQtyByProduct = [];
+
+            foreach ($cartItems as $row) {
+                $qty = (int) ($row['quantity'] ?? 1);
+                if ($qty < 1) {
+                    throw ValidationException::withMessages([
+                        'cart' => 'Jumlah item minimal 1.',
+                    ]);
+                }
+
+                $produk = $products->get($row['produk_id'] ?? null);
+                if (!$produk || !$produk->is_active || $produk->harga <= 0) {
+                    throw ValidationException::withMessages([
+                        'cart' => 'Salah satu produk di keranjang sudah tidak tersedia untuk dipesan online.',
+                    ]);
+                }
+
+                if ($produk->isProduct()) {
+                    $requestedQtyByProduct[$produk->id] = ($requestedQtyByProduct[$produk->id] ?? 0) + $qty;
+                    if ($produk->stock < $requestedQtyByProduct[$produk->id]) {
+                        throw ValidationException::withMessages([
+                            'cart' => "Stok untuk {$produk->nama_produk} tidak mencukupi (tersisa {$produk->stock}).",
+                        ]);
+                    }
+                }
+
+                $unitPrice = (int) $produk->harga;
+                $lineSubtotal = $unitPrice * $qty;
+                $subtotal += $lineSubtotal;
+
+                $preparedItems[] = [
+                    'produk_id' => $produk->id,
+                    'item_type' => $produk->type ?? 'product',
+                    'product_name' => $produk->nama_produk,
+                    'unit_price' => $unitPrice,
+                    'quantity' => $qty,
+                    'subtotal' => $lineSubtotal,
+                    'notes' => $row['notes'] ?? null,
+                    'design_file_path' => $row['design_file_path'] ?? null,
+                    'design_link' => $row['design_link'] ?? null,
+                ];
+            }
+
+            $deliveryMethod = $payload['delivery_method'] ?? 'pickup';
+            $total = $subtotal;
+
+            $order = Order::create([
+                'order_number' => $this->adminOrderService->generateOrderNumber(),
+                'created_by' => null,
+                'customer_id' => $customer->id,
+                'channel' => 'website',
+                'customer_name' => $payload['customer_name'],
+                'customer_phone' => $payload['customer_phone'],
+                'customer_email' => $payload['customer_email'] ?? $customer->email,
+                'delivery_method' => $deliveryMethod,
+                'shipping_address' => $deliveryMethod === 'delivery' ? ($payload['shipping_address'] ?? null) : null,
+                'status' => 'new',
+                'payment_status' => 'unpaid',
+                'subtotal' => $subtotal,
+                'discount' => 0,
+                'shipping_cost' => 0,
+                'total' => $total,
+                'paid_amount' => 0,
+                'stock_deducted_at' => null,
+                'notes' => $payload['notes'] ?? null,
+            ]);
+
+            foreach ($preparedItems as $itemData) {
+                $order->items()->create($itemData);
+            }
+
+            if (!empty($payload['proof_image_path'])) {
+                $claimedAmount = (int) ($payload['claimed_amount'] ?? 0);
+                if ($claimedAmount < 1 || $claimedAmount > $order->total) {
+                    throw ValidationException::withMessages([
+                        'claimed_amount' => 'Nominal transfer harus antara Rp 1 hingga Rp ' . number_format($order->total, 0, ',', '.') . '.',
+                    ]);
+                }
+
+                $order->paymentProofs()->create([
+                    'method' => $payload['payment_method'],
+                    'claimed_amount' => $claimedAmount,
+                    'proof_image_path' => $payload['proof_image_path'],
+                    'notes' => $payload['payment_notes'] ?? null,
+                    'status' => 'pending',
+                ]);
+            }
+
+            return $order->load(['items', 'paymentProofs']);
+        });
+    }
+
+    public function submitPaymentProof(Order $order, array $payload): OrderPaymentProof
+    {
+        return DB::transaction(function () use ($order, $payload) {
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedOrder->status === 'cancelled') {
+                throw ValidationException::withMessages([
+                    'proof_image' => 'Pesanan sudah dibatalkan sehingga tidak dapat mengunggah bukti pembayaran.',
+                ]);
+            }
+
+            if ($lockedOrder->remaining_amount <= 0) {
+                throw ValidationException::withMessages([
+                    'proof_image' => 'Tagihan pesanan ini sudah lunas.',
+                ]);
+            }
+
+            $claimedAmount = (int) ($payload['claimed_amount'] ?? 0);
+            if ($claimedAmount < 1 || $claimedAmount > $lockedOrder->remaining_amount) {
+                throw ValidationException::withMessages([
+                    'claimed_amount' => 'Nominal pembayaran harus antara Rp 1 hingga sisa tagihan (Rp ' . number_format($lockedOrder->remaining_amount, 0, ',', '.') . ').',
+                ]);
+            }
+
+            return $lockedOrder->paymentProofs()->create([
+                'method' => $payload['payment_method'],
+                'claimed_amount' => $claimedAmount,
+                'proof_image_path' => $payload['proof_image_path'],
+                'notes' => $payload['payment_notes'] ?? null,
+                'status' => 'pending',
+            ]);
+        });
+    }
+}

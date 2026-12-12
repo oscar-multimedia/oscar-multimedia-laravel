@@ -1,0 +1,414 @@
+<?php
+
+use App\Mail\OrderInvoiceMail;
+use App\Models\Kategori;
+use App\Models\Kontak;
+use App\Models\Order;
+use App\Models\OrderPaymentProof;
+use App\Models\Produk;
+use App\Models\StockMovement;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+
+function fakePngUpload(string $filename = 'proof.png'): UploadedFile
+{
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+    return UploadedFile::fake()->createWithContent($filename, $pngBytes);
+}
+
+test('customer registration creates customer role with phone and blocks admin access with 403', function () {
+    $response = $this->post('/register', [
+        'name' => 'Siti Pembeli',
+        'email' => 'siti@example.com',
+        'phone' => '081234567890',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+    ]);
+
+    $response->assertRedirect(route('customer.orders.index', absolute: false));
+
+    $user = User::where('email', 'siti@example.com')->firstOrFail();
+    expect($user->role)->toBe('customer')
+        ->and($user->phone)->toBe('081234567890')
+        ->and($user->isCustomer())->toBeTrue();
+
+    $this->actingAs($user)->get(route('dashboard'))->assertStatus(403);
+    $this->actingAs($user)->get(route('admin.orders.index'))->assertStatus(403);
+});
+
+test('guest can add item to cart and persists through login or registration into checkout', function () {
+    $kategori = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $spanduk = Produk::create([
+        'nama_produk' => 'Cetak Spanduk Flexi',
+        'kategori_id' => $kategori->id,
+        'type' => 'service',
+        'harga' => 25000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    // Guest klik Pesan Sekarang dengan link desain -> masuk session cart lalu diarahkan ke login
+    $this->post(route('customer.cart.add'), [
+        'produk_id' => $spanduk->id,
+        'quantity' => 3,
+        'notes' => 'Finishing mata ayam 4 sudut',
+        'design_mode' => 'link',
+        'design_link' => 'https://drive.google.com/file/d/contoh123/view',
+        'action' => 'buy_now',
+    ])->assertRedirect(route('customer.checkout'));
+
+    // Guest tetap bisa buka halaman keranjang
+    $this->get(route('customer.cart.index'))
+        ->assertStatus(200)
+        ->assertSee('Cetak Spanduk Flexi')
+        ->assertSee('Rp 75.000');
+
+    // Akses /checkout & /pesanan-saya saat guest harus diarahkan ke /login
+    $this->get(route('customer.orders.index'))->assertRedirect(route('login'));
+    $this->get(route('customer.checkout'))->assertRedirect(route('login'));
+
+    // Guest pindah ke register dan daftar akun -> langsung intended ke /checkout membawa keranjang
+    $registerResp = $this->post('/register', [
+        'name' => 'Andi Guest',
+        'email' => 'andi@example.com',
+        'phone' => '081298765432',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+    ]);
+
+    $registerResp->assertRedirect(route('customer.checkout', absolute: false));
+
+    // Item keranjang guest masih utuh di halaman /checkout
+    $this->get(route('customer.checkout'))
+        ->assertStatus(200)
+        ->assertSee('Cetak Spanduk Flexi')
+        ->assertSee('Rp 75.000');
+});
+
+test('guest file upload is blocked for anti-spam while authenticated customer can manage cart and design file', function () {
+    Storage::fake('cloudinary');
+
+    $kategori = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $kartuNama = Produk::create([
+        'nama_produk' => 'Cetak Kartu Nama',
+        'kategori_id' => $kategori->id,
+        'type' => 'service',
+        'harga' => 45000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    $fakePdf = UploadedFile::fake()->create('desain-kartu.pdf', 512, 'application/pdf');
+
+    // Guest mengirim design_file harus ditolak
+    $this->post(route('customer.cart.add'), [
+        'produk_id' => $kartuNama->id,
+        'quantity' => 2,
+        'design_mode' => 'file',
+        'design_file' => $fakePdf,
+    ])->assertSessionHasErrors('design_file');
+
+    // Customer login bisa upload file desain & update/hapus item keranjang
+    $customer = User::factory()->customer()->create(['phone' => '08123456789']);
+
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $kartuNama->id,
+        'quantity' => 2,
+        'design_mode' => 'file',
+        'design_file' => UploadedFile::fake()->create('desain-kartu.pdf', 512, 'application/pdf'),
+    ])->assertRedirect();
+
+    $cart = session('customer_cart', []);
+    expect($cart)->toHaveCount(1);
+    $itemKey = array_key_first($cart);
+    expect($cart[$itemKey]['design_file_path'])->not->toBeNull();
+    Storage::disk('cloudinary')->assertExists($cart[$itemKey]['design_file_path']);
+
+    // Update qty
+    $this->actingAs($customer)
+        ->patch(route('customer.cart.update', $itemKey), ['quantity' => 4])
+        ->assertRedirect(route('customer.cart.index'));
+    expect(session("customer_cart.{$itemKey}.quantity"))->toBe(4);
+
+    // Remove item
+    $this->actingAs($customer)
+        ->delete(route('customer.cart.remove', $itemKey))
+        ->assertRedirect(route('customer.cart.index'));
+    expect(session('customer_cart', []))->toBeEmpty();
+});
+
+test('customer checkout creates website order without deducting physical stock until admin approves payment proof', function () {
+    Storage::fake('cloudinary');
+    Mail::fake();
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customerA = User::factory()->customer()->create(['name' => 'Rina Customer', 'email' => 'rina@example.com', 'phone' => '081211122233']);
+    $customerB = User::factory()->customer()->create(['name' => 'Budi Lain', 'email' => 'budi@example.com', 'phone' => '081299988877']);
+
+    $katComputer = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+    $flashdisk = Produk::create([
+        'nama_produk' => 'Flashdisk 32GB',
+        'kategori_id' => $katComputer->id,
+        'type' => 'product',
+        'sku' => 'FD-32',
+        'harga' => 100000,
+        'cost_price' => 65000,
+        'stock' => 10,
+        'min_stock' => 2,
+        'is_active' => true,
+    ]);
+
+    // Tambah ke keranjang sebagai customerA (2 x 100.000 = 200.000)
+    $this->actingAs($customerA)->post(route('customer.cart.add'), [
+        'produk_id' => $flashdisk->id,
+        'quantity' => 2,
+        'design_mode' => 'link',
+        'design_link' => 'https://canva.com/design/abc',
+    ]);
+
+    // Checkout dengan DP 50% (Rp 100.000) + bukti transfer
+    $checkoutResp = $this->actingAs($customerA)->post(route('customer.checkout.store'), [
+        'customer_name' => 'Rina Customer',
+        'customer_phone' => '081211122233',
+        'delivery_method' => 'pickup',
+        'payment_option' => 'dp50',
+        'payment_method' => 'transfer',
+        'claimed_amount' => 100000,
+        'proof_image' => fakePngUpload('bukti-dp.png'),
+        'payment_notes' => 'Transfer BCA DP 50%',
+    ]);
+
+    $order = Order::firstOrFail();
+    $checkoutResp->assertRedirect(route('customer.orders.show', $order));
+
+    expect($order->channel)->toBe('website')
+        ->and($order->customer_id)->toBe($customerA->id)
+        ->and($order->customer_email)->toBe('rina@example.com')
+        ->and($order->total)->toBe(200000)
+        ->and($order->paid_amount)->toBe(0)
+        ->and($order->payment_status)->toBe('unpaid')
+        ->and($order->stock_deducted_at)->toBeNull()
+        ->and($flashdisk->fresh()->stock)->toBe(10); // Stok BELUM berkurang
+
+    $proof = OrderPaymentProof::firstOrFail();
+    expect($proof->status)->toBe('pending')
+        ->and($proof->claimed_amount)->toBe(100000);
+
+    Mail::assertSent(OrderInvoiceMail::class, fn (OrderInvoiceMail $mail) => $mail->hasTo('rina@example.com') && $mail->mailType === 'created');
+
+    // Isolasi akses customer B -> 403
+    $this->actingAs($customerB)->get(route('customer.orders.show', $order))->assertStatus(403);
+    $this->actingAs($customerB)->post(route('customer.orders.proof.store', $order), [
+        'payment_method' => 'qris',
+        'claimed_amount' => 100000,
+        'proof_image' => fakePngUpload('hacker.png'),
+    ])->assertStatus(403);
+
+    // Pastikan halaman detail produk, detail order admin (dengan pending proof), dan nota website render bersih
+    $this->actingAs($customerA)->get(route('detail', $flashdisk))->assertStatus(200)->assertSee('Form Order Online');
+    $this->actingAs($admin)->get(route('admin.orders.show', $order))
+        ->assertStatus(200)
+        ->assertSee('Verifikasi Bukti Pembayaran')
+        ->assertSee('Setujui Pembayaran')
+        ->assertSee('Tolak Bukti')
+        ->assertSee('rejectProofForm', false);
+    $this->actingAs($admin)->get(route('admin.orders.receipt', $order))->assertStatus(200)->assertSee('Website');
+
+    // Admin approve bukti bayar
+    $this->actingAs($admin)->post(route('admin.orders.proofs.approve', [$order, $proof]), [
+        'verified_amount' => 100000,
+    ])->assertRedirect(route('admin.orders.show', $order));
+
+    $order->refresh();
+    $proof->refresh();
+
+    expect($proof->status)->toBe('approved')
+        ->and($proof->order_payment_id)->not->toBeNull()
+        ->and($order->paid_amount)->toBe(100000)
+        ->and($order->payment_status)->toBe('partial')
+        ->and($order->stock_deducted_at)->not->toBeNull()
+        ->and($flashdisk->fresh()->stock)->toBe(8)
+        ->and(StockMovement::where('type', 'order_out')->where('reference_id', $order->id)->count())->toBe(1);
+
+    Mail::assertSent(OrderInvoiceMail::class, fn (OrderInvoiceMail $mail) => $mail->hasTo('rina@example.com') && $mail->mailType === 'payment_approved');
+
+    // Idempotensi: approve ulang bukti yang sama harus ditolak
+    $this->actingAs($admin)->post(route('admin.orders.proofs.approve', [$order, $proof]), [
+        'verified_amount' => 100000,
+    ])->assertSessionHasErrors('proof');
+    expect($flashdisk->fresh()->stock)->toBe(8);
+});
+
+test('cancelling unverified website order does not add phantom stock, while approved website order restores stock', function () {
+    Storage::fake('cloudinary');
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customer = User::factory()->customer()->create(['phone' => '08123456789']);
+    $katComputer = Kategori::firstOrCreate(['nama_kategori' => 'Computer']);
+
+    $mouse = Produk::create([
+        'nama_produk' => 'Mouse Silent',
+        'kategori_id' => $katComputer->id,
+        'type' => 'product',
+        'sku' => 'MS-01',
+        'harga' => 90000,
+        'cost_price' => 50000,
+        'stock' => 5,
+        'min_stock' => 1,
+        'is_active' => true,
+    ]);
+
+    // 1. Order Website belum disetujui (stock_deducted_at = null) -> dibatalkan
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $mouse->id,
+        'quantity' => 2,
+    ]);
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'delivery_method' => 'pickup',
+        'payment_option' => 'full',
+        'payment_method' => 'qris',
+        'claimed_amount' => 180000,
+        'proof_image' => fakePngUpload('qris-1.png'),
+    ]);
+
+    $unverifiedOrder = Order::latest('id')->firstOrFail();
+    $this->actingAs($admin)->post(route('admin.orders.cancel', $unverifiedOrder), [
+        'reason' => 'Pelanggan tidak jadi order',
+    ])->assertRedirect();
+
+    expect($mouse->fresh()->stock)->toBe(5) // Tidak boleh jadi 7!
+        ->and($unverifiedOrder->paymentProofs()->first()->status)->toBe('rejected');
+
+    // 2. Order Website yang SUDAH disetujui (stok terpotong jadi 3) -> dibatalkan -> stok kembali jadi 5
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $mouse->id,
+        'quantity' => 2,
+    ]);
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'delivery_method' => 'pickup',
+        'payment_option' => 'full',
+        'payment_method' => 'qris',
+        'claimed_amount' => 180000,
+        'proof_image' => fakePngUpload('qris-2.png'),
+    ]);
+
+    $approvedOrder = Order::latest('id')->firstOrFail();
+    $approvedProof = $approvedOrder->paymentProofs()->firstOrFail();
+
+    $this->actingAs($admin)->post(route('admin.orders.proofs.approve', [$approvedOrder, $approvedProof]))->assertRedirect();
+    expect($mouse->fresh()->stock)->toBe(3);
+
+    $this->actingAs($admin)->post(route('admin.orders.cancel', $approvedOrder), [
+        'reason' => 'Stok bermasalah, refund manual',
+    ])->assertRedirect();
+
+    expect($mouse->fresh()->stock)->toBe(5)
+        ->and(StockMovement::where('type', 'order_cancel_in')->where('reference_id', $approvedOrder->id)->count())->toBe(1);
+});
+
+test('admin can reject payment proof with reason and customer can upload new proof', function () {
+    Storage::fake('cloudinary');
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customer = User::factory()->customer()->create(['phone' => '08123456789']);
+    $kategori = Kategori::firstOrCreate(['nama_kategori' => 'Desain Grafis']);
+
+    $jasa = Produk::create([
+        'nama_produk' => 'Desain Kemasan',
+        'kategori_id' => $kategori->id,
+        'type' => 'service',
+        'harga' => 120000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $jasa->id,
+        'quantity' => 1,
+    ]);
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'delivery_method' => 'pickup',
+        'payment_option' => 'full',
+        'payment_method' => 'transfer',
+        'claimed_amount' => 120000,
+        'proof_image' => fakePngUpload('buram.png'),
+    ]);
+
+    $order = Order::firstOrFail();
+    $proof1 = $order->paymentProofs()->firstOrFail();
+
+    $this->actingAs($admin)->post(route('admin.orders.proofs.reject', [$order, $proof1]), [
+        'rejection_reason' => 'Foto buram tidak terbaca nominalnya',
+    ])->assertRedirect(route('admin.orders.show', $order));
+
+    expect($proof1->fresh()->status)->toBe('rejected')
+        ->and($proof1->fresh()->rejection_reason)->toBe('Foto buram tidak terbaca nominalnya');
+
+    // Customer melihat alasan penolakan lalu upload ulang bukti baru
+    $this->actingAs($customer)->get(route('customer.orders.show', $order))
+        ->assertStatus(200)
+        ->assertSee('Foto buram tidak terbaca nominalnya');
+
+    $this->actingAs($customer)->post(route('customer.orders.proof.store', $order), [
+        'payment_method' => 'qris',
+        'claimed_amount' => 120000,
+        'proof_image' => fakePngUpload('jelas.png'),
+    ])->assertRedirect(route('customer.orders.show', $order));
+
+    expect($order->paymentProofs()->count())->toBe(2)
+        ->and($order->paymentProofs()->where('status', 'pending')->count())->toBe(1);
+});
+
+test('admin kontak bank and qris configuration renders on customer checkout page', function () {
+    Storage::fake('cloudinary');
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customer = User::factory()->customer()->create(['phone' => '08123456789']);
+
+    $this->actingAs($admin)->post(route('admin.kontak.save'), [
+        'alamat' => 'Jl. Pemuda No. 88 Ungaran',
+        'email' => 'cs@oscarmultimedia.test',
+        'bank_name' => 'BCA',
+        'bank_account_number' => '8877665544',
+        'bank_account_holder' => 'Oscar Multimedia Studio',
+        'qris_image' => fakePngUpload('qris-toko.png'),
+    ])->assertRedirect(route('admin.kontak.index'));
+
+    Cache::forget('site_kontak');
+    $kontak = Kontak::firstOrFail();
+    expect($kontak->bank_name)->toBe('BCA')
+        ->and($kontak->bank_account_number)->toBe('8877665544')
+        ->and($kontak->qris_image_path)->not->toBeNull();
+
+    $kategori = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $produk = Produk::create([
+        'nama_produk' => 'Banner Test',
+        'kategori_id' => $kategori->id,
+        'type' => 'service',
+        'harga' => 30000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $produk->id,
+        'quantity' => 1,
+    ]);
+
+    $this->actingAs($customer)->get(route('customer.checkout'))
+        ->assertStatus(200)
+        ->assertSee('BCA')
+        ->assertSee('8877665544')
+        ->assertSee('Oscar Multimedia Studio')
+        ->assertSee('Download QRIS');
+});

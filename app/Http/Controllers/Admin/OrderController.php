@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\OrderInvoiceMail;
 use App\Models\Kontak;
 use App\Models\Order;
+use App\Models\OrderPaymentProof;
 use App\Models\Produk;
 use App\Models\Profile;
 use App\Services\AdminOrderService;
@@ -94,7 +96,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['items', 'payments.receiver', 'creator']);
+        $order->load(['items', 'payments.receiver', 'paymentProofs.verifier', 'creator', 'customer']);
 
         return view('admin.orders.show', compact('order'));
     }
@@ -108,12 +110,14 @@ class OrderController extends Controller
 
         $cleanName = is_string($request->customer_name) ? trim($request->customer_name) : $request->customer_name;
         $cleanPhone = is_string($request->customer_phone) ? trim($request->customer_phone) : $request->customer_phone;
+        $cleanEmail = is_string($request->customer_email) ? trim($request->customer_email) : $request->customer_email;
         $cleanAddress = is_string($request->shipping_address) ? trim($request->shipping_address) : $request->shipping_address;
         $cleanNotes = is_string($request->notes) ? trim($request->notes) : $request->notes;
 
         $request->merge([
             'customer_name' => $cleanName,
             'customer_phone' => $cleanPhone !== '' ? $cleanPhone : null,
+            'customer_email' => $cleanEmail !== '' ? $cleanEmail : null,
             'shipping_address' => $cleanAddress !== '' ? $cleanAddress : null,
             'notes' => $cleanNotes !== '' ? $cleanNotes : null,
         ]);
@@ -121,6 +125,7 @@ class OrderController extends Controller
         $data = $request->validate([
             'customer_name' => 'required|string|min:2|max:100',
             'customer_phone' => ['nullable', 'string', 'regex:/^[0-9]{8,15}$/'],
+            'customer_email' => 'nullable|email|max:255',
             'shipping_address' => ($order->isDelivery() ? 'required' : 'nullable') . '|string|max:1000',
             'notes' => 'nullable|string|max:1000',
         ], [
@@ -128,6 +133,7 @@ class OrderController extends Controller
             'customer_name.min' => 'Nama pelanggan minimal 2 karakter.',
             'customer_name.max' => 'Nama pelanggan maksimal 100 karakter.',
             'customer_phone.regex' => 'No. WhatsApp / HP harus berupa angka saja (8–15 digit).',
+            'customer_email.email' => 'Format alamat email pelanggan tidak valid.',
             'shipping_address.required' => 'Alamat pengiriman wajib diisi jika metode pengambilan Diantar.',
             'shipping_address.max' => 'Alamat pengiriman maksimal 1000 karakter.',
             'notes.max' => 'Catatan pesanan maksimal 1000 karakter.',
@@ -194,6 +200,49 @@ class OrderController extends Controller
             ->with('success', 'Pesanan dibatalkan dan stok barang fisik dikembalikan.');
     }
 
+    public function approveProof(Request $request, Order $order, OrderPaymentProof $proof, AdminOrderService $service)
+    {
+        abort_unless($proof->order_id === $order->id, 404);
+
+        $data = $request->validate([
+            'verified_amount' => 'nullable|integer|min:1|max:1000000000',
+        ], [
+            'verified_amount.integer' => 'Nominal terverifikasi harus berupa angka bulat.',
+            'verified_amount.min' => 'Nominal terverifikasi minimal Rp 1.',
+            'verified_amount.max' => 'Nominal terverifikasi terlalu besar.',
+        ]);
+
+        $verifiedAmount = isset($data['verified_amount']) ? (int) $data['verified_amount'] : null;
+        $service->approvePaymentProof($proof, $request->user(), $verifiedAmount);
+
+        OrderInvoiceMail::sendSafe($order->fresh(['items', 'payments']), 'payment_approved');
+
+        return redirect()->route('admin.orders.show', $order)
+            ->with('success', 'Bukti pembayaran disetujui dan pembayaran tercatat.');
+    }
+
+    public function rejectProof(Request $request, Order $order, OrderPaymentProof $proof, AdminOrderService $service)
+    {
+        abort_unless($proof->order_id === $order->id, 404);
+
+        $request->merge([
+            'rejection_reason' => is_string($request->rejection_reason) ? trim($request->rejection_reason) : $request->rejection_reason,
+        ]);
+
+        $data = $request->validate([
+            'rejection_reason' => 'required|string|min:3|max:255',
+        ], [
+            'rejection_reason.required' => 'Alasan penolakan bukti wajib diisi.',
+            'rejection_reason.min' => 'Alasan penolakan bukti minimal 3 karakter.',
+            'rejection_reason.max' => 'Alasan penolakan bukti maksimal 255 karakter.',
+        ]);
+
+        $service->rejectPaymentProof($proof, $request->user(), $data['rejection_reason']);
+
+        return redirect()->route('admin.orders.show', $order)
+            ->with('success', 'Bukti pembayaran ditolak.');
+    }
+
     public function receipt(Order $order)
     {
         $order->load(['items', 'payments.receiver', 'creator']);
@@ -239,7 +288,7 @@ class OrderController extends Controller
 
     private function filteredQuery(Request $request)
     {
-        $query = Order::with('items')->latest();
+        $query = Order::with(['items', 'paymentProofs'])->latest();
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
