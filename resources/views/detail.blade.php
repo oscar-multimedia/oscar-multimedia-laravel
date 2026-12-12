@@ -786,12 +786,12 @@
                                         </div>
 
                                         <div class="col-12 col-sm-6">
-                                            <label class="form-label small fw-semibold">Harga Satuan Akhir</label>
-                                            <input type="text"
-                                                   id="orderUnitPriceDisplay"
-                                                   class="form-control bg-light fw-bold"
-                                                   value="Rp {{ number_format($produk->harga, 0, ',', '.') }}"
-                                                   readonly>
+                                            <span class="form-label small fw-semibold d-block">Harga Satuan Akhir</span>
+                                            <div id="orderUnitPriceDisplay"
+                                                 class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-dark"
+                                                 style="height: 40px;">
+                                                Rp {{ number_format($produk->harga, 0, ',', '.') }}
+                                            </div>
                                         </div>
 
                                         <div class="col-12">
@@ -1028,7 +1028,7 @@
 
             const fmt = new Intl.NumberFormat('id-ID');
             if (unitPriceEl) {
-                unitPriceEl.value = 'Rp ' + fmt.format(unit);
+                unitPriceEl.textContent = 'Rp ' + fmt.format(unit);
             }
             subtotalEl.textContent = 'Rp ' + fmt.format(unit * qty);
         }
