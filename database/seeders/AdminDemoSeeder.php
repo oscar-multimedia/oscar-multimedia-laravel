@@ -70,6 +70,18 @@ class AdminDemoSeeder extends Seeder
                 'bank_name' => 'BCA',
                 'bank_account_number' => '0098765432',
                 'bank_account_holder' => 'Oscar Multimedia',
+                'bank_accounts' => [
+                    [
+                        'bank_name' => 'BCA',
+                        'account_number' => '0098765432',
+                        'account_holder' => 'Oscar Multimedia',
+                    ],
+                    [
+                        'bank_name' => 'Bank Jateng',
+                        'account_number' => '3011223344',
+                        'account_holder' => 'Oscar Multimedia',
+                    ],
+                ],
                 'qris_image_path' => 'https://placehold.co/320x320/faf7f2/1e1b16.png?text=QRIS+DEMO%0AOscar+Multimedia',
             ]
         );

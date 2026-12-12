@@ -46,37 +46,64 @@
             <hr class="my-2" style="border-color: var(--admin-divider);">
 
             <div>
-                <h2 class="h6 fw-semibold mb-1" style="color: var(--admin-text);">
-                    <i class="bi bi-bank me-1" style="color: var(--admin-gold-text);"></i>Pengaturan Rekening &amp; QRIS Pembayaran
-                </h2>
-                <p class="small mb-3" style="color: var(--admin-muted);">Ditampilkan di halaman Checkout agar pelanggan dapat melakukan transfer atau scan QRIS.</p>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div>
+                        <h2 class="h6 fw-semibold mb-0" style="color: var(--admin-text);">
+                            <i class="bi bi-bank me-1" style="color: var(--admin-gold-text);"></i>Pengaturan Rekening &amp; QRIS Pembayaran
+                        </h2>
+                        <p class="small mb-0" style="color: var(--admin-muted);">Ditampilkan di halaman Checkout &amp; Detail Pesanan agar pelanggan dapat transfer multi-bank atau scan QRIS.</p>
+                    </div>
+                    <button type="button" id="addBankAccountBtn" class="btn-admin-secondary btn-admin-sm">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Tambah Rekening</span>
+                    </button>
+                </div>
+
+                @php
+                    $bankSeed = old('bank_accounts');
+                    if (!is_array($bankSeed)) {
+                        $bankSeed = $kontak ? $kontak->bankAccountsList() : [];
+                    }
+                    if (empty($bankSeed)) {
+                        $bankSeed = [['bank_name' => '', 'account_number' => '', 'account_holder' => '']];
+                    }
+                @endphp
+
+                <div id="bankAccountsContainer" class="d-flex flex-column gap-2 mb-3">
+                    @foreach($bankSeed as $idx => $bankRow)
+                        <div class="row g-2 align-items-end p-2 rounded-3 border js-bank-row" style="background-color: var(--admin-bg); border-color: var(--admin-border) !important;">
+                            <div class="col-12 col-md-3">
+                                <label class="form-label small fw-medium mb-1">Nama Bank</label>
+                                <input type="text" name="bank_accounts[{{ $idx }}][bank_name]" maxlength="100"
+                                       class="admin-input w-100 js-bank-name"
+                                       value="{{ $bankRow['bank_name'] ?? '' }}"
+                                       placeholder="Contoh: BCA / Bank Jateng">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-medium mb-1">Nomor Rekening</label>
+                                <input type="text" name="bank_accounts[{{ $idx }}][account_number]" maxlength="50"
+                                       class="admin-input font-monospace w-100 js-bank-number"
+                                       value="{{ $bankRow['account_number'] ?? '' }}"
+                                       placeholder="Contoh: 2221402571">
+                            </div>
+                            <div class="col-9 col-md-4">
+                                <label class="form-label small fw-medium mb-1">Atas Nama</label>
+                                <input type="text" name="bank_accounts[{{ $idx }}][account_holder]" maxlength="100"
+                                       class="admin-input w-100 js-bank-holder"
+                                       value="{{ $bankRow['account_holder'] ?? '' }}"
+                                       placeholder="Contoh: Erwin Hermawan">
+                            </div>
+                            <div class="col-3 col-md-1 text-end">
+                                <button type="button" class="btn-admin-danger btn-admin-sm js-remove-bank" title="Hapus Rekening">
+                                    <i class="bi bi-trash"></i>
+                                    <span class="d-none">Hapus</span>
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
 
                 <div class="row g-3">
-                    <div class="col-12 col-md-4">
-                        <label for="bank_name" class="form-label small fw-medium mb-1">Nama Bank</label>
-                        <input type="text" id="bank_name" name="bank_name" maxlength="100"
-                               class="admin-input w-100 @error('bank_name') is-invalid @enderror"
-                               value="{{ old('bank_name', $kontak->bank_name ?? '') }}"
-                               placeholder="Contoh: BCA / Mandiri / BRI">
-                        @error('bank_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <label for="bank_account_number" class="form-label small fw-medium mb-1">Nomor Rekening</label>
-                        <input type="text" id="bank_account_number" name="bank_account_number" maxlength="50"
-                               class="admin-input font-monospace w-100 @error('bank_account_number') is-invalid @enderror"
-                               value="{{ old('bank_account_number', $kontak->bank_account_number ?? '') }}"
-                               placeholder="Contoh: 1234567890">
-                        @error('bank_account_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <label for="bank_account_holder" class="form-label small fw-medium mb-1">Atas Nama</label>
-                        <input type="text" id="bank_account_holder" name="bank_account_holder" maxlength="100"
-                               class="admin-input w-100 @error('bank_account_holder') is-invalid @enderror"
-                               value="{{ old('bank_account_holder', $kontak->bank_account_holder ?? '') }}"
-                               placeholder="Contoh: Oscar Multimedia">
-                        @error('bank_account_holder')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
-
                     <div class="col-12">
                         <label for="qris_image" class="form-label small fw-medium mb-1">Gambar QRIS Toko (JPG/PNG/WEBP, maks. 2 MB)</label>
                         <input type="file" id="qris_image" name="qris_image" accept=".jpg,.jpeg,.png,.webp"
@@ -111,3 +138,47 @@
         </form>
     </x-admin.card>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const container = document.getElementById('bankAccountsContainer');
+        const addBtn = document.getElementById('addBankAccountBtn');
+        if (!container || !addBtn) return;
+
+        function reindexBanks() {
+            const rows = container.querySelectorAll('.js-bank-row');
+            rows.forEach((row, idx) => {
+                row.querySelector('.js-bank-name').name = `bank_accounts[${idx}][bank_name]`;
+                row.querySelector('.js-bank-number').name = `bank_accounts[${idx}][account_number]`;
+                row.querySelector('.js-bank-holder').name = `bank_accounts[${idx}][account_holder]`;
+            });
+        }
+
+        function bindRemove(btn) {
+            btn.addEventListener('click', function () {
+                const row = btn.closest('.js-bank-row');
+                if (!row) return;
+                if (container.querySelectorAll('.js-bank-row').length > 1) {
+                    row.remove();
+                    reindexBanks();
+                } else {
+                    row.querySelectorAll('input').forEach((inp) => { inp.value = ''; });
+                }
+            });
+        }
+
+        container.querySelectorAll('.js-remove-bank').forEach(bindRemove);
+
+        addBtn.addEventListener('click', function () {
+            const firstRow = container.querySelector('.js-bank-row');
+            if (!firstRow) return;
+            const clone = firstRow.cloneNode(true);
+            clone.querySelectorAll('input').forEach((inp) => { inp.value = ''; });
+            container.appendChild(clone);
+            bindRemove(clone.querySelector('.js-remove-bank'));
+            reindexBanks();
+        });
+    })();
+</script>
+@endpush

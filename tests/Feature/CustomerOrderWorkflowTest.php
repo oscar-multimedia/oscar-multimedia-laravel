@@ -381,9 +381,18 @@ test('admin kontak bank and qris configuration renders on customer checkout page
     $this->actingAs($admin)->post(route('admin.kontak.save'), [
         'alamat' => 'Jl. Pemuda No. 88 Ungaran',
         'email' => 'cs@oscarmultimedia.test',
-        'bank_name' => 'BCA',
-        'bank_account_number' => '8877665544',
-        'bank_account_holder' => 'Oscar Multimedia Studio',
+        'bank_accounts' => [
+            [
+                'bank_name' => 'BCA',
+                'account_number' => '8877665544',
+                'account_holder' => 'Oscar Multimedia Studio',
+            ],
+            [
+                'bank_name' => 'Bank Jateng',
+                'account_number' => '3011223344',
+                'account_holder' => 'Oscar Multimedia Studio',
+            ],
+        ],
         'qris_image' => fakePngUpload('qris-toko.png'),
     ])->assertRedirect(route('admin.kontak.index'));
 
@@ -391,6 +400,7 @@ test('admin kontak bank and qris configuration renders on customer checkout page
     $kontak = Kontak::firstOrFail();
     expect($kontak->bank_name)->toBe('BCA')
         ->and($kontak->bank_account_number)->toBe('8877665544')
+        ->and($kontak->bankAccountsList())->toHaveCount(2)
         ->and($kontak->qris_image_path)->not->toBeNull();
 
     $kategori = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
@@ -412,6 +422,8 @@ test('admin kontak bank and qris configuration renders on customer checkout page
         ->assertStatus(200)
         ->assertSee('BCA')
         ->assertSee('8877665544')
+        ->assertSee('Bank Jateng')
+        ->assertSee('3011223344')
         ->assertSee('Oscar Multimedia Studio')
         ->assertSee('Download QRIS');
 });

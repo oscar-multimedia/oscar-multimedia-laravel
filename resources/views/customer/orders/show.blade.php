@@ -207,20 +207,12 @@
                     <div class="card-body p-4">
                         <h2 class="h6 fw-bold mb-3 pb-2 border-bottom">Upload / Upload Ulang Bukti Pembayaran</h2>
 
-                        @if(!empty($kontak?->bank_name) && !empty($kontak?->bank_account_number))
-                            <div class="rounded-3 p-3 mb-3 border" style="background-color: #faf7f2;">
-                                <div class="small text-muted">Transfer ke:</div>
-                                <div class="fw-bold">{{ $kontak->bank_name }} — <span class="font-monospace">{{ $kontak->bank_account_number }}</span></div>
-                                @if($kontak->bank_account_holder)
-                                    <div class="small text-muted">a.n. {{ $kontak->bank_account_holder }}</div>
-                                @endif
-                                @if(!empty($kontak->qris_image_path))
-                                    <div class="mt-2">
-                                        <a href="{{ cloudinary_url($kontak->qris_image_path) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark">
-                                            <i class="bi bi-qr-code me-1"></i>Lihat Kode QRIS
-                                        </a>
-                                    </div>
-                                @endif
+                        @if(!empty($kontak?->bankAccountsList()) || !empty($kontak?->qris_image_path))
+                            <div class="mb-3">
+                                @include('customer.partials.payment-card', [
+                                    'kontak' => $kontak,
+                                    'targetAmount' => $order->remaining_amount,
+                                ])
                             </div>
                         @endif
 

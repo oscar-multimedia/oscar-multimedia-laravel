@@ -8,8 +8,6 @@
     $dpAmount = (int) ceil($subtotal / 2);
     $initialPayOption = old('payment_option', 'full');
     $initialClaimed = old('claimed_amount', $initialPayOption === 'dp50' ? $dpAmount : $subtotal);
-    $hasBankInfo = !empty($kontak?->bank_name) && !empty($kontak?->bank_account_number);
-    $hasQris = !empty($kontak?->qris_image_path);
 @endphp
 
 <div class="container py-4">
@@ -151,48 +149,11 @@
                         </div>
 
                         {{-- Info Rekening & QRIS Toko --}}
-                        <div class="rounded-3 p-3 mb-3 border" style="background-color: #faf7f2;">
-                            <div class="small fw-bold mb-2"><i class="bi bi-bank me-1 text-warning"></i>Tujuan Pembayaran Resmi Oscar Multimedia</div>
-                            <div class="row g-3 align-items-center">
-                                <div class="col-12 col-md-7">
-                                    @if($hasBankInfo)
-                                        <div class="bg-white border rounded-3 p-3">
-                                            <div class="small text-muted">Transfer Bank</div>
-                                            <div class="fw-bold">{{ $kontak->bank_name }}</div>
-                                            <div class="d-flex align-items-center justify-content-between gap-2 my-1">
-                                                <span class="fs-5 fw-bold font-monospace" id="bankAccNumber">{{ $kontak->bank_account_number }}</span>
-                                                <button type="button" id="copyBankBtn" class="btn btn-sm btn-outline-secondary">
-                                                    <i class="bi bi-clipboard me-1"></i>Salin
-                                                </button>
-                                            </div>
-                                            @if($kontak->bank_account_holder)
-                                                <div class="small text-muted">a.n. <strong>{{ $kontak->bank_account_holder }}</strong></div>
-                                            @endif
-                                        </div>
-                                    @else
-                                        <div class="small text-muted bg-white border rounded-3 p-3">
-                                            Informasi rekening bank belum diatur admin. Anda dapat memilih "Upload bukti nanti" atau konfirmasi via WhatsApp setelah membuat pesanan.
-                                        </div>
-                                    @endif
-                                </div>
-
-                                <div class="col-12 col-md-5 text-center">
-                                    @if($hasQris)
-                                        <div class="bg-white border rounded-3 p-2">
-                                            <img src="{{ cloudinary_url($kontak->qris_image_path, 'f_webp,q_auto:eco,w_260,c_limit') }}"
-                                                 alt="QRIS Oscar Multimedia"
-                                                 class="img-fluid rounded-2 mb-2"
-                                                 style="max-height: 150px;">
-                                            <div>
-                                                <a href="{{ cloudinary_url($kontak->qris_image_path) }}" target="_blank" rel="noopener noreferrer"
-                                                   class="btn btn-sm btn-outline-dark w-100">
-                                                    <i class="bi bi-download me-1"></i>Buka / Download QRIS
-                                                </a>
-                                            </div>
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
+                        <div class="mb-3">
+                            @include('customer.partials.payment-card', [
+                                'kontak' => $kontak,
+                                'targetAmount' => $initialPayOption === 'dp50' ? $dpAmount : $subtotal,
+                            ])
                         </div>
 
                         <div class="form-check mb-3">
@@ -304,10 +265,14 @@
 
         const payOptionRadios = document.querySelectorAll('input[name="payment_option"]');
         const claimedInput = document.getElementById('claimed_amount');
+        const targetAmountDisplay = document.getElementById('paymentCardTargetAmount');
         payOptionRadios.forEach((radio) => {
             radio.addEventListener('change', function () {
-                if (claimedInput && radio.checked && radio.dataset.amount) {
-                    claimedInput.value = radio.dataset.amount;
+                if (radio.checked && radio.dataset.amount) {
+                    if (claimedInput) claimedInput.value = radio.dataset.amount;
+                    if (targetAmountDisplay) {
+                        targetAmountDisplay.textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(radio.dataset.amount));
+                    }
                 }
             });
         });
@@ -324,22 +289,6 @@
             };
             syncUploadFields();
             uploadLaterCheck.addEventListener('change', syncUploadFields);
-        }
-
-        const copyBankBtn = document.getElementById('copyBankBtn');
-        const bankAccNumber = document.getElementById('bankAccNumber');
-        if (copyBankBtn && bankAccNumber) {
-            copyBankBtn.addEventListener('click', async function () {
-                const text = bankAccNumber.textContent.trim();
-                if (!text) return;
-                try {
-                    await navigator.clipboard.writeText(text);
-                    copyBankBtn.innerHTML = '<i class="bi bi-check2 me-1"></i>Tersalin';
-                    setTimeout(() => {
-                        copyBankBtn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Salin';
-                    }, 1800);
-                } catch (_) {}
-            });
         }
     })();
 </script>
