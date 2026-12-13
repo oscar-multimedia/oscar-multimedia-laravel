@@ -1023,7 +1023,7 @@ test('admin can resend order invoice email via dropdown action and handles missi
     \Illuminate\Support\Facades\Mail::assertSentCount(2);
 });
 
-test('checkout and proof reupload notify admin emails and wablas whatsapp safely', function () {
+test('checkout and proof reupload notify admin emails and callmebot whatsapp safely', function () {
     Storage::fake('cloudinary');
     Mail::fake();
 
@@ -1055,12 +1055,10 @@ test('checkout and proof reupload notify admin emails and wablas whatsapp safely
     $finGroup = $spanduk->optionGroups()->create(['name' => 'Finishing', 'is_required' => true, 'sort_order' => 0]);
     $mataAyam = $finGroup->values()->create(['label' => 'Mata Ayam', 'price_delta' => 5000, 'sort_order' => 0]);
 
-    // 1. Jika Wablas token kosong -> tidak ada HTTP keluar, checkout & email notif tetap sukses
+    // 1. Jika CallMeBot belum diisi -> tidak ada HTTP keluar, checkout & email notif tetap sukses
     config([
-        'services.wablas.base_url' => '',
-        'services.wablas.token' => '',
-        'services.wablas.secret_key' => '',
-        'services.wablas.admin_target' => '',
+        'services.callmebot.phone' => '',
+        'services.callmebot.apikey' => '',
     ]);
     \Illuminate\Support\Facades\Http::fake();
 
@@ -1107,20 +1105,19 @@ test('checkout and proof reupload notify admin emails and wablas whatsapp safely
         ->toContain('Lihat Foto Bukti Bayar')
         ->toContain(route('admin.orders.show', $order));
 
-    // 2. Uji Wablas aktif (memakai fallback nomor dari Kontak::whatsapp_link) + reupload bukti bayar
+    // 2. Uji CallMeBot aktif + normalisasi 08... -> 628... saat reupload bukti bayar
     $proof = $order->paymentProofs->firstOrFail();
     $this->actingAs($admin1)->post(route('admin.orders.proofs.reject', [$order, $proof]), [
         'rejection_reason' => 'Foto buram',
     ])->assertRedirect();
 
     config([
-        'services.wablas.base_url' => 'https://sby.wablas.com/',
-        'services.wablas.token' => 'tok123',
-        'services.wablas.secret_key' => 'sec456',
-        'services.wablas.admin_target' => '',
+        'services.callmebot.phone' => '08112890087',
+        'services.callmebot.apikey' => 'cbkey123',
+        'services.callmebot.endpoint' => 'https://api.callmebot.com/whatsapp.php',
     ]);
     \Illuminate\Support\Facades\Http::fake([
-        'https://sby.wablas.com/api/send-message' => \Illuminate\Support\Facades\Http::response(['status' => true], 200),
+        'https://api.callmebot.com/whatsapp.php*' => \Illuminate\Support\Facades\Http::response('Message queued', 200),
     ]);
 
     $this->actingAs($customer)->post(route('customer.orders.proof.store', $order), [
@@ -1131,11 +1128,12 @@ test('checkout and proof reupload notify admin emails and wablas whatsapp safely
     Mail::assertSent(\App\Mail\AdminOrderNotificationMail::class, fn ($m) => $m->event === 'proof_reuploaded' && $m->order->is($order));
 
     \Illuminate\Support\Facades\Http::assertSent(function (\Illuminate\Http\Client\Request $req) use ($order) {
-        return $req->url() === 'https://sby.wablas.com/api/send-message'
-            && $req->hasHeader('Authorization', 'tok123.sec456')
+        return $req->method() === 'GET'
+            && str_starts_with($req->url(), 'https://api.callmebot.com/whatsapp.php')
             && $req['phone'] === '628112890087'
-            && str_contains((string) $req['message'], 'BUKTI BAYAR BARU DIUNGGAH')
-            && str_contains((string) $req['message'], $order->order_number)
-            && str_contains((string) $req['message'], route('admin.orders.show', $order));
+            && $req['apikey'] === 'cbkey123'
+            && str_contains((string) $req['text'], 'BUKTI BAYAR BARU DIUNGGAH')
+            && str_contains((string) $req['text'], $order->order_number)
+            && str_contains((string) $req['text'], route('admin.orders.show', $order));
     });
 });

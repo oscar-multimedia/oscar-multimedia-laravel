@@ -39,11 +39,10 @@ return [
         'cloud_name' => env('EXTERNAL_S3_CLOUDINARY_NAME', 'wetpkzmj'),
     ],
 
-    'wablas' => [
-        'base_url' => env('WABLAS_BASE_URL'),
-        'token' => env('WABLAS_TOKEN'),
-        'secret_key' => env('WABLAS_SECRET_KEY'),
-        'admin_target' => env('ADMIN_WHATSAPP_TARGET'),
+    'callmebot' => [
+        'phone' => env('CALLMEBOT_PHONE'),
+        'apikey' => env('CALLMEBOT_APIKEY'),
+        'endpoint' => env('CALLMEBOT_ENDPOINT', 'https://api.callmebot.com/whatsapp.php'),
     ],
 
 ];

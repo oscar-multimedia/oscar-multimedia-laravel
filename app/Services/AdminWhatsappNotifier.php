@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Kontak;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Support\Facades\Http;
@@ -10,57 +9,23 @@ use Illuminate\Support\Facades\Log;
 
 class AdminWhatsappNotifier
 {
-    /**
-     * Resolve and normalize up to 5 admin WhatsApp phone numbers (62...).
-     *
-     * @return array<int, string>
-     */
-    public static function resolveTargets(): array
+    public static function resolvePhone(): ?string
     {
-        $rawList = trim((string) config('services.wablas.admin_target', ''));
-        $candidates = $rawList !== '' ? explode(',', $rawList) : [];
-
-        if (empty($candidates)) {
-            try {
-                $waLink = (string) (Kontak::first()?->whatsapp_link ?? '');
-                if ($waLink !== '') {
-                    $candidates[] = $waLink;
-                }
-            } catch (\Throwable) {
-                return [];
-            }
-        }
-
-        $targets = [];
-        foreach ($candidates as $raw) {
-            $digits = preg_replace('/\D+/', '', trim((string) $raw));
-            if ($digits === '') {
-                continue;
-            }
-            if (str_starts_with($digits, '0')) {
-                $digits = '62' . substr($digits, 1);
-            }
-            if (strlen($digits) >= 8) {
-                $targets[$digits] = $digits;
-            }
-            if (count($targets) >= 5) {
-                break;
-            }
-        }
-
-        return array_values($targets);
-    }
-
-    public static function buildAuthorizationHeader(): ?string
-    {
-        $token = trim((string) config('services.wablas.token', ''));
-        if ($token === '') {
+        $raw = trim((string) config('services.callmebot.phone', ''));
+        if ($raw === '') {
             return null;
         }
 
-        $secret = trim((string) config('services.wablas.secret_key', ''));
+        $digits = preg_replace('/\D+/', '', $raw);
+        if ($digits === '') {
+            return null;
+        }
 
-        return $secret !== '' ? "{$token}.{$secret}" : $token;
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        }
+
+        return strlen($digits) >= 8 ? $digits : null;
     }
 
     public static function buildMessage(Order $order, string $event = 'new_order'): string
@@ -107,43 +72,34 @@ class AdminWhatsappNotifier
             return;
         }
 
-        $baseUrl = rtrim(trim((string) config('services.wablas.base_url', '')), '/');
-        $auth = self::buildAuthorizationHeader();
-        $targets = self::resolveTargets();
+        $phone = self::resolvePhone();
+        $apiKey = trim((string) config('services.callmebot.apikey', ''));
+        $endpoint = trim((string) config('services.callmebot.endpoint', 'https://api.callmebot.com/whatsapp.php'));
 
-        if ($baseUrl === '' || $auth === null || empty($targets)) {
+        if ($phone === null || $apiKey === '' || $endpoint === '') {
             return;
         }
 
-        $endpoint = "{$baseUrl}/api/send-message";
-        $message = self::buildMessage($order, $event);
+        try {
+            $response = Http::timeout(4)->get($endpoint, [
+                'phone' => $phone,
+                'text' => self::buildMessage($order, $event),
+                'apikey' => $apiKey,
+            ]);
 
-        foreach ($targets as $phone) {
-            try {
-                $response = Http::withHeaders(['Authorization' => $auth])
-                    ->asForm()
-                    ->timeout(4)
-                    ->post($endpoint, [
-                        'phone' => $phone,
-                        'message' => $message,
-                    ]);
-
-                if (!$response->successful()) {
-                    Log::warning('Wablas mengembalikan status gagal saat kirim notifikasi admin', [
-                        'order_id' => $order->id,
-                        'order_number' => $order->order_number,
-                        'phone' => $phone,
-                        'status' => $response->status(),
-                    ]);
-                }
-            } catch (\Throwable $e) {
-                Log::warning('Gagal mengirim notifikasi WhatsApp Wablas ke admin', [
+            if (!$response->successful()) {
+                Log::warning('CallMeBot mengembalikan status gagal saat kirim notifikasi WA admin', [
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,
-                    'phone' => $phone,
-                    'error' => $e->getMessage(),
+                    'status' => $response->status(),
                 ]);
             }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim notifikasi WhatsApp CallMeBot ke admin', [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }
