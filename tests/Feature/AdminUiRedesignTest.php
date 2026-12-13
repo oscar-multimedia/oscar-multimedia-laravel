@@ -44,7 +44,12 @@ test('redesigned dashboard, product index with filters, and order pages render c
         ->get(route('admin.orders.show', $order))
         ->assertStatus(200)
         ->assertSee('Rincian Item Pesanan')
-        ->assertSee('Riwayat Pembayaran');
+        ->assertSee('Riwayat Pembayaran')
+        ->assertSee('Kirim Nota')
+        ->assertSee('Kirim ke Email')
+        ->assertSee('Kirim ke WhatsApp')
+        ->assertSee('Salin Teks Nota')
+        ->assertSee('Cetak Nota');
 });
 
 test('all admin pages render cleanly without blade errors, double escaping, invalid tables, or uncentered modals', function () {

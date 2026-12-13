@@ -44,10 +44,10 @@
                         <td style="padding:22px 24px 16px; border-bottom:1px solid #EFE9DF; vertical-align:top;">
                             <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
                                 <tr>
-                                    <td style="width:62%; vertical-align:top; padding-right:12px;">
+                                    <td style="width:62%; vertical-align:middle; padding-right:12px;">
                                         <table cellpadding="0" cellspacing="0" role="presentation">
                                             <tr>
-                                                <td style="vertical-align:top; padding-right:12px;">
+                                                <td style="vertical-align:middle; padding-right:12px;">
                                                     @php
                                                         $emailLogoUrl = !empty($profile?->logo)
                                                             ? cloudinary_url($profile->logo, 'w_240,h_100,c_limit,f_png,q_auto:eco')
@@ -57,7 +57,7 @@
                                                          alt="{{ $storeName }}"
                                                          style="display:block; height:42px; width:auto; max-width:130px; object-fit:contain;">
                                                 </td>
-                                                <td style="vertical-align:top;">
+                                                <td style="vertical-align:middle;">
                                                     <div style="font-size:18px; font-weight:800; color:#1E1B16; line-height:1.25;">{{ $storeName }}</div>
                                                     <div style="font-size:12px; color:#6E665B; margin-top:2px;">{{ $storeSlogan }}</div>
                                                     @if(!empty($kontak) && ($kontak->alamat || $kontak->email))

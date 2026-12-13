@@ -149,13 +149,10 @@
         }
 
         .brand-logo-img {
-            width: 52px;
-            height: 52px;
+            height: 44px;
+            width: auto;
+            max-width: 130px;
             object-fit: contain;
-            border-radius: 10px;
-            border: 1px solid var(--r-border);
-            background: var(--r-soft-2);
-            padding: 3px;
             flex-shrink: 0;
         }
 
@@ -433,11 +430,12 @@
 
             <div class="invoice-head">
                 <div class="brand-wrap">
-                    @if($profile && $profile->logo)
-                        <img src="{{ cloudinary_url($profile->logo) }}" alt="{{ $storeName }}" class="brand-logo-img">
-                    @else
-                        <div class="brand-monogram">OM</div>
-                    @endif
+                    @php
+                        $receiptLogoUrl = !empty($profile?->logo)
+                            ? cloudinary_url($profile->logo, 'w_240,h_100,c_limit,f_webp,q_auto:eco')
+                            : asset('logo_oscar_old.png');
+                    @endphp
+                    <img src="{{ $receiptLogoUrl }}" alt="{{ $storeName }}" class="brand-logo-img">
                     <div>
                         <h1 class="brand-title">{{ $storeName }}</h1>
                         <div class="brand-sub">{{ $storeSlogan }}</div>

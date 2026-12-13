@@ -932,3 +932,93 @@ test('invoice email renders official receipt layout with store profile, stamps, 
         ->toContain('(Lunas)')
         ->toContain('telah diverifikasi dan disetujui tim kami');
 });
+
+test('admin can resend order invoice email via dropdown action and handles missing email or customer 403', function () {
+    \Illuminate\Support\Facades\Mail::fake();
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customer = User::factory()->customer()->create([
+        'name' => 'Bima Pelanggan',
+        'email' => 'bima@example.com',
+        'phone' => '081234567891',
+    ]);
+
+    $order = Order::create([
+        'order_number' => 'ORD-RESEND-001',
+        'customer_id' => $customer->id,
+        'channel' => 'website',
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'customer_email' => $customer->email,
+        'delivery_method' => 'pickup',
+        'status' => 'ready',
+        'payment_status' => 'unpaid',
+        'subtotal' => 50000,
+        'total' => 50000,
+        'paid_amount' => 0,
+    ]);
+
+    // Halaman detail merender Kabari Siap, dropdown Kirim Nota, dan Cetak Nota
+    $this->actingAs($admin)
+        ->get(route('admin.orders.show', $order))
+        ->assertStatus(200)
+        ->assertSee('Kabari Siap')
+        ->assertSee('Kirim Nota')
+        ->assertSee('Kirim ke Email')
+        ->assertSee('Kirim ke WhatsApp')
+        ->assertSee('Salin Teks Nota')
+        ->assertSee('Cetak Nota');
+
+    // Customer diblokir 403
+    $this->actingAs($customer)
+        ->post(route('admin.orders.send-invoice-email', $order))
+        ->assertStatus(403);
+
+    // Admin kirim nota saat belum lunas -> mailType created
+    $this->actingAs($admin)
+        ->post(route('admin.orders.send-invoice-email', $order))
+        ->assertRedirect(route('admin.orders.show', $order))
+        ->assertSessionHas('success');
+
+    \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\OrderInvoiceMail::class, function ($mail) use ($order) {
+        return $mail->hasTo('bima@example.com')
+            && $mail->order->is($order)
+            && $mail->mailType === 'created';
+    });
+
+    // Saat sudah lunas -> mailType payment_approved
+    $order->update(['payment_status' => 'paid', 'paid_amount' => 50000]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.orders.send-invoice-email', $order))
+        ->assertRedirect(route('admin.orders.show', $order))
+        ->assertSessionHas('success');
+
+    \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\OrderInvoiceMail::class, function ($mail) use ($order) {
+        return $mail->hasTo('bima@example.com')
+            && $mail->order->is($order)
+            && $mail->mailType === 'payment_approved';
+    });
+
+    // Order tanpa email mengembalikan flash error dan tidak mengirim email baru
+    $orderNoEmail = Order::create([
+        'order_number' => 'ORD-NOEMAIL-002',
+        'channel' => 'walk_in',
+        'customer_name' => 'Tamu Walk In',
+        'customer_phone' => '081234567892',
+        'customer_email' => null,
+        'delivery_method' => 'pickup',
+        'status' => 'new',
+        'payment_status' => 'unpaid',
+        'subtotal' => 25000,
+        'total' => 25000,
+        'paid_amount' => 0,
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.orders.send-invoice-email', $orderNoEmail))
+        ->assertRedirect(route('admin.orders.show', $orderNoEmail))
+        ->assertSessionHas('error');
+
+    \Illuminate\Support\Facades\Mail::assertSentCount(2);
+});

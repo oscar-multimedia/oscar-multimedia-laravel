@@ -37,22 +37,65 @@
         :subtitle="'Dibuat ' . $order->created_at->format('d M Y H:i') . ', ' . ($order->creator?->name ? 'Kasir ' . $order->creator->name : 'Order via Website')"
         :backUrl="route('admin.orders.index')">
         <x-slot:actions>
-            @if($waSummary = $order->whatsappSummaryUrl())
-                <a href="{{ $waSummary }}" target="_blank" rel="noopener" class="btn-admin-secondary">
-                    <i class="bi bi-whatsapp" style="color: var(--admin-success-text);"></i>
-                    <span>Kirim Nota WA</span>
-                </a>
-            @endif
             @if($order->status === 'ready' && ($waReady = $order->whatsappReadyUrl()))
                 <a href="{{ $waReady }}" target="_blank" rel="noopener" class="btn-admin-secondary">
                     <i class="bi bi-whatsapp" style="color: var(--admin-success-text);"></i>
                     <span>Kabari Siap</span>
                 </a>
             @endif
-            <button type="button" id="copyWaNotaBtn" class="btn-admin-secondary" title="Salin teks nota WhatsApp ke clipboard">
-                <i class="bi bi-clipboard"></i>
-                <span>Salin Teks Nota</span>
-            </button>
+
+            <div class="dropdown">
+                <button type="button"
+                        class="btn-admin-secondary admin-dropdown-trigger"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false">
+                    <i class="bi bi-send"></i>
+                    <span>Kirim Nota</span>
+                    <i class="bi bi-chevron-down admin-ss-trigger-caret ms-1"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end admin-dropdown-menu">
+                    <li>
+                        @if($order->customer_email)
+                            <form action="{{ route('admin.orders.send-invoice-email', $order) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="admin-ss-option">
+                                    <i class="bi bi-envelope text-muted"></i>
+                                    <span class="min-w-0">
+                                        <span class="d-block">Kirim ke Email</span>
+                                        <small class="d-block text-muted text-truncate" style="max-width: 190px; font-size: 0.72rem;">{{ $order->customer_email }}</small>
+                                    </span>
+                                </button>
+                            </form>
+                        @else
+                            <span class="admin-ss-option disabled">
+                                <i class="bi bi-envelope"></i>
+                                <span>Kirim ke Email (Belum diisi)</span>
+                            </span>
+                        @endif
+                    </li>
+                    <li>
+                        @if($waSummary = $order->whatsappSummaryUrl())
+                            <a href="{{ $waSummary }}" target="_blank" rel="noopener" class="admin-ss-option">
+                                <i class="bi bi-whatsapp" style="color: var(--admin-success-text);"></i>
+                                <span>Kirim ke WhatsApp</span>
+                            </a>
+                        @else
+                            <span class="admin-ss-option disabled">
+                                <i class="bi bi-whatsapp"></i>
+                                <span>Kirim ke WhatsApp (Belum diisi)</span>
+                            </span>
+                        @endif
+                    </li>
+                    <li><hr class="dropdown-divider my-1" style="border-color: var(--admin-divider);"></li>
+                    <li>
+                        <button type="button" id="copyWaNotaBtn" class="admin-ss-option">
+                            <i class="bi bi-clipboard text-muted"></i>
+                            <span>Salin Teks Nota</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
             <a href="{{ route('admin.orders.receipt', $order) }}" target="_blank" class="btn-admin-primary">
                 <i class="bi bi-printer"></i>
                 <span>Cetak Nota</span>

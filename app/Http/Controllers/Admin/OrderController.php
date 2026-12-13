@@ -12,6 +12,8 @@ use App\Models\Profile;
 use App\Services\AdminOrderService;
 use App\Services\ExcelExportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class OrderController extends Controller
 {
@@ -241,6 +243,34 @@ class OrderController extends Controller
 
         return redirect()->route('admin.orders.show', $order)
             ->with('success', 'Bukti pembayaran ditolak.');
+    }
+
+    public function sendInvoiceEmail(Order $order)
+    {
+        if (empty($order->customer_email)) {
+            return redirect()->route('admin.orders.show', $order)
+                ->with('error', 'Alamat email pelanggan belum diisi. Lengkapi terlebih dahulu melalui Edit Info Pelanggan.');
+        }
+
+        $mailType = $order->payment_status === 'paid' ? 'payment_approved' : 'created';
+        $order->loadMissing(['items', 'payments', 'creator']);
+
+        try {
+            Mail::to($order->customer_email)->send(new OrderInvoiceMail($order, $mailType));
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim ulang email nota pesanan oleh admin', [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'email' => $order->customer_email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect()->route('admin.orders.show', $order)
+                ->with('error', "Gagal mengirim email nota ke {$order->customer_email}. Periksa konfigurasi email dan coba lagi.");
+        }
+
+        return redirect()->route('admin.orders.show', $order)
+            ->with('success', "Nota pesanan {$order->order_number} berhasil dikirim ke {$order->customer_email}.");
     }
 
     public function receipt(Order $order)

@@ -101,6 +101,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/admin/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('admin.orders.cancel');
     Route::post('/admin/orders/{order}/proofs/{proof}/approve', [AdminOrderController::class, 'approveProof'])->name('admin.orders.proofs.approve');
     Route::post('/admin/orders/{order}/proofs/{proof}/reject', [AdminOrderController::class, 'rejectProof'])->name('admin.orders.proofs.reject');
+    Route::post('/admin/orders/{order}/send-invoice-email', [AdminOrderController::class, 'sendInvoiceEmail'])
+        ->middleware('throttle:10,1')
+        ->name('admin.orders.send-invoice-email');
     Route::get('/admin/orders/{order}/receipt', [AdminOrderController::class, 'receipt'])->name('admin.orders.receipt');
 
     // Kartu Stok & Restock Barang Masuk
