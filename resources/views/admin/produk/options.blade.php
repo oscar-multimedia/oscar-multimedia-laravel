@@ -253,8 +253,12 @@
         reindexNames();
 
         addGroupBtn.addEventListener('click', function () {
-            container.appendChild(createGroupCard({ name: '', is_required: true, price_basis: 'per_unit', values: [{ label: '', price_delta: 0 }] }));
+            const newCard = createGroupCard({ name: '', is_required: true, price_basis: 'per_unit', values: [{ label: '', price_delta: 0 }] });
+            container.appendChild(newCard);
             reindexNames();
+            if (typeof window.initAdminSelects === 'function') {
+                window.initAdminSelects(newCard);
+            }
         });
     })();
 </script>
