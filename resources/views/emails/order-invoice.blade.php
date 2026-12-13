@@ -49,9 +49,13 @@
                                             <tr>
                                                 <td style="vertical-align:middle; padding-right:12px;">
                                                     @php
-                                                        $emailLogoUrl = !empty($profile?->logo)
-                                                            ? cloudinary_url($profile->logo, 'w_240,h_100,c_limit,f_png,q_auto:eco')
-                                                            : asset('logo_oscar_old.png');
+                                                        if (!empty($profile?->logo)) {
+                                                            $emailLogoUrl = cloudinary_url($profile->logo, 'w_240,h_100,c_limit,f_png,q_auto:eco');
+                                                        } elseif (isset($message) && file_exists(public_path('logo_oscar_old.png'))) {
+                                                            $emailLogoUrl = $message->embed(public_path('logo_oscar_old.png'));
+                                                        } else {
+                                                            $emailLogoUrl = asset('logo_oscar_old.png');
+                                                        }
                                                     @endphp
                                                     <img src="{{ $emailLogoUrl }}"
                                                          alt="{{ $storeName }}"
