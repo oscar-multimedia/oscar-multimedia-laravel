@@ -39,4 +39,11 @@ return [
         'cloud_name' => env('EXTERNAL_S3_CLOUDINARY_NAME', 'wetpkzmj'),
     ],
 
+    'wablas' => [
+        'base_url' => env('WABLAS_BASE_URL'),
+        'token' => env('WABLAS_TOKEN'),
+        'secret_key' => env('WABLAS_SECRET_KEY'),
+        'admin_target' => env('ADMIN_WHATSAPP_TARGET'),
+    ],
+
 ];

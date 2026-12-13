@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\AdminOrderNotificationMail;
 use App\Mail\OrderInvoiceMail;
 use App\Models\Kontak;
 use App\Models\Order;
+use App\Services\AdminWhatsappNotifier;
 use App\Services\CustomerOrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -124,6 +126,8 @@ class CustomerOrderController extends Controller
         session()->forget(self::CHECKOUT_KEYS_SESSION);
 
         OrderInvoiceMail::sendSafe($order, 'created');
+        AdminOrderNotificationMail::sendSafe($order, 'new_order');
+        AdminWhatsappNotifier::sendSafe($order, 'new_order');
 
         return redirect()->route('customer.orders.show', $order)
             ->with('success', "Pesanan {$order->order_number} berhasil dibuat!");
@@ -184,6 +188,10 @@ class CustomerOrderController extends Controller
             }
             throw $e;
         }
+
+        $freshOrder = $order->fresh(['items', 'paymentProofs']);
+        AdminOrderNotificationMail::sendSafe($freshOrder, 'proof_reuploaded');
+        AdminWhatsappNotifier::sendSafe($freshOrder, 'proof_reuploaded');
 
         return redirect()->route('customer.orders.show', $order)
             ->with('success', 'Bukti pembayaran berhasil diunggah dan sedang menunggu verifikasi admin.');

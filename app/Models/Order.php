@@ -99,7 +99,7 @@ class Order extends Model
         return $this->delivery_method === 'delivery';
     }
 
-    private function formattedWhatsappPhone(): ?string
+    public function formattedWhatsappPhone(): ?string
     {
         if (empty($this->customer_phone)) {
             return null;

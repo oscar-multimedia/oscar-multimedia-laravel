@@ -1022,3 +1022,120 @@ test('admin can resend order invoice email via dropdown action and handles missi
 
     \Illuminate\Support\Facades\Mail::assertSentCount(2);
 });
+
+test('checkout and proof reupload notify admin emails and wablas whatsapp safely', function () {
+    Storage::fake('cloudinary');
+    Mail::fake();
+
+    $admin1 = User::factory()->create(['role' => 'admin', 'email' => 'Owner@OscarMultimedia.id']);
+    $admin2 = User::factory()->create(['role' => 'admin', 'email' => 'kasir@oscarmultimedia.id']);
+    $customer = User::factory()->customer()->create(['name' => 'Siti Pembeli', 'email' => 'siti@example.com', 'phone' => '081234567890']);
+
+    \App\Models\Profile::updateOrCreate(['id' => 1], [
+        'judul' => 'Oscar Multimedia - Mau Cetak Apa Saja Bisa',
+        'konten' => 'Profil toko',
+        'logo' => 'logo/oscar-notif.png',
+    ]);
+    \App\Models\Kontak::updateOrCreate(['id' => 1], [
+        'alamat' => 'Jl. Pemuda No. 88',
+        'email' => 'owner@oscarmultimedia.id',
+        'whatsapp_link' => 'https://wa.me/628112890087',
+    ]);
+
+    $katPrinting = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
+    $spanduk = Produk::create([
+        'nama_produk' => 'Spanduk Banner',
+        'kategori_id' => $katPrinting->id,
+        'type' => 'service',
+        'harga' => 40000,
+        'stock' => 0,
+        'is_active' => true,
+        'needs_design' => true,
+    ]);
+    $finGroup = $spanduk->optionGroups()->create(['name' => 'Finishing', 'is_required' => true, 'sort_order' => 0]);
+    $mataAyam = $finGroup->values()->create(['label' => 'Mata Ayam', 'price_delta' => 5000, 'sort_order' => 0]);
+
+    // 1. Jika Wablas token kosong -> tidak ada HTTP keluar, checkout & email notif tetap sukses
+    config([
+        'services.wablas.base_url' => '',
+        'services.wablas.token' => '',
+        'services.wablas.secret_key' => '',
+        'services.wablas.admin_target' => '',
+    ]);
+    \Illuminate\Support\Facades\Http::fake();
+
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $spanduk->id,
+        'quantity' => 2,
+        'design_link' => 'https://drive.google.com/file/d/abc123',
+        'options' => [$finGroup->id => $mataAyam->id],
+    ])->assertRedirect();
+
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => 'Siti Pembeli',
+        'customer_phone' => '081234567890',
+        'delivery_method' => 'pickup',
+        'payment_method' => 'transfer',
+        'proof_image' => fakePngUpload('bukti-siti.png'),
+        'confirm_design' => '1',
+    ])->assertRedirect();
+
+    \Illuminate\Support\Facades\Http::assertNothingSent();
+
+    $order = Order::with(['items', 'paymentProofs'])->latest('id')->firstOrFail();
+
+    Mail::assertSent(OrderInvoiceMail::class, fn ($m) => $m->hasTo('siti@example.com') && $m->mailType === 'created');
+    Mail::assertSent(\App\Mail\AdminOrderNotificationMail::class, function ($mail) use ($order) {
+        return $mail->event === 'new_order'
+            && $mail->order->is($order)
+            && $mail->hasTo('owner@oscarmultimedia.id')
+            && $mail->hasTo('kasir@oscarmultimedia.id');
+    });
+
+    // Pastikan email terdeduplikasi (owner@oscarmultimedia.id muncul 1x walau ada di admin & kontak)
+    expect(\App\Mail\AdminOrderNotificationMail::resolveRecipients())
+        ->toBe(['owner@oscarmultimedia.id', 'kasir@oscarmultimedia.id']);
+
+    // Render HTML notifikasi admin memuat semua elemen utama
+    $notifHtml = (new \App\Mail\AdminOrderNotificationMail($order, 'new_order'))->render();
+    expect($notifHtml)
+        ->toContain('MENUNGGU VERIFIKASI')
+        ->toContain($order->order_number)
+        ->toContain('Siti Pembeli')
+        ->toContain('Spanduk Banner')
+        ->toContain('Finishing: Mata Ayam (+Rp 5.000)')
+        ->toContain('Lihat Foto Bukti Bayar')
+        ->toContain(route('admin.orders.show', $order));
+
+    // 2. Uji Wablas aktif (memakai fallback nomor dari Kontak::whatsapp_link) + reupload bukti bayar
+    $proof = $order->paymentProofs->firstOrFail();
+    $this->actingAs($admin1)->post(route('admin.orders.proofs.reject', [$order, $proof]), [
+        'rejection_reason' => 'Foto buram',
+    ])->assertRedirect();
+
+    config([
+        'services.wablas.base_url' => 'https://sby.wablas.com/',
+        'services.wablas.token' => 'tok123',
+        'services.wablas.secret_key' => 'sec456',
+        'services.wablas.admin_target' => '',
+    ]);
+    \Illuminate\Support\Facades\Http::fake([
+        'https://sby.wablas.com/api/send-message' => \Illuminate\Support\Facades\Http::response(['status' => true], 200),
+    ]);
+
+    $this->actingAs($customer)->post(route('customer.orders.proof.store', $order), [
+        'payment_method' => 'qris',
+        'proof_image' => fakePngUpload('bukti-ulang.png'),
+    ])->assertRedirect();
+
+    Mail::assertSent(\App\Mail\AdminOrderNotificationMail::class, fn ($m) => $m->event === 'proof_reuploaded' && $m->order->is($order));
+
+    \Illuminate\Support\Facades\Http::assertSent(function (\Illuminate\Http\Client\Request $req) use ($order) {
+        return $req->url() === 'https://sby.wablas.com/api/send-message'
+            && $req->hasHeader('Authorization', 'tok123.sec456')
+            && $req['phone'] === '628112890087'
+            && str_contains((string) $req['message'], 'BUKTI BAYAR BARU DIUNGGAH')
+            && str_contains((string) $req['message'], $order->order_number)
+            && str_contains((string) $req['message'], route('admin.orders.show', $order));
+    });
+});

@@ -134,6 +134,11 @@ if (app()->environment('local')) {
         $resolvedType = in_array($type, ['created', 'payment_approved'], true) ? $type : 'created';
         return new \App\Mail\OrderInvoiceMail($order, $resolvedType);
     })->name('dev.preview-invoice');
+
+    Route::middleware(['auth', 'admin'])->get('/dev/preview-admin-notif/{order}/{event?}', function (\App\Models\Order $order, ?string $event = 'new_order') {
+        $resolvedEvent = in_array($event, ['new_order', 'proof_reuploaded'], true) ? $event : 'new_order';
+        return new \App\Mail\AdminOrderNotificationMail($order, $resolvedEvent);
+    })->name('dev.preview-admin-notif');
 }
 
 require __DIR__.'/auth.php';
