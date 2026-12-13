@@ -188,7 +188,10 @@
                                 <div class="d-flex justify-content-between align-items-start gap-2 small border-bottom pb-2">
                                     <div>
                                         <div class="fw-semibold">{{ $item['product_name'] }}</div>
-                                        <div class="text-muted">{{ $item['quantity'] }} x Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</div>
+                                        <div class="text-muted">{{ $item['billable_qty'] ?? $item['quantity'] }} {{ $item['unit_label'] ?? 'item' }} x Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</div>
+                                        @if(($item['order_delta'] ?? 0) > 0)
+                                            <div class="text-muted">Biaya sekali bayar +Rp {{ number_format($item['order_delta'], 0, ',', '.') }}</div>
+                                        @endif
                                         @if(!empty($item['selected_options']))
                                             <div class="text-muted">{{ \App\Models\OrderItem::formatOptionsList($item['selected_options']) }}</div>
                                         @endif

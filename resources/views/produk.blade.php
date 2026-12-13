@@ -319,9 +319,16 @@
                                 @if (($produk->kategori->nama_kategori ?? '') != "Desain Logo")
                                     @if (($produk->harga) != 0)
                                     <p class="fw-bold fs-5 text-danger mb-0 mt-auto">
-                                        Rp {{ number_format($produk->harga, 0, ',', '.') }}
+                                        Rp {{ number_format($produk->harga, 0, ',', '.') }}@if($produk->unitLabel() !== 'item')<span class="fs-6 fw-normal text-muted"> / {{ $produk->unitLabel() }}</span>@endif
                                     </p>
                                     @endif
+                                @endif
+                                @if(($produk->min_order_qty ?? 1) > 1)
+                                    <div class="mt-1">
+                                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill" style="font-size: 0.72rem;">
+                                            Min. {{ $produk->min_order_qty }} {{ $produk->unitLabel() }}
+                                        </span>
+                                    </div>
                                 @endif
                             </div>
                         </div>

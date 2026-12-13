@@ -122,7 +122,14 @@
 
                 <div class="d-flex flex-column gap-3">
                     @foreach($cartItems as $item)
-                        @php $produk = $item['produk']; @endphp
+                        @php
+                            $produk = $item['produk'];
+                            $rowPricingMode = $item['pricing_mode'] ?? ($produk ? $produk->pricingMode() : 'unit');
+                            $rowUnitLabel = $item['unit_label'] ?? ($produk ? $produk->unitLabel() : 'item');
+                            $rowMinOrderQty = $produk ? max(1, (int) ($produk->min_order_qty ?? 1)) : 1;
+                            $rowQtyStep = $produk ? max(1, (int) ($produk->qty_step ?? 1)) : 1;
+                            $rowMaxQty = ($produk && $produk->isProduct() && $rowPricingMode !== 'sheet_fit') ? max(1, (int) $produk->stock) : 10000;
+                        @endphp
                         <div class="card border rounded-4 shadow-sm cart-item-card {{ $item['is_available'] ? '' : 'is-unselected' }}"
                              data-cart-card="{{ $item['key'] }}">
                             <div class="card-body p-3 p-md-4">
@@ -135,6 +142,7 @@
                                                value="{{ $item['key'] }}"
                                                data-subtotal="{{ $item['subtotal'] }}"
                                                data-qty="{{ $item['quantity'] }}"
+                                               data-billable-qty="{{ $item['billable_qty'] ?? $item['quantity'] }}"
                                                data-produk-id="{{ $item['produk_id'] }}"
                                                data-product-name="{{ $item['product_name'] }}"
                                                data-is-product="{{ $produk && $produk->isProduct() ? '1' : '0' }}"
@@ -160,9 +168,9 @@
 
                                     {{-- Detail Item & Aksi --}}
                                     <div class="flex-grow-1 min-w-0">
-                                        <div class="cart-item-details">
+                                        <div class="cart-item-details" style="overflow-wrap: anywhere;">
                                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-                                            <div>
+                                            <div class="min-w-0">
                                                 <h2 class="h6 fw-bold mb-1">
                                                     @if($produk)
                                                         <a href="{{ route('detail', $produk) }}" class="text-decoration-none text-dark">{{ $item['product_name'] }}</a>
@@ -171,13 +179,21 @@
                                                     @endif
                                                 </h2>
                                                 <div class="small text-muted">
-                                                    Harga satuan <strong class="text-dark">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong>
+                                                    Harga satuan <strong class="text-dark">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong> / {{ $rowUnitLabel }}
+                                                    @if($rowPricingMode === 'sheet_fit')
+                                                        <span class="ms-1">({{ $item['quantity'] }} pcs, {{ $item['billable_qty'] ?? $item['quantity'] }} lembar A3+)</span>
+                                                    @endif
                                                 </div>
+                                                @if(($item['order_delta'] ?? 0) > 0)
+                                                    <div class="small text-muted">
+                                                        Biaya tetap sekali bayar +Rp {{ number_format($item['order_delta'], 0, ',', '.') }}
+                                                    </div>
+                                                @endif
                                             </div>
                                             <div class="text-sm-end">
                                                 <div class="fw-bold text-danger">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</div>
                                                 @if(!$item['is_available'])
-                                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle mt-1">Stok / Produk tidak tersedia</span>
+                                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle mt-1 text-wrap text-start lh-sm" style="max-width: 100%;">Stok / Produk tidak tersedia</span>
                                                 @endif
                                             </div>
                                         </div>
@@ -186,8 +202,12 @@
                                         @if(!empty($item['selected_options']))
                                             <div class="d-flex flex-wrap gap-1 mt-2">
                                                 @foreach($item['selected_options'] as $opt)
-                                                    <span class="badge bg-light text-dark border rounded-pill fw-semibold" style="font-size: 0.74rem;">
-                                                        {{ $opt['group'] }}: {{ $opt['label'] }}{{ ($opt['price_delta'] ?? 0) > 0 ? ' (+Rp ' . number_format($opt['price_delta'], 0, ',', '.') . ')' : '' }}
+                                                    @php
+                                                        $optDelta = (int) ($opt['price_delta'] ?? 0);
+                                                        $optSuffix = ($opt['price_basis'] ?? 'per_unit') === 'per_order' ? ' sekali bayar' : '';
+                                                    @endphp
+                                                    <span class="badge bg-light text-dark border rounded-pill fw-semibold text-wrap text-start lh-sm" style="font-size: 0.74rem; max-width: 100%; overflow-wrap: anywhere;">
+                                                        {{ $opt['group'] }}: {{ $opt['label'] }}{{ $optDelta > 0 ? ' (+Rp ' . number_format($optDelta, 0, ',', '.') . $optSuffix . ')' : '' }}
                                                     </span>
                                                 @endforeach
                                             </div>
@@ -203,16 +223,16 @@
                                         <div class="d-flex flex-wrap gap-2 mt-2">
                                             @if($item['design_file_path'])
                                                 <a href="{{ cloudinary_url($item['design_file_path']) }}" target="_blank" rel="noopener noreferrer"
-                                                   class="badge bg-warning-subtle text-dark border border-warning text-decoration-none py-1 px-2">
+                                                   class="badge bg-warning-subtle text-dark border border-warning text-decoration-none py-1 px-2 text-wrap text-start lh-sm" style="max-width: 100%;">
                                                     <i class="bi bi-file-earmark-check me-1"></i>File Desain Terlampir
                                                 </a>
                                             @elseif($item['design_link'])
                                                 <a href="{{ $item['design_link'] }}" target="_blank" rel="noopener noreferrer"
-                                                   class="badge bg-light text-dark border text-decoration-none py-1 px-2">
+                                                   class="badge bg-light text-dark border text-decoration-none py-1 px-2 text-wrap text-start lh-sm" style="max-width: 100%;">
                                                     <i class="bi bi-link-45deg me-1"></i>Link Desain
                                                 </a>
                                             @elseif($produk && $produk->needs_design)
-                                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle py-1 px-2">
+                                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle py-1 px-2 text-wrap text-start lh-sm" style="max-width: 100%;">
                                                     <i class="bi bi-exclamation-circle me-1"></i>Belum ada desain terlampir
                                                 </span>
                                             @endif
@@ -235,8 +255,10 @@
                                                     <button type="button" class="js-cart-qty-minus" aria-label="Kurangi jumlah">−</button>
                                                     <input type="number"
                                                            name="quantity"
-                                                           min="1"
-                                                           max="{{ $produk && $produk->isProduct() ? max(1, (int) $produk->stock) : 10000 }}"
+                                                           min="0"
+                                                           max="{{ $rowMaxQty }}"
+                                                           data-min-qty="{{ $rowMinOrderQty }}"
+                                                           data-qty-step="{{ $rowQtyStep }}"
                                                            value="{{ $item['quantity'] }}"
                                                            class="js-cart-qty-input"
                                                            aria-label="Jumlah">
@@ -326,7 +348,15 @@
                 $produk = $item['produk'];
                 if (!$produk) continue;
                 $isOldForThis = old('_edit_key') === $item['key'];
-                $maxEditQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
+                $editMode = $produk->pricingMode();
+                $editUnitLabel = $produk->unitLabel();
+                $editMinOrderQty = max(1, (int) ($produk->min_order_qty ?? 1));
+                $editQtyStep = max(1, (int) ($produk->qty_step ?? 1));
+                $editMinAreaM2 = max(0.01, (float) ($produk->min_area_m2 ?? 1.00));
+                $editPriceTiers = $produk->normalizedPriceTiers();
+                $maxEditQty = ($produk->isProduct() && $editMode !== 'sheet_fit') ? max(1, (int) $produk->stock) : 10000;
+                $editSpecs = is_array($item['specs'] ?? null) ? $item['specs'] : [];
+                $editDimUnit = $isOldForThis ? old('dimension_unit', 'cm') : 'cm';
                 $currentDesignMode = $isOldForThis
                     ? old('design_mode', 'keep')
                     : ($item['design_file_path'] ? 'keep' : ($item['design_link'] ? 'link' : 'file'));
@@ -338,7 +368,7 @@
                             <div>
                                 <h2 class="modal-title h6 fw-bold mb-0">Edit Item {{ $produk->nama_produk }}</h2>
                                 <div class="small text-muted">
-                                    <strong class="text-danger js-edit-unit-price">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong> / item
+                                    <strong class="text-danger js-edit-unit-price">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</strong> / {{ $editUnitLabel }}
                                 </div>
                             </div>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -361,7 +391,94 @@
                                 @endif
 
                                 <div class="row g-3">
+                                    @if($editMode === 'area_m2')
+                                        <div class="col-12">
+                                            <div class="p-3 rounded-3 border" style="background-color: #faf7f2; border-color: #e6d7b2 !important;">
+                                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                    <span class="small fw-semibold">Ukuran Cetak *</span>
+                                                    <div class="btn-group btn-group-sm" role="group" aria-label="Satuan Ukuran">
+                                                        <input type="radio" class="btn-check js-edit-dim-unit" name="dimension_unit" id="editDimCm-{{ $item['key'] }}" value="cm" @checked($editDimUnit === 'cm')>
+                                                        <label class="btn btn-outline-secondary" for="editDimCm-{{ $item['key'] }}">cm</label>
+                                                        <input type="radio" class="btn-check js-edit-dim-unit" name="dimension_unit" id="editDimM-{{ $item['key'] }}" value="m" @checked($editDimUnit === 'm')>
+                                                        <label class="btn btn-outline-secondary" for="editDimM-{{ $item['key'] }}">meter</label>
+                                                    </div>
+                                                </div>
+                                                <div class="row g-2">
+                                                    <div class="col-6">
+                                                        <label for="editWidth-{{ $item['key'] }}" class="form-label small mb-1">Panjang (<span class="js-edit-dim-unit-text">{{ $editDimUnit }}</span>)</label>
+                                                        <input type="number"
+                                                               id="editWidth-{{ $item['key'] }}"
+                                                               name="width_cm"
+                                                               min="0"
+                                                               step="0.01"
+                                                               value="{{ $isOldForThis ? old('width_cm', $editSpecs['width_cm'] ?? 100) : ($editSpecs['width_cm'] ?? 100) }}"
+                                                               class="form-control js-edit-width"
+                                                               required>
+                                                    </div>
+                                                    <div class="col-6">
+                                                        <label for="editHeight-{{ $item['key'] }}" class="form-label small mb-1">Lebar (<span class="js-edit-dim-unit-text">{{ $editDimUnit }}</span>)</label>
+                                                        <input type="number"
+                                                               id="editHeight-{{ $item['key'] }}"
+                                                               name="height_cm"
+                                                               min="0"
+                                                               step="0.01"
+                                                               value="{{ $isOldForThis ? old('height_cm', $editSpecs['height_cm'] ?? 100) : ($editSpecs['height_cm'] ?? 100) }}"
+                                                               class="form-control js-edit-height"
+                                                               required>
+                                                    </div>
+                                                </div>
+                                                <div class="small text-muted mt-2 js-edit-area-preview"></div>
+                                            </div>
+                                        </div>
+                                    @elseif($editMode === 'sheet_fit')
+                                        <div class="col-12">
+                                            <div class="p-3 rounded-3 border" style="background-color: #faf7f2; border-color: #e6d7b2 !important;">
+                                                <div class="small fw-semibold mb-2">Ukuran Stiker per Pcs (Area A3+ 31 x 47 cm) *</div>
+                                                <div class="row g-2">
+                                                    <div class="col-6">
+                                                        <label for="editWidth-{{ $item['key'] }}" class="form-label small mb-1">Lebar (cm)</label>
+                                                        <input type="number"
+                                                               id="editWidth-{{ $item['key'] }}"
+                                                               name="width_cm"
+                                                               min="0"
+                                                               step="0.1"
+                                                               value="{{ $isOldForThis ? old('width_cm', $editSpecs['width_cm'] ?? 5) : ($editSpecs['width_cm'] ?? 5) }}"
+                                                               class="form-control js-edit-width"
+                                                               required>
+                                                    </div>
+                                                    <div class="col-6">
+                                                        <label for="editHeight-{{ $item['key'] }}" class="form-label small mb-1">Panjang (cm)</label>
+                                                        <input type="number"
+                                                               id="editHeight-{{ $item['key'] }}"
+                                                               name="height_cm"
+                                                               min="0"
+                                                               step="0.1"
+                                                               value="{{ $isOldForThis ? old('height_cm', $editSpecs['height_cm'] ?? 5) : ($editSpecs['height_cm'] ?? 5) }}"
+                                                               class="form-control js-edit-height"
+                                                               required>
+                                                    </div>
+                                                </div>
+                                                <div class="small text-muted mt-2 js-edit-sheet-preview"></div>
+                                            </div>
+                                        </div>
+                                    @elseif($editMode === 'pages')
+                                        <div class="col-12">
+                                            <label for="editPages-{{ $item['key'] }}" class="form-label small fw-semibold">Jumlah Halaman *</label>
+                                            <input type="number"
+                                                   id="editPages-{{ $item['key'] }}"
+                                                   name="page_count"
+                                                   min="0"
+                                                   max="2000"
+                                                   step="1"
+                                                   value="{{ $isOldForThis ? old('page_count', $editSpecs['page_count'] ?? 10) : ($editSpecs['page_count'] ?? 10) }}"
+                                                   class="form-control js-edit-pages"
+                                                   required>
+                                            <div class="form-text small">Rentang 1 sampai 2.000 halaman per eksemplar</div>
+                                        </div>
+                                    @endif
+
                                     @foreach($produk->optionGroups as $group)
+                                        @php $basis = $group->priceBasis(); @endphp
                                         <div class="col-12">
                                             <label for="editOpt-{{ $item['key'] }}-{{ $group->id }}" class="form-label small fw-semibold">
                                                 {{ $group->name }} @if($group->is_required)<span class="text-danger">*</span>@endif
@@ -371,18 +488,27 @@
                                                     class="form-select js-edit-option-select"
                                                     @if($group->is_required) required @endif>
                                                 @if(!$group->is_required)
-                                                    <option value="" data-price-delta="0">Tanpa Tambahan (Opsional)</option>
+                                                    <option value="" data-price-delta="0" data-price-basis="{{ $basis }}">Tanpa Tambahan (Opsional)</option>
                                                 @endif
                                                 @foreach($group->values as $val)
                                                     @php
                                                         $selectedValId = $isOldForThis
                                                             ? old('options.' . $group->id)
                                                             : ($item['selected_option_ids'][$group->id] ?? null);
+                                                        $basisSuffix = '';
+                                                        if ($val->price_delta > 0) {
+                                                            $basisSuffix = match ($basis) {
+                                                                'per_measure' => $editMode === 'pages' ? ' / halaman' : ($editMode === 'area_m2' ? ' / m2' : ''),
+                                                                'per_order' => ' sekali bayar',
+                                                                default => '',
+                                                            };
+                                                        }
                                                     @endphp
                                                     <option value="{{ $val->id }}"
                                                             data-price-delta="{{ (int) $val->price_delta }}"
+                                                            data-price-basis="{{ $basis }}"
                                                             @selected((string) $selectedValId === (string) $val->id)>
-                                                        {{ $val->label }}{{ $val->price_delta > 0 ? ' (+Rp ' . number_format($val->price_delta, 0, ',', '.') . ')' : '' }}
+                                                        {{ $val->label }}{{ $val->price_delta > 0 ? ' (+Rp ' . number_format($val->price_delta, 0, ',', '.') . $basisSuffix . ')' : '' }}
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -390,17 +516,28 @@
                                     @endforeach
 
                                     <div class="col-12 col-sm-6">
-                                        <label for="editQty-{{ $item['key'] }}" class="form-label small fw-semibold">Jumlah *</label>
+                                        <label for="editQty-{{ $item['key'] }}" class="form-label small fw-semibold">
+                                            {{ $editMode === 'sheet_fit' ? 'Jumlah Stiker (pcs)' : ($editMode === 'pages' ? 'Jumlah Eksemplar' : 'Jumlah') }} *
+                                        </label>
                                         <input type="number"
                                                id="editQty-{{ $item['key'] }}"
                                                name="quantity"
-                                               min="1"
+                                               min="0"
                                                max="{{ $maxEditQty }}"
+                                               data-min-qty="{{ $editMinOrderQty }}"
+                                               data-qty-step="{{ $editQtyStep }}"
                                                value="{{ $isOldForThis ? old('quantity', $item['quantity']) : $item['quantity'] }}"
                                                class="form-control js-edit-qty-input"
                                                required>
+                                        @if($editMinOrderQty > 1 || $editQtyStep > 1)
+                                            <div class="form-text small">
+                                                Minimal {{ $editMinOrderQty }} {{ $editUnitLabel }}@if($editQtyStep > 1), kelipatan {{ $editQtyStep }}@endif
+                                            </div>
+                                        @endif
                                         @if($produk->isProduct())
-                                            <div class="form-text small">Maksimal stok tersedia {{ $produk->stock }} pcs</div>
+                                            <div class="form-text small">
+                                                {{ $editMode === 'sheet_fit' ? "Stok bahan tersedia {$produk->stock} lembar" : "Maksimal stok tersedia {$produk->stock} {$editUnitLabel}" }}
+                                            </div>
                                         @endif
                                     </div>
 
@@ -466,7 +603,13 @@
                             <div class="modal-footer border-top px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background-color: #faf7f2;">
                                 <div>
                                     <span class="small text-muted d-block">Subtotal Item</span>
-                                    <strong class="fs-5 text-danger js-edit-subtotal" data-base-price="{{ (int) $produk->harga }}">
+                                    <span class="small text-muted d-none js-edit-once-fee"></span>
+                                    <strong class="fs-5 text-danger js-edit-subtotal"
+                                            data-base-price="{{ (int) $produk->harga }}"
+                                            data-pricing-mode="{{ $editMode }}"
+                                            data-unit-label="{{ $editUnitLabel }}"
+                                            data-min-area="{{ $editMinAreaM2 }}"
+                                            data-price-tiers='@json($editPriceTiers)'>
                                         Rp {{ number_format($item['subtotal'], 0, ',', '.') }}
                                     </strong>
                                 </div>
@@ -533,12 +676,13 @@
                 if (checked) {
                     selectedKeys.push(chk.value);
                     const q = Number(chk.dataset.qty || 0);
+                    const billableQ = Number(chk.dataset.billableQty || q);
                     totalQty += q;
                     totalSubtotal += Number(chk.dataset.subtotal || 0);
 
                     if (chk.dataset.isProduct === '1' && chk.dataset.produkId) {
                         const pid = chk.dataset.produkId;
-                        qtyByProduct[pid] = (qtyByProduct[pid] || 0) + q;
+                        qtyByProduct[pid] = (qtyByProduct[pid] || 0) + billableQ;
                         metaByProduct[pid] = {
                             name: chk.dataset.productName || 'Produk',
                             stock: Number(chk.dataset.stock || 0),
@@ -614,10 +758,28 @@
             const plus = form.querySelector('.js-cart-qty-plus');
             if (!input) return;
 
+            const minQty = Math.max(1, parseInt(input.dataset.minQty || '1', 10) || 1);
+            const step = Math.max(1, parseInt(input.dataset.qtyStep || '1', 10) || 1);
+            const max = parseInt(input.max || '10000', 10) || 10000;
+
+            function snapToStep(val) {
+                let q = parseInt(val || String(minQty), 10);
+                if (Number.isNaN(q) || q < minQty) q = minQty;
+                if (q > max) q = max;
+                if (step > 1) {
+                    const rem = (q - minQty) % step;
+                    if (rem !== 0) {
+                        q = Math.min(max, q + (step - rem));
+                    }
+                }
+                return q;
+            }
+
             if (minus) {
                 minus.addEventListener('click', function () {
-                    const next = Math.max(1, (parseInt(input.value || '1', 10) || 1) - 1);
-                    if (next !== parseInt(input.value, 10)) {
+                    const current = parseInt(input.value || String(minQty), 10) || minQty;
+                    const next = Math.max(minQty, current - step);
+                    if (next !== current) {
                         input.value = next;
                         form.submit();
                     }
@@ -625,15 +787,16 @@
             }
             if (plus) {
                 plus.addEventListener('click', function () {
-                    const max = parseInt(input.max || '10000', 10) || 10000;
-                    const next = Math.min(max, (parseInt(input.value || '1', 10) || 1) + 1);
-                    if (next !== parseInt(input.value, 10)) {
+                    const current = parseInt(input.value || String(minQty), 10) || minQty;
+                    const next = Math.min(max, current + step);
+                    if (next !== current) {
                         input.value = next;
                         form.submit();
                     }
                 });
             }
             input.addEventListener('change', function () {
+                input.value = snapToStep(input.value);
                 form.submit();
             });
         });
@@ -644,28 +807,167 @@
             const qtyInput = modal.querySelector('.js-edit-qty-input');
             const unitEl = modal.querySelector('.js-edit-unit-price');
             const subtotalEl = modal.querySelector('.js-edit-subtotal');
+            const onceFeeEl = modal.querySelector('.js-edit-once-fee');
+            const widthInput = modal.querySelector('.js-edit-width');
+            const heightInput = modal.querySelector('.js-edit-height');
+            const dimRadios = modal.querySelectorAll('.js-edit-dim-unit');
+            const dimUnitTexts = modal.querySelectorAll('.js-edit-dim-unit-text');
+            const areaPreview = modal.querySelector('.js-edit-area-preview');
+            const sheetPreview = modal.querySelector('.js-edit-sheet-preview');
+            const pagesInput = modal.querySelector('.js-edit-pages');
             const modeRadios = modal.querySelectorAll('.js-edit-design-mode');
             const filePanel = modal.querySelector('.js-edit-file-panel');
             const linkPanel = modal.querySelector('.js-edit-link-panel');
 
-            function updateModalPrice() {
-                if (!subtotalEl || !qtyInput) return;
-                const base = Number(subtotalEl.dataset.basePrice || 0);
-                let delta = 0;
-                optionSelects.forEach((sel) => {
-                    const opt = sel.options[sel.selectedIndex];
-                    if (opt) delta += Number(opt.dataset.priceDelta || 0);
-                });
-                let qty = parseInt(qtyInput.value || '1', 10);
-                if (Number.isNaN(qty) || qty < 1) qty = 1;
-                const unit = base + delta;
-                const fmt = new Intl.NumberFormat('id-ID');
-                if (unitEl) unitEl.textContent = 'Rp ' + fmt.format(unit);
-                subtotalEl.textContent = 'Rp ' + fmt.format(unit * qty);
+            let activeDimUnit = (modal.querySelector('.js-edit-dim-unit:checked') || {}).value || 'cm';
+            let priceTiers = [];
+            try {
+                priceTiers = JSON.parse((subtotalEl && subtotalEl.dataset.priceTiers) || '[]');
+                if (!Array.isArray(priceTiers)) priceTiers = [];
+            } catch (_) {
+                priceTiers = [];
             }
 
-            optionSelects.forEach((sel) => sel.addEventListener('change', updateModalPrice));
-            if (qtyInput) qtyInput.addEventListener('input', updateModalPrice);
+            function resolveTier(basePrice, qty) {
+                let rate = basePrice;
+                priceTiers.forEach((t) => {
+                    if (qty >= Number(t.min_qty || 0)) {
+                        rate = Number(t.unit_price || 0);
+                    }
+                });
+                return rate;
+            }
+
+            function updateModalPrice(enforceClamp) {
+                if (!subtotalEl || !qtyInput) return;
+                const base = Number(subtotalEl.dataset.basePrice || 0);
+                const mode = subtotalEl.dataset.pricingMode || 'unit';
+                const minArea = Math.max(0.01, Number(subtotalEl.dataset.minArea || 1));
+                const minQty = Math.max(1, parseInt(qtyInput.dataset.minQty || '1', 10) || 1);
+                const step = Math.max(1, parseInt(qtyInput.dataset.qtyStep || '1', 10) || 1);
+                const maxQty = parseInt(qtyInput.max || '10000', 10) || 10000;
+
+                let qty = parseInt(qtyInput.value || '', 10);
+                if (Number.isNaN(qty)) qty = minQty;
+                if (enforceClamp) {
+                    if (qty < minQty) qty = minQty;
+                    if (qty > maxQty) qty = maxQty;
+                    if (step > 1) {
+                        const rem = (qty - minQty) % step;
+                        if (rem !== 0) qty = Math.min(maxQty, qty + (step - rem));
+                    }
+                    qtyInput.value = qty;
+                } else {
+                    qty = Math.max(minQty, Math.min(maxQty, qty));
+                }
+
+                let measureDelta = 0;
+                let unitDelta = 0;
+                let orderDelta = 0;
+                optionSelects.forEach((sel) => {
+                    const opt = sel.options[sel.selectedIndex];
+                    if (!opt) return;
+                    const d = Number(opt.dataset.priceDelta || 0);
+                    const b = opt.dataset.priceBasis || 'per_unit';
+                    if (b === 'per_measure') measureDelta += d;
+                    else if (b === 'per_order') orderDelta += d;
+                    else unitDelta += d;
+                });
+
+                let measure = 1;
+                let billableQty = qty;
+                let sheetError = false;
+
+                if (mode === 'area_m2') {
+                    const rw = parseFloat((widthInput && widthInput.value) || '0') || 0;
+                    const rh = parseFloat((heightInput && heightInput.value) || '0') || 0;
+                    const wCm = activeDimUnit === 'm' ? rw * 100 : rw;
+                    const hCm = activeDimUnit === 'm' ? rh * 100 : rh;
+                    const rawM2 = Math.round(((wCm / 100) * (hCm / 100)) * 100) / 100;
+                    measure = Math.max(minArea, rawM2);
+                    if (areaPreview) {
+                        const rawStr = rawM2.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        const minStr = minArea.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        areaPreview.textContent = rawM2 < minArea
+                            ? `Luas terhitung ${rawStr} m2 (dikenakan minimal ${minStr} m2)`
+                            : `Luas terhitung ${rawStr} m2`;
+                    }
+                } else if (mode === 'pages') {
+                    const rp = parseInt((pagesInput && pagesInput.value) || '1', 10);
+                    measure = Number.isNaN(rp) ? 1 : Math.max(1, Math.min(2000, rp));
+                } else if (mode === 'sheet_fit') {
+                    const wCm = parseFloat((widthInput && widthInput.value) || '0') || 0;
+                    const hCm = parseFloat((heightInput && heightInput.value) || '0') || 0;
+                    let pcsPerSheet = 0;
+                    if (wCm >= 1 && wCm <= 47 && hCm >= 1 && hCm <= 47) {
+                        const o1 = Math.floor((31.3 / (wCm + 0.3)) + 1e-9) * Math.floor((47.3 / (hCm + 0.3)) + 1e-9);
+                        const o2 = Math.floor((31.3 / (hCm + 0.3)) + 1e-9) * Math.floor((47.3 / (wCm + 0.3)) + 1e-9);
+                        pcsPerSheet = Math.max(o1, o2);
+                    }
+                    if (pcsPerSheet > 0) {
+                        billableQty = Math.ceil(qty / pcsPerSheet);
+                        if (sheetPreview) {
+                            sheetPreview.classList.remove('text-danger');
+                            sheetPreview.textContent = `Muat ${pcsPerSheet} pcs per lembar A3+, butuh ${billableQty} lembar A3+`;
+                        }
+                    } else {
+                        billableQty = 0;
+                        sheetError = true;
+                        if (sheetPreview) {
+                            sheetPreview.classList.add('text-danger');
+                            sheetPreview.textContent = 'Ukuran melebihi area cetak A3+ (maksimal 31 x 47 cm)';
+                        }
+                    }
+                }
+
+                const baseRate = resolveTier(base, Math.max(1, billableQty));
+                const unit = Math.round(measure * (baseRate + measureDelta)) + unitDelta;
+                const subtotal = sheetError ? 0 : (unit * billableQty) + orderDelta;
+                const fmt = new Intl.NumberFormat('id-ID');
+                if (unitEl) unitEl.textContent = 'Rp ' + fmt.format(unit);
+                if (onceFeeEl) {
+                    if (orderDelta > 0) {
+                        onceFeeEl.textContent = `Termasuk biaya sekali bayar +Rp ${fmt.format(orderDelta)}`;
+                        onceFeeEl.classList.remove('d-none');
+                    } else {
+                        onceFeeEl.classList.add('d-none');
+                    }
+                }
+                subtotalEl.textContent = 'Rp ' + fmt.format(subtotal);
+            }
+
+            dimRadios.forEach((radio) => {
+                radio.addEventListener('change', function () {
+                    if (!radio.checked || radio.value === activeDimUnit) return;
+                    const prevUnit = activeDimUnit;
+                    activeDimUnit = radio.value;
+                    dimUnitTexts.forEach((el) => { el.textContent = activeDimUnit; });
+                    [widthInput, heightInput].forEach((inp) => {
+                        if (!inp || inp.value === '') return;
+                        const val = parseFloat(inp.value);
+                        if (Number.isNaN(val)) return;
+                        if (prevUnit === 'cm' && activeDimUnit === 'm') {
+                            inp.value = Math.round((val / 100) * 100) / 100;
+                        } else if (prevUnit === 'm' && activeDimUnit === 'cm') {
+                            inp.value = Math.round((val * 100) * 100) / 100;
+                        }
+                    });
+                    updateModalPrice(false);
+                });
+            });
+
+            optionSelects.forEach((sel) => sel.addEventListener('change', () => updateModalPrice(false)));
+            [widthInput, heightInput, pagesInput].forEach((inp) => {
+                if (!inp) return;
+                inp.addEventListener('input', () => updateModalPrice(false));
+                inp.addEventListener('change', () => updateModalPrice(false));
+            });
+            if (qtyInput) {
+                qtyInput.addEventListener('input', () => updateModalPrice(false));
+                qtyInput.addEventListener('change', () => updateModalPrice(true));
+                qtyInput.addEventListener('blur', () => updateModalPrice(true));
+            }
+            updateModalPrice(false);
 
             modeRadios.forEach((radio) => {
                 radio.addEventListener('change', function () {

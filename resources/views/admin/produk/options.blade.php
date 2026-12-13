@@ -24,6 +24,7 @@
             $initialGroups = $produk->optionGroups->map(fn($g) => [
                 'name' => $g->name,
                 'is_required' => $g->is_required,
+                'price_basis' => $g->priceBasis(),
                 'values' => $g->values->map(fn($v) => [
                     'label' => $v->label,
                     'price_delta' => $v->price_delta,
@@ -124,9 +125,11 @@
         function reindexNames() {
             Array.from(container.children).forEach((groupEl, gIdx) => {
                 const nameInput = groupEl.querySelector('.js-group-name');
+                const basisSelect = groupEl.querySelector('.js-group-price-basis');
                 const reqCheckbox = groupEl.querySelector('.js-group-required');
                 const reqHidden = groupEl.querySelector('.js-group-required-hidden');
                 if (nameInput) nameInput.name = `groups[${gIdx}][name]`;
+                if (basisSelect) basisSelect.name = `groups[${gIdx}][price_basis]`;
                 if (reqHidden) reqHidden.name = `groups[${gIdx}][is_required]`;
                 if (reqCheckbox) {
                     reqCheckbox.name = `groups[${gIdx}][is_required]`;
@@ -185,21 +188,30 @@
             card.style.borderColor = 'var(--admin-border)';
 
             const checked = group.is_required === undefined ? true : Boolean(group.is_required);
+            const priceBasis = group.price_basis || 'per_unit';
             card.innerHTML = `
                 <div class="row g-2 align-items-center mb-3">
-                    <div class="col-12 col-md-5">
+                    <div class="col-12 col-md-4">
                         <label class="form-label small fw-medium mb-1">Nama Grup Opsi *</label>
                         <input type="text" class="admin-input w-100 js-group-name" minlength="2" maxlength="100" required
                                placeholder="Contoh Bahan / Ukuran Bingkai / Laminasi" value="${escapeAttr(group.name || '')}">
                     </div>
-                    <div class="col-6 col-md-4 d-flex align-items-end pt-md-4">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-medium mb-1">Basis Tambahan Harga</label>
+                        <select class="admin-input form-select w-100 js-group-price-basis">
+                            <option value="per_unit" ${priceBasis === 'per_unit' ? 'selected' : ''}>Per Item / Unit</option>
+                            <option value="per_measure" ${priceBasis === 'per_measure' ? 'selected' : ''}>Per m2 / Per Halaman</option>
+                            <option value="per_order" ${priceBasis === 'per_order' ? 'selected' : ''}>Sekali Bayar per Pesanan</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2 d-flex align-items-end pt-md-4">
                         <div class="form-check">
                             <input type="hidden" class="js-group-required-hidden" value="0">
                             <input type="checkbox" class="form-check-input js-group-required" value="1" ${checked ? 'checked' : ''}>
-                            <label class="form-check-label small fw-medium js-group-required-label">Wajib dipilih pembeli</label>
+                            <label class="form-check-label small fw-medium js-group-required-label">Wajib</label>
                         </div>
                     </div>
-                    <div class="col-6 col-md-3 text-end pt-md-3">
+                    <div class="col-6 col-md-2 text-end pt-md-3">
                         <button type="button" class="btn-admin-danger btn-admin-sm js-remove-group">
                             <i class="bi bi-x-circle"></i>
                             <span>Hapus Grup</span>
@@ -241,7 +253,7 @@
         reindexNames();
 
         addGroupBtn.addEventListener('click', function () {
-            container.appendChild(createGroupCard({ name: '', is_required: true, values: [{ label: '', price_delta: 0 }] }));
+            container.appendChild(createGroupCard({ name: '', is_required: true, price_basis: 'per_unit', values: [{ label: '', price_delta: 0 }] }));
             reindexNames();
         });
     })();

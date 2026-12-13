@@ -42,7 +42,8 @@ class OrderItem extends Model
             $delta = (int) ($opt['price_delta'] ?? 0);
             $text = "{$group}: {$label}";
             if ($delta > 0) {
-                $text .= ' (+Rp ' . number_format($delta, 0, ',', '.') . ')';
+                $suffix = ($opt['price_basis'] ?? 'per_unit') === 'per_order' ? ' sekali bayar' : '';
+                $text .= ' (+Rp ' . number_format($delta, 0, ',', '.') . $suffix . ')';
             }
 
             return $text;

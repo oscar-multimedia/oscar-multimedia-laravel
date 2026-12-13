@@ -101,7 +101,9 @@
                         @endif
                     </td>
                     <td class="d-none d-md-table-cell" style="color: var(--admin-muted);">{{ $produk->kategori->nama_kategori ?? 'Tanpa kategori' }}</td>
-                    <td class="text-end tabular-nums fw-medium text-nowrap">Rp {{ number_format($produk->harga, 0, ',', '.') }}</td>
+                    <td class="text-end tabular-nums fw-medium text-nowrap">
+                        Rp {{ number_format($produk->harga, 0, ',', '.') }}@if($produk->harga > 0 && $produk->unitLabel() !== 'item')<span class="small fw-normal" style="color: var(--admin-muted);"> / {{ $produk->unitLabel() }}</span>@endif
+                    </td>
                     <td class="d-none d-lg-table-cell text-end tabular-nums text-nowrap" style="color: var(--admin-muted);">
                         {{ $produk->cost_price > 0 ? 'Rp ' . number_format($produk->cost_price, 0, ',', '.') : '-' }}
                     </td>
@@ -223,7 +225,72 @@
                 </div>
 
                 <div class="admin-section-divider">
-                    <div class="admin-section-title">3. Deskripsi &amp; Media</div>
+                    <div class="admin-section-title">3. Pengaturan Harga Percetakan</div>
+                    <input type="hidden" name="_has_price_tiers" value="1">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small fw-medium mb-1">Mode Hitung Harga</label>
+                            <select name="pricing_mode" class="admin-input form-select w-100 js-pricing-mode-select">
+                                <option value="unit" @selected($produk->pricingMode() === 'unit')>Satuan Biasa (per item / pcs)</option>
+                                <option value="area_m2" @selected($produk->pricingMode() === 'area_m2')>Luas Meter Persegi (m2)</option>
+                                <option value="pages" @selected($produk->pricingMode() === 'pages')>Halaman Dokumen / Buku</option>
+                                <option value="sheet_fit" @selected($produk->pricingMode() === 'sheet_fit')>Stiker Lembaran A3+ Auto-Fit</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium mb-1">Satuan Tampil</label>
+                            <input type="text" name="unit_label" class="admin-input w-100" maxlength="30" value="{{ $produk->unitLabel() }}" placeholder="pcs / m2 / lembar A3+">
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small fw-medium mb-1">Min. Order</label>
+                            <input type="number" name="min_order_qty" class="admin-input tabular-nums w-100" min="1" max="10000" value="{{ $produk->min_order_qty ?? 1 }}">
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small fw-medium mb-1">Kelipatan</label>
+                            <input type="number" name="qty_step" class="admin-input tabular-nums w-100" min="1" max="10000" value="{{ $produk->qty_step ?? 1 }}">
+                        </div>
+                        <div class="col-6 col-md-4 js-min-area-field {{ $produk->pricingMode() === 'area_m2' ? '' : 'd-none' }}">
+                            <label class="form-label small fw-medium mb-1">Minimal Luas (m2)</label>
+                            <input type="number" name="min_area_m2" class="admin-input tabular-nums w-100" min="0" max="100" step="0.01" value="{{ number_format((float) ($produk->min_area_m2 ?? 1.00), 2, '.', '') }}">
+                        </div>
+                    </div>
+
+                    <div class="mt-3 p-3 rounded-3 border js-price-tiers-wrap" style="background-color: var(--admin-bg); border-color: var(--admin-border) !important;">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div>
+                                <div class="small fw-semibold" style="color: var(--admin-text);">Harga Grosir Bertingkat (Opsional)</div>
+                                <div class="small" style="color: var(--admin-muted); font-size: 0.75rem;">Harga satuan otomatis turun saat jumlah pesanan mencapai batas minimal</div>
+                            </div>
+                            <button type="button" class="btn-admin-secondary btn-admin-sm js-add-tier-btn">
+                                <i class="bi bi-plus-lg"></i>
+                                <span>Tambah Tingkatan</span>
+                            </button>
+                        </div>
+                        <div class="d-flex flex-column gap-2 js-price-tiers-list">
+                            @foreach($produk->normalizedPriceTiers() as $tIdx => $tier)
+                                <div class="row g-2 align-items-center js-tier-row">
+                                    <div class="col-5">
+                                        <input type="number" name="price_tiers[{{ $tIdx }}][min_qty]" class="admin-input tabular-nums w-100 js-tier-min-qty" min="1" max="10000" value="{{ $tier['min_qty'] }}" placeholder="Min. Qty" required>
+                                    </div>
+                                    <div class="col-5">
+                                        <input type="number" name="price_tiers[{{ $tIdx }}][unit_price]" class="admin-input tabular-nums w-100 js-tier-unit-price" min="0" max="1000000000" value="{{ $tier['unit_price'] }}" placeholder="Harga Satuan Rp" required>
+                                    </div>
+                                    <div class="col-2 text-end">
+                                        <button type="button" class="btn-admin-danger btn-admin-sm js-remove-tier-btn" title="Hapus Tingkatan">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                        <div class="small js-price-tiers-empty {{ empty($produk->normalizedPriceTiers()) ? '' : 'd-none' }}" style="color: var(--admin-muted);">
+                            Belum ada harga grosir. Harga jual normal akan dipakai untuk semua jumlah.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="admin-section-divider">
+                    <div class="admin-section-title">4. Deskripsi &amp; Media</div>
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label small fw-medium mb-1">Deskripsi</label>
@@ -313,7 +380,56 @@
             </div>
 
             <div class="admin-section-divider">
-                <div class="admin-section-title">3. Deskripsi &amp; Foto</div>
+                <div class="admin-section-title">3. Pengaturan Harga Percetakan</div>
+                <input type="hidden" name="_has_price_tiers" value="1">
+                <div class="row g-3">
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small fw-medium mb-1">Mode Hitung Harga</label>
+                        <select name="pricing_mode" class="admin-input form-select w-100 js-pricing-mode-select">
+                            <option value="unit" selected>Satuan Biasa (per item / pcs)</option>
+                            <option value="area_m2">Luas Meter Persegi (m2)</option>
+                            <option value="pages">Halaman Dokumen / Buku</option>
+                            <option value="sheet_fit">Stiker Lembaran A3+ Auto-Fit</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-medium mb-1">Satuan Tampil</label>
+                        <input type="text" name="unit_label" class="admin-input w-100" maxlength="30" value="item" placeholder="pcs / m2 / lembar A3+">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-medium mb-1">Min. Order</label>
+                        <input type="number" name="min_order_qty" class="admin-input tabular-nums w-100" min="1" max="10000" value="1">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-medium mb-1">Kelipatan</label>
+                        <input type="number" name="qty_step" class="admin-input tabular-nums w-100" min="1" max="10000" value="1">
+                    </div>
+                    <div class="col-6 col-md-4 js-min-area-field d-none">
+                        <label class="form-label small fw-medium mb-1">Minimal Luas (m2)</label>
+                        <input type="number" name="min_area_m2" class="admin-input tabular-nums w-100" min="0" max="100" step="0.01" value="1.00">
+                    </div>
+                </div>
+
+                <div class="mt-3 p-3 rounded-3 border js-price-tiers-wrap" style="background-color: var(--admin-bg); border-color: var(--admin-border) !important;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <div class="small fw-semibold" style="color: var(--admin-text);">Harga Grosir Bertingkat (Opsional)</div>
+                            <div class="small" style="color: var(--admin-muted); font-size: 0.75rem;">Harga satuan otomatis turun saat jumlah pesanan mencapai batas minimal</div>
+                        </div>
+                        <button type="button" class="btn-admin-secondary btn-admin-sm js-add-tier-btn">
+                            <i class="bi bi-plus-lg"></i>
+                            <span>Tambah Tingkatan</span>
+                        </button>
+                    </div>
+                    <div class="d-flex flex-column gap-2 js-price-tiers-list"></div>
+                    <div class="small js-price-tiers-empty" style="color: var(--admin-muted);">
+                        Belum ada harga grosir. Harga jual normal akan dipakai untuk semua jumlah.
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-section-divider">
+                <div class="admin-section-title">4. Deskripsi &amp; Foto</div>
                 <div class="row g-3">
                     <div class="col-12">
                         <label class="form-label small fw-medium mb-1">Deskripsi</label>
@@ -389,6 +505,83 @@
 
             select.addEventListener('change', syncTypeFields);
             syncTypeFields();
+        });
+
+        (root || document).querySelectorAll('.js-pricing-mode-select').forEach(function (select) {
+            if (select.dataset.pricingBound) return;
+            select.dataset.pricingBound = '1';
+            const form = select.closest('form');
+            if (!form) return;
+
+            function syncPricingFields() {
+                const isArea = select.value === 'area_m2';
+                const minAreaWrap = form.querySelector('.js-min-area-field');
+                if (minAreaWrap) {
+                    minAreaWrap.classList.toggle('d-none', !isArea);
+                }
+            }
+
+            select.addEventListener('change', syncPricingFields);
+            syncPricingFields();
+        });
+
+        (root || document).querySelectorAll('.js-price-tiers-wrap').forEach(function (wrap) {
+            if (wrap.dataset.tiersBound) return;
+            wrap.dataset.tiersBound = '1';
+
+            const list = wrap.querySelector('.js-price-tiers-list');
+            const emptyHint = wrap.querySelector('.js-price-tiers-empty');
+            const addBtn = wrap.querySelector('.js-add-tier-btn');
+            if (!list || !addBtn) return;
+
+            function reindexTiers() {
+                const rows = list.querySelectorAll('.js-tier-row');
+                rows.forEach(function (row, idx) {
+                    const minInput = row.querySelector('.js-tier-min-qty');
+                    const priceInput = row.querySelector('.js-tier-unit-price');
+                    if (minInput) minInput.name = `price_tiers[${idx}][min_qty]`;
+                    if (priceInput) priceInput.name = `price_tiers[${idx}][unit_price]`;
+                });
+                if (emptyHint) {
+                    emptyHint.classList.toggle('d-none', rows.length > 0);
+                }
+            }
+
+            function bindRemove(btn) {
+                if (btn.dataset.removeBound) return;
+                btn.dataset.removeBound = '1';
+                btn.addEventListener('click', function () {
+                    const row = btn.closest('.js-tier-row');
+                    if (row) {
+                        row.remove();
+                        reindexTiers();
+                    }
+                });
+            }
+
+            list.querySelectorAll('.js-remove-tier-btn').forEach(bindRemove);
+            reindexTiers();
+
+            addBtn.addEventListener('click', function () {
+                const row = document.createElement('div');
+                row.className = 'row g-2 align-items-center js-tier-row';
+                row.innerHTML = `
+                    <div class="col-5">
+                        <input type="number" class="admin-input tabular-nums w-100 js-tier-min-qty" min="1" max="10000" placeholder="Min. Qty" required>
+                    </div>
+                    <div class="col-5">
+                        <input type="number" class="admin-input tabular-nums w-100 js-tier-unit-price" min="0" max="1000000000" placeholder="Harga Satuan Rp" required>
+                    </div>
+                    <div class="col-2 text-end">
+                        <button type="button" class="btn-admin-danger btn-admin-sm js-remove-tier-btn" title="Hapus Tingkatan">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                `;
+                list.appendChild(row);
+                bindRemove(row.querySelector('.js-remove-tier-btn'));
+                reindexTiers();
+            });
         });
     };
 

@@ -7,9 +7,17 @@
         ? cloudinary_url($produk->foto, 'f_webp,q_auto:eco,w_600,c_limit') 
         : asset('images/default.png');
 
+    $pricingMode = $produk->pricingMode();
+    $unitLabel = $produk->unitLabel();
+    $minOrderQty = max(1, (int) ($produk->min_order_qty ?? 1));
+    $qtyStep = max(1, (int) ($produk->qty_step ?? 1));
+    $minAreaM2 = max(0.01, (float) ($produk->min_area_m2 ?? 1.00));
+    $priceTiers = $produk->normalizedPriceTiers();
+
     $hasFixedPrice = ($produk->kategori?->nama_kategori ?? '') != 'Desain Logo' && !empty($produk->harga) && $produk->harga > 0;
     $canOrderOnline = $produk->is_active && $hasFixedPrice && ($produk->isService() || $produk->stock > 0);
-    $maxOrderQty = $produk->isProduct() ? max(1, (int) $produk->stock) : 10000;
+    $maxOrderQty = ($produk->isProduct() && $pricingMode !== 'sheet_fit') ? max(1, (int) $produk->stock) : 10000;
+    $initialQty = max(1, (int) old('quantity', $minOrderQty));
     $initialDesignMode = old('design_mode', auth()->check() ? 'file' : 'link');
 
     $kontakSite = \App\Models\Kontak::first();
@@ -553,8 +561,56 @@
                     @if ($hasFixedPrice)
                         <div class="d-flex align-items-baseline gap-2 flex-wrap">
                             <span class="product-price">Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>
-                            <span class="text-muted small">/ pcs / item</span>
+                            <span class="text-muted small">/ {{ $unitLabel }}</span>
                         </div>
+                        @if($minOrderQty > 1 || $qtyStep > 1 || $pricingMode === 'area_m2' || $pricingMode === 'sheet_fit')
+                            <div class="mt-2 d-flex flex-wrap gap-2">
+                                @if($minOrderQty > 1)
+                                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-2 py-1" style="font-size: 0.74rem;">
+                                        Minimal order {{ $minOrderQty }} {{ $unitLabel }}
+                                    </span>
+                                @endif
+                                @if($qtyStep > 1)
+                                    <span class="badge bg-light text-dark border rounded-pill px-2 py-1" style="font-size: 0.74rem;">
+                                        Kelipatan {{ $qtyStep }} {{ $unitLabel }}
+                                    </span>
+                                @endif
+                                @if($pricingMode === 'area_m2')
+                                    <span class="badge bg-light text-dark border rounded-pill px-2 py-1" style="font-size: 0.74rem;">
+                                        Minimal hitung luas {{ number_format($minAreaM2, 2, ',', '.') }} m2
+                                    </span>
+                                @elseif($pricingMode === 'sheet_fit')
+                                    <span class="badge bg-light text-dark border rounded-pill px-2 py-1" style="font-size: 0.74rem;">
+                                        Area cetak A3+ 31 x 47 cm
+                                    </span>
+                                @endif
+                            </div>
+                        @endif
+                        @if(!empty($priceTiers))
+                            <div class="mt-3 p-3 rounded-3 border" style="background-color: #faf7f2; border-color: #eedfb8 !important;">
+                                <div class="small fw-bold mb-2" style="color: #7c5806;">
+                                    <i class="bi bi-tags-fill me-1"></i>Harga Grosir Bertingkat
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0 small align-middle">
+                                        <thead>
+                                            <tr class="text-muted">
+                                                <th class="border-0 py-1 ps-0">Jumlah</th>
+                                                <th class="border-0 py-1 text-end pe-0">Harga Satuan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($priceTiers as $tier)
+                                                <tr>
+                                                    <td class="ps-0 py-1">Mulai {{ number_format($tier['min_qty'], 0, ',', '.') }} {{ $unitLabel }}</td>
+                                                    <td class="text-end pe-0 py-1 fw-bold text-danger">Rp {{ number_format($tier['unit_price'], 0, ',', '.') }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @endif
                         @if($produk->optionGroups->isNotEmpty())
                             <div class="mt-2 d-flex flex-wrap align-items-center gap-1">
                                 <span class="small text-muted me-1">Pilihan tersedia</span>
@@ -685,7 +741,7 @@
                                     Pesan {{ $produk->nama_produk }}
                                 </h2>
                                 <div class="small text-muted">
-                                    <strong id="orderUnitPriceDisplay" class="text-danger">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong> / item
+                                    <strong id="orderUnitPriceDisplay" class="text-danger">Rp {{ number_format($produk->harga, 0, ',', '.') }}</strong> / {{ $unitLabel }}
                                 </div>
                             </div>
                         </div>
@@ -721,7 +777,112 @@
                                     </div>
 
                                     <div class="row g-3">
+                                        @if($pricingMode === 'area_m2')
+                                            <div class="col-12">
+                                                <div class="p-3 rounded-3 border" style="background-color: #faf7f2; border-color: #e6d7b2 !important;">
+                                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                        <span class="small fw-semibold">Ukuran Cetak *</span>
+                                                        <div class="btn-group btn-group-sm" role="group" aria-label="Satuan Ukuran">
+                                                            @php $initDimUnit = old('dimension_unit', 'cm'); @endphp
+                                                            <input type="radio" class="btn-check js-order-dim-unit" name="dimension_unit" id="dimUnitCm" value="cm" @checked($initDimUnit === 'cm')>
+                                                            <label class="btn btn-outline-secondary" for="dimUnitCm">cm</label>
+                                                            <input type="radio" class="btn-check js-order-dim-unit" name="dimension_unit" id="dimUnitM" value="m" @checked($initDimUnit === 'm')>
+                                                            <label class="btn btn-outline-secondary" for="dimUnitM">meter</label>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row g-2">
+                                                        <div class="col-6">
+                                                            <label for="orderWidthInput" class="form-label small mb-1">Panjang (<span class="js-dim-unit-text">{{ $initDimUnit }}</span>)</label>
+                                                            <input type="number"
+                                                                   id="orderWidthInput"
+                                                                   name="width_cm"
+                                                                   min="0"
+                                                                   step="0.01"
+                                                                   data-min-cm="10"
+                                                                   data-max-cm="5000"
+                                                                   value="{{ old('width_cm', $initDimUnit === 'm' ? 1 : 100) }}"
+                                                                   class="form-control js-order-width @error('width_cm') is-invalid @enderror"
+                                                                   required>
+                                                            @error('width_cm')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                        </div>
+                                                        <div class="col-6">
+                                                            <label for="orderHeightInput" class="form-label small mb-1">Lebar (<span class="js-dim-unit-text">{{ $initDimUnit }}</span>)</label>
+                                                            <input type="number"
+                                                                   id="orderHeightInput"
+                                                                   name="height_cm"
+                                                                   min="0"
+                                                                   step="0.01"
+                                                                   data-min-cm="10"
+                                                                   data-max-cm="5000"
+                                                                   value="{{ old('height_cm', $initDimUnit === 'm' ? 1 : 100) }}"
+                                                                   class="form-control js-order-height @error('height_cm') is-invalid @enderror"
+                                                                   required>
+                                                            @error('height_cm')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                        </div>
+                                                    </div>
+                                                    <div class="small text-muted mt-2" id="orderAreaPreview">
+                                                        Luas terhitung 1,00 m2 (minimal {{ number_format($minAreaM2, 2, ',', '.') }} m2)
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        @elseif($pricingMode === 'sheet_fit')
+                                            <div class="col-12">
+                                                <div class="p-3 rounded-3 border" style="background-color: #faf7f2; border-color: #e6d7b2 !important;">
+                                                    <div class="small fw-semibold mb-2">Ukuran Stiker per Pcs (Area A3+ 31 x 47 cm) *</div>
+                                                    <div class="row g-2">
+                                                        <div class="col-6">
+                                                            <label for="orderWidthInput" class="form-label small mb-1">Lebar (cm)</label>
+                                                            <input type="number"
+                                                                   id="orderWidthInput"
+                                                                   name="width_cm"
+                                                                   min="0"
+                                                                   step="0.1"
+                                                                   data-min-cm="1"
+                                                                   data-max-cm="47"
+                                                                   value="{{ old('width_cm', 5) }}"
+                                                                   class="form-control js-order-width @error('width_cm') is-invalid @enderror"
+                                                                   required>
+                                                            @error('width_cm')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                        </div>
+                                                        <div class="col-6">
+                                                            <label for="orderHeightInput" class="form-label small mb-1">Panjang (cm)</label>
+                                                            <input type="number"
+                                                                   id="orderHeightInput"
+                                                                   name="height_cm"
+                                                                   min="0"
+                                                                   step="0.1"
+                                                                   data-min-cm="1"
+                                                                   data-max-cm="47"
+                                                                   value="{{ old('height_cm', 5) }}"
+                                                                   class="form-control js-order-height @error('height_cm') is-invalid @enderror"
+                                                                   required>
+                                                            @error('height_cm')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                        </div>
+                                                    </div>
+                                                    <div class="small text-muted mt-2" id="orderSheetFitPreview">
+                                                        Perkiraan muat per lembar A3+ akan dihitung otomatis
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        @elseif($pricingMode === 'pages')
+                                            <div class="col-12">
+                                                <label for="orderPageCountInput" class="form-label small fw-semibold">Jumlah Halaman *</label>
+                                                <input type="number"
+                                                       id="orderPageCountInput"
+                                                       name="page_count"
+                                                       min="0"
+                                                       max="2000"
+                                                       step="1"
+                                                       value="{{ old('page_count', 10) }}"
+                                                       class="form-control js-order-pages @error('page_count') is-invalid @enderror"
+                                                       required>
+                                                <div class="form-text small text-muted">Rentang 1 sampai 2.000 halaman per eksemplar</div>
+                                                @error('page_count')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                            </div>
+                                        @endif
+
                                         @foreach($produk->optionGroups as $group)
+                                            @php $basis = $group->priceBasis(); @endphp
                                             <div class="col-12">
                                                 <label for="optionGroup-{{ $group->id }}" class="form-label small fw-semibold">
                                                     {{ $group->name }} @if($group->is_required)<span class="text-danger">*</span>@endif
@@ -731,7 +892,7 @@
                                                         class="form-select js-order-option @error('options.' . $group->id) is-invalid @enderror"
                                                         @if($group->is_required) required @endif>
                                                     @if(!$group->is_required)
-                                                        <option value="" data-price-delta="0">Tanpa Tambahan (Opsional)</option>
+                                                        <option value="" data-price-delta="0" data-price-basis="{{ $basis }}">Tanpa Tambahan (Opsional)</option>
                                                     @endif
                                                     @foreach($group->values as $val)
                                                         @php
@@ -739,11 +900,20 @@
                                                             $isOptSelected = $oldOpt !== null
                                                                 ? (string) $oldOpt === (string) $val->id
                                                                 : ($group->is_required && $loop->first);
+                                                            $basisSuffix = '';
+                                                            if ($val->price_delta > 0) {
+                                                                $basisSuffix = match ($basis) {
+                                                                    'per_measure' => $pricingMode === 'pages' ? ' / halaman' : ($pricingMode === 'area_m2' ? ' / m2' : ''),
+                                                                    'per_order' => ' sekali bayar',
+                                                                    default => '',
+                                                                };
+                                                            }
                                                         @endphp
                                                         <option value="{{ $val->id }}"
                                                                 data-price-delta="{{ (int) $val->price_delta }}"
+                                                                data-price-basis="{{ $basis }}"
                                                                 @selected($isOptSelected)>
-                                                            {{ $val->label }}{{ $val->price_delta > 0 ? ' (+Rp ' . number_format($val->price_delta, 0, ',', '.') . ')' : '' }}
+                                                            {{ $val->label }}{{ $val->price_delta > 0 ? ' (+Rp ' . number_format($val->price_delta, 0, ',', '.') . $basisSuffix . ')' : '' }}
                                                         </option>
                                                     @endforeach
                                                 </select>
@@ -752,21 +922,32 @@
                                         @endforeach
 
                                         <div class="col-12">
-                                            <label for="orderQtyInput" class="form-label small fw-semibold">Jumlah *</label>
+                                            <label for="orderQtyInput" class="form-label small fw-semibold">
+                                                {{ $pricingMode === 'sheet_fit' ? 'Jumlah Stiker (pcs)' : ($pricingMode === 'pages' ? 'Jumlah Eksemplar' : 'Jumlah') }} *
+                                            </label>
                                             <div>
                                                 <div class="qty-stepper">
                                                     <button type="button" id="qtyMinusBtn" aria-label="Kurangi jumlah">−</button>
                                                     <input type="number"
                                                            id="orderQtyInput"
                                                            name="quantity"
-                                                           min="1"
+                                                           min="0"
                                                            max="{{ $maxOrderQty }}"
-                                                           value="{{ old('quantity', 1) }}"
+                                                           data-min-qty="{{ $minOrderQty }}"
+                                                           data-qty-step="{{ $qtyStep }}"
+                                                           value="{{ $initialQty }}"
                                                            required>
                                                     <button type="button" id="qtyPlusBtn" aria-label="Tambah jumlah">+</button>
                                                 </div>
+                                                @if($minOrderQty > 1 || $qtyStep > 1)
+                                                    <div class="form-text small text-muted mt-1">
+                                                        Minimal {{ $minOrderQty }} {{ $unitLabel }}@if($qtyStep > 1), kelipatan {{ $qtyStep }}@endif
+                                                    </div>
+                                                @endif
                                                 @if($produk->isProduct())
-                                                    <div class="form-text small text-muted mt-1">Stok tersedia {{ $produk->stock }} pcs</div>
+                                                    <div class="form-text small text-muted mt-1">
+                                                        {{ $pricingMode === 'sheet_fit' ? "Stok bahan tersedia {$produk->stock} lembar" : "Stok tersedia {$produk->stock} {$unitLabel}" }}
+                                                    </div>
                                                 @endif
                                             </div>
                                             @error('quantity')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
@@ -880,10 +1061,18 @@
                         <div class="modal-footer border-top px-4 py-3 d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-3" style="background-color: #faf7f2;">
                             <div>
                                 <div class="small text-muted">
-                                    Total Pesanan (<span id="orderPriceBreakdown">{{ (int) old('quantity', 1) }} &times; Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>)
+                                    Total Pesanan (<span id="orderPriceBreakdown">{{ $initialQty }} &times; Rp {{ number_format($produk->harga, 0, ',', '.') }}</span>)
+                                    <span id="orderTierBadge" class="badge bg-warning-subtle text-dark border border-warning ms-1 d-none"></span>
                                 </div>
-                                <div class="fs-4 fw-bold text-danger" id="orderSubtotalDisplay" data-base-price="{{ (int) $produk->harga }}">
-                                    Rp {{ number_format((int) $produk->harga * (int) old('quantity', 1), 0, ',', '.') }}
+                                <div class="small text-muted d-none" id="orderOnceFeeNote"></div>
+                                <div class="fs-4 fw-bold text-danger"
+                                     id="orderSubtotalDisplay"
+                                     data-base-price="{{ (int) $produk->harga }}"
+                                     data-pricing-mode="{{ $pricingMode }}"
+                                     data-unit-label="{{ $unitLabel }}"
+                                     data-min-area="{{ $minAreaM2 }}"
+                                     data-price-tiers='@json($priceTiers)'>
+                                    Rp {{ number_format((int) $produk->harga * $initialQty, 0, ',', '.') }}
                                 </div>
                             </div>
                             <div class="d-flex flex-column flex-sm-row gap-2">
@@ -975,8 +1164,17 @@
         const qtyPlusBtn = document.getElementById('qtyPlusBtn');
         const unitPriceEl = document.getElementById('orderUnitPriceDisplay');
         const breakdownEl = document.getElementById('orderPriceBreakdown');
+        const tierBadgeEl = document.getElementById('orderTierBadge');
+        const onceFeeEl = document.getElementById('orderOnceFeeNote');
         const subtotalEl = document.getElementById('orderSubtotalDisplay');
         const optionSelects = document.querySelectorAll('.js-order-option');
+        const widthInput = document.getElementById('orderWidthInput');
+        const heightInput = document.getElementById('orderHeightInput');
+        const dimRadios = document.querySelectorAll('.js-order-dim-unit');
+        const dimUnitTexts = document.querySelectorAll('.js-dim-unit-text');
+        const areaPreviewEl = document.getElementById('orderAreaPreview');
+        const sheetFitPreviewEl = document.getElementById('orderSheetFitPreview');
+        const pageCountInput = document.getElementById('orderPageCountInput');
         const modeInput = document.getElementById('designModeInput');
         const fileTabEl = document.getElementById('designTabFile');
         const linkTabEl = document.getElementById('designTabLink');
@@ -986,57 +1184,219 @@
         const fileNameLabel = document.getElementById('selectedDesignFileName');
         const dropZone = document.getElementById('designDropZone');
 
-        function currentOptionsDelta() {
-            let delta = 0;
-            optionSelects.forEach((sel) => {
-                const selected = sel.options[sel.selectedIndex];
-                if (selected) {
-                    delta += Number(selected.dataset.priceDelta || 0);
-                }
-            });
-            return delta;
+        let activeDimUnit = (document.querySelector('.js-order-dim-unit:checked') || {}).value || 'cm';
+
+        function parsePriceTiers() {
+            if (!subtotalEl || !subtotalEl.dataset.priceTiers) return [];
+            try {
+                const parsed = JSON.parse(subtotalEl.dataset.priceTiers);
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_) {
+                return [];
+            }
         }
 
-        function refreshSubtotal() {
+        const priceTiers = parsePriceTiers();
+
+        function resolveTierRate(basePrice, qty) {
+            let rate = basePrice;
+            let matchedTier = null;
+            priceTiers.forEach((tier) => {
+                if (qty >= Number(tier.min_qty || 0)) {
+                    rate = Number(tier.unit_price || 0);
+                    matchedTier = tier;
+                }
+            });
+            return { rate, matchedTier };
+        }
+
+        function currentOptionDeltas() {
+            let measureDelta = 0;
+            let unitDelta = 0;
+            let orderDelta = 0;
+            optionSelects.forEach((sel) => {
+                const selected = sel.options[sel.selectedIndex];
+                if (!selected) return;
+                const delta = Number(selected.dataset.priceDelta || 0);
+                const basis = selected.dataset.priceBasis || 'per_unit';
+                if (basis === 'per_measure') {
+                    measureDelta += delta;
+                } else if (basis === 'per_order') {
+                    orderDelta += delta;
+                } else {
+                    unitDelta += delta;
+                }
+            });
+            return { measureDelta, unitDelta, orderDelta };
+        }
+
+        function clampQtyValue(enforceStep) {
+            if (!qtyInput) return 1;
+            const minQty = Math.max(1, parseInt(qtyInput.dataset.minQty || '1', 10) || 1);
+            const step = Math.max(1, parseInt(qtyInput.dataset.qtyStep || '1', 10) || 1);
+            const maxQty = Number(qtyInput.max || 10000);
+            let qty = parseInt(qtyInput.value || '', 10);
+            if (Number.isNaN(qty)) qty = minQty;
+            if (enforceStep) {
+                if (qty < minQty) qty = minQty;
+                if (qty > maxQty) qty = maxQty;
+                if (step > 1) {
+                    const rem = (qty - minQty) % step;
+                    if (rem !== 0) {
+                        qty = Math.min(maxQty, qty + (step - rem));
+                    }
+                }
+                qtyInput.value = qty;
+            } else {
+                qty = Math.max(minQty, Math.min(maxQty, qty));
+            }
+            return qty;
+        }
+
+        function refreshSubtotal(clampInput) {
             if (!qtyInput || !subtotalEl) return;
             const basePrice = Number(subtotalEl.dataset.basePrice || 0);
-            const unit = basePrice + currentOptionsDelta();
-            const maxQty = Number(qtyInput.max || 10000);
-            let qty = parseInt(qtyInput.value || '1', 10);
-            if (Number.isNaN(qty) || qty < 1) qty = 1;
-            if (qty > maxQty) qty = maxQty;
-            qtyInput.value = qty;
-
+            const pricingMode = subtotalEl.dataset.pricingMode || 'unit';
+            const minArea = Math.max(0.01, Number(subtotalEl.dataset.minArea || 1));
+            const unitLabel = subtotalEl.dataset.unitLabel || 'item';
+            const qty = clampQtyValue(Boolean(clampInput));
+            const deltas = currentOptionDeltas();
             const fmt = new Intl.NumberFormat('id-ID');
+
+            let measure = 1;
+            let billableQty = qty;
+            let sheetFitError = false;
+
+            if (pricingMode === 'area_m2') {
+                const rawW = parseFloat((widthInput && widthInput.value) || '0') || 0;
+                const rawH = parseFloat((heightInput && heightInput.value) || '0') || 0;
+                const wCm = activeDimUnit === 'm' ? rawW * 100 : rawW;
+                const hCm = activeDimUnit === 'm' ? rawH * 100 : rawH;
+                const rawM2 = Math.round(((wCm / 100) * (hCm / 100)) * 100) / 100;
+                measure = Math.max(minArea, rawM2);
+                if (areaPreviewEl) {
+                    const rawText = rawM2.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    const minText = minArea.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    areaPreviewEl.textContent = rawM2 < minArea
+                        ? `Luas terhitung ${rawText} m2 (dikenakan minimal ${minText} m2)`
+                        : `Luas terhitung ${rawText} m2`;
+                }
+            } else if (pricingMode === 'pages') {
+                const rawPages = parseInt((pageCountInput && pageCountInput.value) || '1', 10);
+                const pages = Number.isNaN(rawPages) ? 1 : Math.max(1, Math.min(2000, rawPages));
+                measure = pages;
+            } else if (pricingMode === 'sheet_fit') {
+                const wCm = parseFloat((widthInput && widthInput.value) || '0') || 0;
+                const hCm = parseFloat((heightInput && heightInput.value) || '0') || 0;
+                let pcsPerSheet = 0;
+                if (wCm >= 1 && wCm <= 47 && hCm >= 1 && hCm <= 47) {
+                    const o1 = Math.floor((31.3 / (wCm + 0.3)) + 1e-9) * Math.floor((47.3 / (hCm + 0.3)) + 1e-9);
+                    const o2 = Math.floor((31.3 / (hCm + 0.3)) + 1e-9) * Math.floor((47.3 / (wCm + 0.3)) + 1e-9);
+                    pcsPerSheet = Math.max(o1, o2);
+                }
+                if (pcsPerSheet > 0) {
+                    billableQty = Math.ceil(qty / pcsPerSheet);
+                    if (sheetFitPreviewEl) {
+                        sheetFitPreviewEl.classList.remove('text-danger');
+                        sheetFitPreviewEl.textContent = `Muat ${pcsPerSheet} pcs per lembar A3+, butuh ${billableQty} lembar A3+`;
+                    }
+                } else {
+                    billableQty = 0;
+                    sheetFitError = true;
+                    if (sheetFitPreviewEl) {
+                        sheetFitPreviewEl.classList.add('text-danger');
+                        sheetFitPreviewEl.textContent = 'Ukuran melebihi area cetak A3+ (maksimal 31 x 47 cm)';
+                    }
+                }
+            }
+
+            const tierResult = resolveTierRate(basePrice, Math.max(1, billableQty));
+            const baseRate = tierResult.rate;
+            const unit = Math.round(measure * (baseRate + deltas.measureDelta)) + deltas.unitDelta;
+            const subtotal = sheetFitError ? 0 : (unit * billableQty) + deltas.orderDelta;
+
             if (unitPriceEl) {
                 unitPriceEl.textContent = 'Rp ' + fmt.format(unit);
             }
             if (breakdownEl) {
-                breakdownEl.textContent = qty + ' × Rp ' + fmt.format(unit);
+                const qtyText = pricingMode === 'sheet_fit'
+                    ? `${billableQty} lembar`
+                    : (pricingMode === 'area_m2' || pricingMode === 'pages' ? `${billableQty} ${unitLabel}` : `${billableQty}`);
+                breakdownEl.textContent = `${qtyText} × Rp ${fmt.format(unit)}`;
             }
-            subtotalEl.textContent = 'Rp ' + fmt.format(unit * qty);
+            if (tierBadgeEl) {
+                if (tierResult.matchedTier) {
+                    tierBadgeEl.textContent = `Grosir >= ${tierResult.matchedTier.min_qty}`;
+                    tierBadgeEl.classList.remove('d-none');
+                } else {
+                    tierBadgeEl.classList.add('d-none');
+                }
+            }
+            if (onceFeeEl) {
+                if (deltas.orderDelta > 0) {
+                    onceFeeEl.textContent = `Termasuk biaya sekali bayar +Rp ${fmt.format(deltas.orderDelta)}`;
+                    onceFeeEl.classList.remove('d-none');
+                } else {
+                    onceFeeEl.classList.add('d-none');
+                }
+            }
+            subtotalEl.textContent = 'Rp ' + fmt.format(subtotal);
         }
 
         optionSelects.forEach((sel) => {
-            sel.addEventListener('change', refreshSubtotal);
+            sel.addEventListener('change', () => refreshSubtotal(false));
+        });
+
+        dimRadios.forEach((radio) => {
+            radio.addEventListener('change', function () {
+                if (!radio.checked || radio.value === activeDimUnit) return;
+                const prevUnit = activeDimUnit;
+                activeDimUnit = radio.value;
+                dimUnitTexts.forEach((el) => { el.textContent = activeDimUnit; });
+                [widthInput, heightInput].forEach((inp) => {
+                    if (!inp || inp.value === '') return;
+                    const val = parseFloat(inp.value);
+                    if (Number.isNaN(val)) return;
+                    if (prevUnit === 'cm' && activeDimUnit === 'm') {
+                        inp.value = Math.round((val / 100) * 100) / 100;
+                    } else if (prevUnit === 'm' && activeDimUnit === 'cm') {
+                        inp.value = Math.round((val * 100) * 100) / 100;
+                    }
+                });
+                refreshSubtotal(false);
+            });
+        });
+
+        [widthInput, heightInput, pageCountInput].forEach((inp) => {
+            if (!inp) return;
+            inp.addEventListener('input', () => refreshSubtotal(false));
+            inp.addEventListener('change', () => refreshSubtotal(false));
         });
 
         if (qtyMinusBtn && qtyInput) {
             qtyMinusBtn.addEventListener('click', function () {
-                qtyInput.value = Math.max(1, (parseInt(qtyInput.value || '1', 10) || 1) - 1);
-                refreshSubtotal();
+                const minQty = Math.max(1, parseInt(qtyInput.dataset.minQty || '1', 10) || 1);
+                const step = Math.max(1, parseInt(qtyInput.dataset.qtyStep || '1', 10) || 1);
+                const current = parseInt(qtyInput.value || String(minQty), 10) || minQty;
+                qtyInput.value = Math.max(minQty, current - step);
+                refreshSubtotal(true);
             });
         }
         if (qtyPlusBtn && qtyInput) {
             qtyPlusBtn.addEventListener('click', function () {
+                const minQty = Math.max(1, parseInt(qtyInput.dataset.minQty || '1', 10) || 1);
+                const step = Math.max(1, parseInt(qtyInput.dataset.qtyStep || '1', 10) || 1);
                 const maxQty = Number(qtyInput.max || 10000);
-                qtyInput.value = Math.min(maxQty, (parseInt(qtyInput.value || '1', 10) || 1) + 1);
-                refreshSubtotal();
+                const current = parseInt(qtyInput.value || String(minQty), 10) || minQty;
+                qtyInput.value = Math.min(maxQty, current + step);
+                refreshSubtotal(true);
             });
         }
         if (qtyInput) {
-            qtyInput.addEventListener('input', refreshSubtotal);
-            refreshSubtotal();
+            qtyInput.addEventListener('input', () => refreshSubtotal(false));
+            qtyInput.addEventListener('change', () => refreshSubtotal(true));
+            qtyInput.addEventListener('blur', () => refreshSubtotal(true));
+            refreshSubtotal(false);
         }
 
         function setDesignTab(mode) {

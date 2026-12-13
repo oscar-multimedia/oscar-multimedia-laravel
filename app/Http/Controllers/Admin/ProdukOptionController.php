@@ -40,6 +40,7 @@ class ProdukOptionController extends Controller
                 $normalizedGroups[] = [
                     'name' => is_string($group['name'] ?? null) ? trim($group['name']) : ($group['name'] ?? ''),
                     'is_required' => !empty($group['is_required']),
+                    'price_basis' => $group['price_basis'] ?? 'per_unit',
                     'values' => $values,
                 ];
             }
@@ -51,6 +52,7 @@ class ProdukOptionController extends Controller
             'groups' => 'nullable|array|max:15',
             'groups.*.name' => 'required|string|min:2|max:100',
             'groups.*.is_required' => 'nullable|boolean',
+            'groups.*.price_basis' => 'nullable|in:per_unit,per_measure,per_order',
             'groups.*.values' => 'required|array|min:1|max:30',
             'groups.*.values.*.label' => 'required|string|min:1|max:100',
             'groups.*.values.*.price_delta' => 'nullable|integer|min:0|max:1000000000',
@@ -59,6 +61,7 @@ class ProdukOptionController extends Controller
             'groups.*.name.required' => 'Nama grup opsi wajib diisi.',
             'groups.*.name.min' => 'Nama grup opsi minimal 2 karakter.',
             'groups.*.name.max' => 'Nama grup opsi maksimal 100 karakter.',
+            'groups.*.price_basis.in' => 'Basis tambahan harga tidak valid.',
             'groups.*.values.required' => 'Setiap grup opsi wajib memiliki minimal 1 pilihan.',
             'groups.*.values.min' => 'Setiap grup opsi wajib memiliki minimal 1 pilihan.',
             'groups.*.values.max' => 'Maksimal 30 pilihan per grup opsi.',
@@ -80,6 +83,7 @@ class ProdukOptionController extends Controller
                 $group = $produk->optionGroups()->create([
                     'name' => $groupData['name'],
                     'is_required' => (bool) ($groupData['is_required'] ?? false),
+                    'price_basis' => $groupData['price_basis'] ?? 'per_unit',
                     'sort_order' => $gIndex,
                 ]);
 

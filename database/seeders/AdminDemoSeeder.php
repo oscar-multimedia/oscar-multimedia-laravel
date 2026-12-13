@@ -98,8 +98,8 @@ class AdminDemoSeeder extends Seeder
         $specs = [
             ['nama_produk' => 'Jasa Desain Logo UMKM', 'kategori_id' => $katDesain->id, 'type' => 'service', 'sku' => null, 'harga' => 150000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- 2 konsep awal\n- Revisi 3x\n- File master CDR/PDF/PNG", 'foto' => 'https://placehold.co/800x600/fef3c7/1e293b.png?text=Desain+Logo'],
             ['nama_produk' => 'Desain Kemasan Produk', 'kategori_id' => $katDesain->id, 'type' => 'service', 'sku' => null, 'harga' => 100000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Siap cetak 300 DPI\n- Konsultasi ukuran", 'foto' => 'https://placehold.co/800x600/fde68a/1e293b.png?text=Desain+Kemasan'],
-            ['nama_produk' => 'Pin Custom Peniti', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 3500, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Ukuran 4,4 cm dan 5,8 cm\n- Laminasi glossy/doff", 'foto' => 'https://placehold.co/800x600/e0f2fe/0f172a.png?text=Pin+Custom'],
-            ['nama_produk' => 'Cetak Spanduk Flexi 280gr', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 25000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Harga per m2\n- Gratis mata ayam", 'foto' => 'https://placehold.co/800x600/dbeafe/0f172a.png?text=Spanduk+Flexi'],
+            ['nama_produk' => 'Pin Custom Peniti', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 3500, 'pricing_mode' => 'unit', 'unit_label' => 'pcs', 'min_order_qty' => 10, 'qty_step' => 5, 'price_tiers' => [['min_qty' => 50, 'unit_price' => 3000], ['min_qty' => 100, 'unit_price' => 2500]], 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Ukuran 4,4 cm dan 5,8 cm\n- Laminasi glossy/doff", 'foto' => 'https://placehold.co/800x600/e0f2fe/0f172a.png?text=Pin+Custom'],
+            ['nama_produk' => 'Cetak Spanduk Flexi 280gr', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 25000, 'pricing_mode' => 'area_m2', 'unit_label' => 'm2', 'min_area_m2' => 1.00, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Harga per m2\n- Gratis mata ayam", 'foto' => 'https://placehold.co/800x600/dbeafe/0f172a.png?text=Spanduk+Flexi'],
             ['nama_produk' => 'Cetak Kartu Nama 2 Sisi', 'kategori_id' => $katPrinting->id, 'type' => 'service', 'sku' => null, 'harga' => 45000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'deskripsi' => "- Art Carton 260gr isi 100", 'foto' => 'https://placehold.co/800x600/ede9fe/0f172a.png?text=Kartu+Nama'],
             ['nama_produk' => 'Jasa Install Ulang & Servis Laptop', 'kategori_id' => $katComputer->id, 'type' => 'service', 'sku' => null, 'harga' => 75000, 'cost_price' => 0, 'stock' => 0, 'min_stock' => 0, 'needs_design' => false, 'deskripsi' => "- Backup data aman\n- Aplikasi standar lengkap", 'foto' => 'https://placehold.co/800x600/dcfce7/0f172a.png?text=Servis+Laptop'],
             ['nama_produk' => 'Tinta Epson 003 Hitam 65ml', 'kategori_id' => $katComputer->id, 'type' => 'product', 'sku' => 'TNT-EPS-003-BK', 'harga' => 95000, 'cost_price' => 72000, 'stock' => 24, 'min_stock' => 5, 'deskripsi' => "- Original Epson L3110/L3210", 'foto' => 'https://placehold.co/800x600/f1f5f9/0f172a.png?text=Tinta+003+Hitam'],
@@ -354,15 +354,18 @@ class AdminDemoSeeder extends Seeder
                 ]],
             ],
             'Cetak Spanduk Flexi 280gr' => [
-                ['name' => 'Bahan Spanduk', 'is_required' => true, 'values' => [
+                ['name' => 'Bahan Spanduk', 'is_required' => true, 'price_basis' => 'per_measure', 'values' => [
                     ['label' => 'Flexi China 280gr', 'price_delta' => 0],
                     ['label' => 'Flexi Korea 440gr', 'price_delta' => 15000],
                     ['label' => 'Albatros Indoor', 'price_delta' => 25000],
                 ]],
-                ['name' => 'Finishing', 'is_required' => true, 'values' => [
+                ['name' => 'Finishing', 'is_required' => true, 'price_basis' => 'per_unit', 'values' => [
                     ['label' => 'Mata Ayam 4 Sudut', 'price_delta' => 0],
                     ['label' => 'Selongsong Bambu', 'price_delta' => 2500],
                     ['label' => 'Potong Pas Tanpa Sisa', 'price_delta' => 0],
+                ]],
+                ['name' => 'Jasa Desain', 'is_required' => false, 'price_basis' => 'per_order', 'values' => [
+                    ['label' => 'Tambah Jasa Desain Layout', 'price_delta' => 25000],
                 ]],
             ],
             'Cetak Kartu Nama 2 Sisi' => [
@@ -412,6 +415,7 @@ class AdminDemoSeeder extends Seeder
                 $group = $targetProd->optionGroups()->create([
                     'name' => $gData['name'],
                     'is_required' => $gData['is_required'],
+                    'price_basis' => $gData['price_basis'] ?? 'per_unit',
                     'sort_order' => $gIdx,
                 ]);
                 foreach ($gData['values'] as $vIdx => $vData) {

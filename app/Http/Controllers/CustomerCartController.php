@@ -7,6 +7,7 @@ use App\Services\CustomerOrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CustomerCartController extends Controller
 {
@@ -43,6 +44,10 @@ class CustomerCartController extends Controller
         $data = $request->validate([
             'produk_id' => 'required|integer|exists:produks,id',
             'quantity' => 'required|integer|min:1|max:10000',
+            'dimension_unit' => 'nullable|in:cm,m',
+            'width_cm' => 'nullable|numeric|min:0.01|max:5000',
+            'height_cm' => 'nullable|numeric|min:0.01|max:5000',
+            'page_count' => 'nullable|integer|min:1|max:2000',
             'notes' => 'nullable|string|max:500',
             'options' => 'nullable|array',
             'design_mode' => 'nullable|in:file,link,none',
@@ -56,6 +61,16 @@ class CustomerCartController extends Controller
             'quantity.integer' => 'Jumlah pesanan harus berupa angka bulat.',
             'quantity.min' => 'Jumlah pesanan minimal 1.',
             'quantity.max' => 'Jumlah pesanan maksimal 10.000.',
+            'dimension_unit.in' => 'Satuan ukuran harus cm atau m.',
+            'width_cm.numeric' => 'Ukuran panjang harus berupa angka.',
+            'width_cm.min' => 'Ukuran panjang minimal 0,01.',
+            'width_cm.max' => 'Ukuran panjang maksimal 5.000 cm.',
+            'height_cm.numeric' => 'Ukuran lebar harus berupa angka.',
+            'height_cm.min' => 'Ukuran lebar minimal 0,01.',
+            'height_cm.max' => 'Ukuran lebar maksimal 5.000 cm.',
+            'page_count.integer' => 'Jumlah halaman harus berupa angka bulat.',
+            'page_count.min' => 'Jumlah halaman minimal 1.',
+            'page_count.max' => 'Jumlah halaman maksimal 2.000.',
             'notes.max' => 'Catatan spesifikasi maksimal 500 karakter.',
             'design_file.file' => 'Lampiran desain harus berupa berkas yang valid.',
             'design_file.mimes' => 'Format file desain harus JPG, PNG, WEBP, atau PDF.',
@@ -69,10 +84,18 @@ class CustomerCartController extends Controller
             return back()->withInput()->with('error', 'Produk ini belum tersedia untuk pemesanan online.');
         }
 
+        $qty = (int) $data['quantity'];
         $resolvedOptions = $service->resolveSelectedOptions($produk, $request->input('options', []));
+        $rawSpecs = $this->extractRawSpecs($produk, $data);
+        $pricing = $service->calculateItemPricing($produk, $qty, $resolvedOptions, $rawSpecs, false);
+
+        if ($produk->isProduct() && $produk->stock < $pricing['billable_qty']) {
+            return back()->withInput()->withErrors([
+                'quantity' => "Stok untuk {$produk->nama_produk} tidak mencukupi (tersisa {$produk->stock}).",
+            ]);
+        }
 
         $cart = session(self::SESSION_KEY, []);
-        $qty = (int) $data['quantity'];
 
         $designFilePath = null;
         $designLink = null;
@@ -86,28 +109,46 @@ class CustomerCartController extends Controller
         }
 
         $mergedKey = $designFilePath === null
-            ? $this->findMatchingCartKey($cart, $produk->id, $resolvedOptions['option_ids'], $data['notes'] ?? null, $designLink)
+            ? $this->findMatchingCartKey($cart, $produk->id, $resolvedOptions['option_ids'], $pricing['specs'], $data['notes'] ?? null, $designLink)
             : null;
 
-        $projectedRowQty = $mergedKey !== null ? ($cart[$mergedKey]['quantity'] + $qty) : $qty;
-        if ($projectedRowQty > 10000) {
-            $this->deleteFileSafely($designFilePath);
+        if ($mergedKey !== null) {
+            $projectedRowQty = $cart[$mergedKey]['quantity'] + $qty;
+            if ($projectedRowQty > 10000) {
+                $this->deleteFileSafely($designFilePath);
 
-            return back()->withInput()->withErrors([
-                'quantity' => 'Total jumlah item ini di keranjang maksimal 10.000.',
-            ]);
-        }
-        if ($produk->isProduct() && $produk->stock < $projectedRowQty) {
-            $this->deleteFileSafely($designFilePath);
+                return back()->withInput()->withErrors([
+                    'quantity' => 'Total jumlah item ini di keranjang maksimal 10.000.',
+                ]);
+            }
 
-            return back()->withInput()->withErrors([
-                'quantity' => "Stok untuk {$produk->nama_produk} tidak mencukupi (tersisa {$produk->stock}).",
-            ]);
+            $minOrderQty = max(1, (int) ($produk->min_order_qty ?? 1));
+            $qtyStep = max(1, (int) ($produk->qty_step ?? 1));
+            if ($qtyStep > 1 && (($projectedRowQty - $minOrderQty) % $qtyStep) !== 0) {
+                $mergedKey = null;
+            }
         }
 
         if ($mergedKey !== null) {
-            $cart[$mergedKey]['quantity'] += $qty;
-            $cart[$mergedKey]['selected_options'] = $resolvedOptions['snapshot'];
+            $projectedRowQty = $cart[$mergedKey]['quantity'] + $qty;
+            try {
+                $mergedPricing = $service->calculateItemPricing($produk, $projectedRowQty, $resolvedOptions, $pricing['specs'], false);
+            } catch (ValidationException $e) {
+                $this->deleteFileSafely($designFilePath);
+                throw $e;
+            }
+
+            if ($produk->isProduct() && $produk->stock < $mergedPricing['billable_qty']) {
+                $this->deleteFileSafely($designFilePath);
+
+                return back()->withInput()->withErrors([
+                    'quantity' => "Stok untuk {$produk->nama_produk} tidak mencukupi (tersisa {$produk->stock}).",
+                ]);
+            }
+
+            $cart[$mergedKey]['quantity'] = $projectedRowQty;
+            $cart[$mergedKey]['specs'] = $mergedPricing['specs'];
+            $cart[$mergedKey]['selected_options'] = array_merge($mergedPricing['spec_snapshot'], $resolvedOptions['snapshot']);
             $targetKey = $mergedKey;
         } else {
             $key = Str::lower(Str::random(10));
@@ -115,9 +156,10 @@ class CustomerCartController extends Controller
                 'key' => $key,
                 'produk_id' => $produk->id,
                 'quantity' => $qty,
+                'specs' => $pricing['specs'],
                 'notes' => $data['notes'] ?? null,
                 'selected_option_ids' => $resolvedOptions['option_ids'],
-                'selected_options' => $resolvedOptions['snapshot'],
+                'selected_options' => array_merge($pricing['spec_snapshot'], $resolvedOptions['snapshot']),
                 'design_file_path' => $designFilePath,
                 'design_link' => $designLink,
             ];
@@ -137,7 +179,7 @@ class CustomerCartController extends Controller
         return back()->with('success', 'Produk berhasil ditambahkan ke keranjang.');
     }
 
-    public function update(Request $request, string $key)
+    public function update(Request $request, string $key, CustomerOrderService $service)
     {
         $data = $request->validate([
             'quantity' => 'required|integer|min:1|max:10000',
@@ -153,16 +195,28 @@ class CustomerCartController extends Controller
             return redirect()->route('customer.cart.index')->with('error', 'Item tidak ditemukan di keranjang.');
         }
 
-        $produk = Produk::find($cart[$key]['produk_id'] ?? null);
+        $produk = Produk::with('optionGroups.values')->find($cart[$key]['produk_id'] ?? null);
         $qty = (int) $data['quantity'];
 
-        if ($produk && $produk->isProduct() && $produk->stock < $qty) {
-            return back()->withErrors([
-                'quantity' => "Stok untuk {$produk->nama_produk} hanya tersisa {$produk->stock}.",
-            ]);
+        if ($produk) {
+            $selectedOptionIds = is_array($cart[$key]['selected_option_ids'] ?? null) ? $cart[$key]['selected_option_ids'] : [];
+            $specs = is_array($cart[$key]['specs'] ?? null) ? $cart[$key]['specs'] : [];
+            $resolvedOptions = $service->resolveSelectedOptions($produk, $selectedOptionIds);
+            $pricing = $service->calculateItemPricing($produk, $qty, $resolvedOptions, $specs, false);
+
+            if ($produk->isProduct() && $produk->stock < $pricing['billable_qty']) {
+                return back()->withErrors([
+                    'quantity' => "Stok untuk {$produk->nama_produk} hanya tersisa {$produk->stock}.",
+                ]);
+            }
+
+            $cart[$key]['quantity'] = $qty;
+            $cart[$key]['specs'] = $pricing['specs'];
+            $cart[$key]['selected_options'] = array_merge($pricing['spec_snapshot'], $resolvedOptions['snapshot']);
+        } else {
+            $cart[$key]['quantity'] = $qty;
         }
 
-        $cart[$key]['quantity'] = $qty;
         session([self::SESSION_KEY => $cart]);
 
         return redirect()->route('customer.cart.index')->with('success', 'Jumlah item keranjang diperbarui.');
@@ -192,6 +246,10 @@ class CustomerCartController extends Controller
 
         $data = $request->validate([
             'quantity' => 'required|integer|min:1|max:10000',
+            'dimension_unit' => 'nullable|in:cm,m',
+            'width_cm' => 'nullable|numeric|min:0.01|max:5000',
+            'height_cm' => 'nullable|numeric|min:0.01|max:5000',
+            'page_count' => 'nullable|integer|min:1|max:2000',
             'notes' => 'nullable|string|max:500',
             'options' => 'nullable|array',
             'design_mode' => 'nullable|in:file,link,keep,none',
@@ -203,6 +261,16 @@ class CustomerCartController extends Controller
             'quantity.integer' => 'Jumlah item harus berupa angka bulat.',
             'quantity.min' => 'Jumlah item minimal 1.',
             'quantity.max' => 'Jumlah item maksimal 10.000.',
+            'dimension_unit.in' => 'Satuan ukuran harus cm atau m.',
+            'width_cm.numeric' => 'Ukuran panjang harus berupa angka.',
+            'width_cm.min' => 'Ukuran panjang minimal 0,01.',
+            'width_cm.max' => 'Ukuran panjang maksimal 5.000 cm.',
+            'height_cm.numeric' => 'Ukuran lebar harus berupa angka.',
+            'height_cm.min' => 'Ukuran lebar minimal 0,01.',
+            'height_cm.max' => 'Ukuran lebar maksimal 5.000 cm.',
+            'page_count.integer' => 'Jumlah halaman harus berupa angka bulat.',
+            'page_count.min' => 'Jumlah halaman minimal 1.',
+            'page_count.max' => 'Jumlah halaman maksimal 2.000.',
             'notes.max' => 'Catatan spesifikasi maksimal 500 karakter.',
             'design_file.file' => 'Lampiran desain harus berupa berkas yang valid.',
             'design_file.mimes' => 'Format file desain harus JPG, PNG, WEBP, atau PDF.',
@@ -217,13 +285,15 @@ class CustomerCartController extends Controller
         }
 
         $qty = (int) $data['quantity'];
-        if ($produk->isProduct() && $produk->stock < $qty) {
+        $resolvedOptions = $service->resolveSelectedOptions($produk, $request->input('options', []));
+        $rawSpecs = $this->extractRawSpecs($produk, $data);
+        $pricing = $service->calculateItemPricing($produk, $qty, $resolvedOptions, $rawSpecs, false);
+
+        if ($produk->isProduct() && $produk->stock < $pricing['billable_qty']) {
             return back()->withInput()->withErrors([
                 'quantity' => "Stok untuk {$produk->nama_produk} hanya tersisa {$produk->stock}.",
             ]);
         }
-
-        $resolvedOptions = $service->resolveSelectedOptions($produk, $request->input('options', []));
 
         $oldFilePath = $cart[$key]['design_file_path'] ?? null;
         $newFilePath = $oldFilePath;
@@ -256,7 +326,7 @@ class CustomerCartController extends Controller
         }
 
         $mergedKey = $newFilePath === null
-            ? $this->findMatchingCartKey($cart, $produk->id, $resolvedOptions['option_ids'], $data['notes'] ?? null, $newDesignLink, $key)
+            ? $this->findMatchingCartKey($cart, $produk->id, $resolvedOptions['option_ids'], $pricing['specs'], $data['notes'] ?? null, $newDesignLink, $key)
             : null;
 
         if ($mergedKey !== null) {
@@ -268,7 +338,24 @@ class CustomerCartController extends Controller
                     'quantity' => 'Total jumlah item ini di keranjang maksimal 10.000.',
                 ]);
             }
-            if ($produk->isProduct() && $produk->stock < $combinedQty) {
+
+            $minOrderQty = max(1, (int) ($produk->min_order_qty ?? 1));
+            $qtyStep = max(1, (int) ($produk->qty_step ?? 1));
+            if ($qtyStep > 1 && (($combinedQty - $minOrderQty) % $qtyStep) !== 0) {
+                $mergedKey = null;
+            }
+        }
+
+        if ($mergedKey !== null) {
+            $combinedQty = $cart[$mergedKey]['quantity'] + $qty;
+            try {
+                $mergedPricing = $service->calculateItemPricing($produk, $combinedQty, $resolvedOptions, $pricing['specs'], false);
+            } catch (ValidationException $e) {
+                $this->deleteFileSafely($newFilePath !== $oldFilePath ? $newFilePath : null);
+                throw $e;
+            }
+
+            if ($produk->isProduct() && $produk->stock < $mergedPricing['billable_qty']) {
                 $this->deleteFileSafely($newFilePath !== $oldFilePath ? $newFilePath : null);
 
                 return back()->withInput()->withErrors([
@@ -277,7 +364,8 @@ class CustomerCartController extends Controller
             }
 
             $cart[$mergedKey]['quantity'] = $combinedQty;
-            $cart[$mergedKey]['selected_options'] = $resolvedOptions['snapshot'];
+            $cart[$mergedKey]['specs'] = $mergedPricing['specs'];
+            $cart[$mergedKey]['selected_options'] = array_merge($mergedPricing['spec_snapshot'], $resolvedOptions['snapshot']);
             unset($cart[$key]);
 
             $checkoutKeys = session(self::CHECKOUT_KEYS_SESSION);
@@ -293,9 +381,10 @@ class CustomerCartController extends Controller
                 'key' => $key,
                 'produk_id' => $produk->id,
                 'quantity' => $qty,
+                'specs' => $pricing['specs'],
                 'notes' => $data['notes'] ?? null,
                 'selected_option_ids' => $resolvedOptions['option_ids'],
-                'selected_options' => $resolvedOptions['snapshot'],
+                'selected_options' => array_merge($pricing['spec_snapshot'], $resolvedOptions['snapshot']),
                 'design_file_path' => $newFilePath,
                 'design_link' => $newDesignLink,
             ];
@@ -388,10 +477,46 @@ class CustomerCartController extends Controller
         return redirect()->route('customer.checkout');
     }
 
+    private function extractRawSpecs(Produk $produk, array $data): array
+    {
+        $mode = $produk->pricingMode();
+
+        if ($mode === 'area_m2') {
+            $unit = $data['dimension_unit'] ?? 'cm';
+            $width = isset($data['width_cm']) && $data['width_cm'] !== '' ? (float) $data['width_cm'] : null;
+            $height = isset($data['height_cm']) && $data['height_cm'] !== '' ? (float) $data['height_cm'] : null;
+            if ($unit === 'm') {
+                $width = $width !== null ? round($width * 100, 2) : null;
+                $height = $height !== null ? round($height * 100, 2) : null;
+            }
+
+            return [
+                'width_cm' => $width,
+                'height_cm' => $height,
+            ];
+        }
+
+        if ($mode === 'sheet_fit') {
+            return [
+                'width_cm' => $data['width_cm'] ?? null,
+                'height_cm' => $data['height_cm'] ?? null,
+            ];
+        }
+
+        if ($mode === 'pages') {
+            return [
+                'page_count' => $data['page_count'] ?? null,
+            ];
+        }
+
+        return [];
+    }
+
     private function findMatchingCartKey(
         array $cart,
         int $produkId,
         array $optionIds,
+        array $specs,
         ?string $notes,
         ?string $designLink,
         ?string $excludeKey = null,
@@ -403,6 +528,7 @@ class CustomerCartController extends Controller
             if (
                 (int) ($existingRow['produk_id'] ?? 0) === $produkId
                 && ($existingRow['selected_option_ids'] ?? []) === $optionIds
+                && ($existingRow['specs'] ?? []) === $specs
                 && ($existingRow['notes'] ?? null) === $notes
                 && ($existingRow['design_link'] ?? null) === $designLink
                 && empty($existingRow['design_file_path'])

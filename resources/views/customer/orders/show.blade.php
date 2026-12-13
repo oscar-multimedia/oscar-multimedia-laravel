@@ -85,17 +85,17 @@
                         @foreach($order->items as $item)
                             <div class="border-bottom pb-3">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
-                                    <div>
+                                    <div class="min-w-0">
                                         <div class="fw-bold">{{ $item->product_name }}</div>
                                         <div class="small text-muted">{{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}</div>
                                     </div>
                                     <div class="fw-bold text-nowrap">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</div>
                                 </div>
                                 @if(!empty($item->selected_options))
-                                    <div class="small text-muted mt-1">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
+                                    <div class="small text-muted mt-1" style="overflow-wrap: anywhere;">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
                                 @endif
                                 @if($item->notes)
-                                    <div class="small text-muted mt-1">Catatan {{ $item->notes }}</div>
+                                    <div class="small text-muted mt-1" style="overflow-wrap: anywhere;">Catatan {{ $item->notes }}</div>
                                 @endif
                                 <div class="d-flex flex-wrap gap-2 mt-2">
                                     @if($item->design_file_path)

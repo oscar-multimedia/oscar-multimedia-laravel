@@ -16,7 +16,7 @@ class CustomerOrderService
     /**
      * Validate and resolve selected option IDs for a product using database prices.
      *
-     * @return array{option_ids: array<int, int>, snapshot: array<int, array<string, mixed>>, price_delta: int}
+     * @return array{option_ids: array<int, int>, snapshot: array<int, array<string, mixed>>, price_delta: int, measure_delta: int, unit_delta: int, order_delta: int}
      */
     public function resolveSelectedOptions(Produk $produk, array $rawSelections): array
     {
@@ -40,7 +40,9 @@ class CustomerOrderService
 
         $optionIds = [];
         $snapshot = [];
-        $priceDelta = 0;
+        $measureDelta = 0;
+        $unitDelta = 0;
+        $orderDelta = 0;
 
         foreach ($produk->optionGroups as $group) {
             $rawValue = $rawSelections[$group->id] ?? $rawSelections[(string) $group->id] ?? null;
@@ -67,20 +69,226 @@ class CustomerOrderService
                 ]);
             }
 
+            $basis = $group->priceBasis();
+            $delta = (int) $value->price_delta;
+
             $optionIds[(int) $group->id] = (int) $value->id;
-            $snapshot[] = [
+            $entry = [
                 'group' => $group->name,
                 'label' => $value->label,
-                'price_delta' => (int) $value->price_delta,
+                'price_delta' => $delta,
             ];
-            $priceDelta += (int) $value->price_delta;
+            if ($basis !== 'per_unit') {
+                $entry['price_basis'] = $basis;
+            }
+            $snapshot[] = $entry;
+
+            if ($basis === 'per_measure') {
+                $measureDelta += $delta;
+            } elseif ($basis === 'per_order') {
+                $orderDelta += $delta;
+            } else {
+                $unitDelta += $delta;
+            }
         }
 
         return [
             'option_ids' => $optionIds,
             'snapshot' => $snapshot,
-            'price_delta' => $priceDelta,
+            'price_delta' => $measureDelta + $unitDelta + $orderDelta,
+            'measure_delta' => $measureDelta,
+            'unit_delta' => $unitDelta,
+            'order_delta' => $orderDelta,
         ];
+    }
+
+    /**
+     * Authoritative pricing calculator for all printing modes (unit, area_m2, pages, sheet_fit).
+     *
+     * @param  array<string, mixed>  $resolvedOptions
+     * @param  array<string, mixed>  $specs
+     * @return array<string, mixed>
+     */
+    public function calculateItemPricing(
+        Produk $produk,
+        int $requestedQty,
+        array $resolvedOptions,
+        array $specs = [],
+        bool $enforceOverflow = true,
+    ): array {
+        $minOrderQty = max(1, (int) ($produk->min_order_qty ?? 1));
+        $qtyStep = max(1, (int) ($produk->qty_step ?? 1));
+        $unitLabel = $produk->unitLabel();
+
+        if ($requestedQty < $minOrderQty) {
+            throw ValidationException::withMessages([
+                'quantity' => "Jumlah pesanan minimal {$minOrderQty} {$unitLabel}.",
+            ]);
+        }
+
+        if ($qtyStep > 1 && (($requestedQty - $minOrderQty) % $qtyStep) !== 0) {
+            throw ValidationException::withMessages([
+                'quantity' => "Jumlah pesanan harus kelipatan {$qtyStep} mulai dari minimal {$minOrderQty} {$unitLabel}.",
+            ]);
+        }
+
+        $mode = $produk->pricingMode();
+        $measure = 1.0;
+        $billableQty = $requestedQty;
+        $rawM2 = null;
+        $pcsPerSheet = null;
+        $normalizedSpecs = [];
+        $specSnapshot = [];
+        $specSummary = null;
+
+        if ($mode === 'area_m2') {
+            $rawWidth = $specs['width_cm'] ?? null;
+            $rawHeight = $specs['height_cm'] ?? null;
+
+            if ($rawWidth === null || $rawWidth === '' || !is_numeric($rawWidth) || (float) $rawWidth < 10 || (float) $rawWidth > 5000) {
+                throw ValidationException::withMessages([
+                    'width_cm' => 'Panjang harus antara 10 sampai 5.000 cm.',
+                ]);
+            }
+            if ($rawHeight === null || $rawHeight === '' || !is_numeric($rawHeight) || (float) $rawHeight < 10 || (float) $rawHeight > 5000) {
+                throw ValidationException::withMessages([
+                    'height_cm' => 'Lebar harus antara 10 sampai 5.000 cm.',
+                ]);
+            }
+
+            $widthCm = round((float) $rawWidth, 2);
+            $heightCm = round((float) $rawHeight, 2);
+            $rawM2 = round(($widthCm / 100) * ($heightCm / 100), 2);
+            $minArea = max(0.01, (float) ($produk->min_area_m2 ?? 1.00));
+            $measure = max($minArea, $rawM2);
+            $billableQty = $requestedQty;
+            $normalizedSpecs = [
+                'width_cm' => $widthCm,
+                'height_cm' => $heightCm,
+            ];
+
+            $wLabel = $this->formatDimension($widthCm);
+            $hLabel = $this->formatDimension($heightCm);
+            $rawAreaLabel = number_format($rawM2, 2, ',', '.');
+            if ($rawM2 < $minArea) {
+                $minAreaLabel = number_format($minArea, 2, ',', '.');
+                $specSummary = "{$wLabel} x {$hLabel} cm ({$rawAreaLabel} m2, min. {$minAreaLabel} m2)";
+            } else {
+                $specSummary = "{$wLabel} x {$hLabel} cm ({$rawAreaLabel} m2)";
+            }
+
+            $specSnapshot = [
+                ['group' => 'Ukuran', 'label' => $specSummary, 'price_delta' => 0],
+            ];
+        } elseif ($mode === 'pages') {
+            $rawPages = $specs['page_count'] ?? null;
+            if (!is_scalar($rawPages) || filter_var($rawPages, FILTER_VALIDATE_INT) === false || (int) $rawPages < 1 || (int) $rawPages > 2000) {
+                throw ValidationException::withMessages([
+                    'page_count' => 'Jumlah halaman harus antara 1 sampai 2.000.',
+                ]);
+            }
+
+            $pageCount = (int) $rawPages;
+            $measure = (float) $pageCount;
+            $billableQty = $requestedQty;
+            $normalizedSpecs = ['page_count' => $pageCount];
+            $specSummary = "{$pageCount} halaman";
+            $specSnapshot = [
+                ['group' => 'Jumlah Halaman', 'label' => $specSummary, 'price_delta' => 0],
+            ];
+        } elseif ($mode === 'sheet_fit') {
+            $rawWidth = $specs['width_cm'] ?? null;
+            $rawHeight = $specs['height_cm'] ?? null;
+
+            if ($rawWidth === null || $rawWidth === '' || !is_numeric($rawWidth) || (float) $rawWidth < 1 || (float) $rawWidth > 47) {
+                throw ValidationException::withMessages([
+                    'width_cm' => 'Ukuran stiker harus antara 1 sampai 47 cm.',
+                ]);
+            }
+            if ($rawHeight === null || $rawHeight === '' || !is_numeric($rawHeight) || (float) $rawHeight < 1 || (float) $rawHeight > 47) {
+                throw ValidationException::withMessages([
+                    'height_cm' => 'Ukuran stiker harus antara 1 sampai 47 cm.',
+                ]);
+            }
+
+            $widthCm = round((float) $rawWidth, 2);
+            $heightCm = round((float) $rawHeight, 2);
+
+            $orient1 = (int) floor(((31 + 0.3) / ($widthCm + 0.3)) + 1e-9) * (int) floor(((47 + 0.3) / ($heightCm + 0.3)) + 1e-9);
+            $orient2 = (int) floor(((31 + 0.3) / ($heightCm + 0.3)) + 1e-9) * (int) floor(((47 + 0.3) / ($widthCm + 0.3)) + 1e-9);
+            $pcsPerSheet = max($orient1, $orient2);
+
+            if ($pcsPerSheet <= 0) {
+                throw ValidationException::withMessages([
+                    'width_cm' => 'Ukuran stiker melebihi area cetak A3+ (maksimal 31 x 47 cm).',
+                ]);
+            }
+
+            $sheetsNeeded = (int) ceil($requestedQty / $pcsPerSheet);
+            $measure = 1.0;
+            $billableQty = $sheetsNeeded;
+            $normalizedSpecs = [
+                'width_cm' => $widthCm,
+                'height_cm' => $heightCm,
+            ];
+
+            $wLabel = $this->formatDimension($widthCm);
+            $hLabel = $this->formatDimension($heightCm);
+            $specSummary = "{$wLabel} x {$hLabel} cm ({$pcsPerSheet} pcs/lembar, {$requestedQty} pcs = {$sheetsNeeded} lembar A3+)";
+            $specSnapshot = [
+                ['group' => 'Ukuran Stiker', 'label' => $specSummary, 'price_delta' => 0],
+            ];
+        }
+
+        $baseRate = $produk->resolveTierUnitPrice($billableQty);
+        $measureDelta = (int) ($resolvedOptions['measure_delta'] ?? 0);
+        $unitDelta = (int) ($resolvedOptions['unit_delta'] ?? ($resolvedOptions['price_delta'] ?? 0));
+        $orderDelta = (int) ($resolvedOptions['order_delta'] ?? 0);
+
+        $unitPriceFloat = round($measure * ($baseRate + $measureDelta)) + $unitDelta;
+        if ($enforceOverflow && $unitPriceFloat > 2000000000) {
+            throw ValidationException::withMessages([
+                'quantity' => 'Harga satuan item melebihi batas maksimum transaksi.',
+            ]);
+        }
+        $unitPrice = (int) $unitPriceFloat;
+
+        $subtotalFloat = ($unitPriceFloat * $billableQty) + $orderDelta;
+        if ($enforceOverflow && $subtotalFloat > 2000000000) {
+            throw ValidationException::withMessages([
+                'quantity' => 'Total nominal pesanan melebihi batas maksimum transaksi.',
+            ]);
+        }
+        $subtotal = (int) $subtotalFloat;
+
+        return [
+            'pricing_mode' => $mode,
+            'unit_label' => $unitLabel,
+            'requested_qty' => $requestedQty,
+            'billable_qty' => $billableQty,
+            'measure' => $measure,
+            'raw_area_m2' => $rawM2,
+            'pcs_per_sheet' => $pcsPerSheet,
+            'base_rate' => $baseRate,
+            'measure_delta' => $measureDelta,
+            'unit_delta' => $unitDelta,
+            'order_delta' => $orderDelta,
+            'unit_price' => $unitPrice,
+            'subtotal' => $subtotal,
+            'specs' => $normalizedSpecs,
+            'spec_snapshot' => $specSnapshot,
+            'spec_summary' => $specSummary,
+        ];
+    }
+
+    private function formatDimension(float $value): string
+    {
+        $formatted = number_format($value, 2, ',', '.');
+        if (str_contains($formatted, ',')) {
+            $formatted = rtrim(rtrim($formatted, '0'), ',');
+        }
+
+        return $formatted;
     }
 
     /**
@@ -108,13 +316,6 @@ class CustomerOrderService
         $products = Produk::with(['kategori', 'optionGroups.values'])->whereIn('id', $productIds)->get()->keyBy('id');
 
         $aggregateQtyByProduct = [];
-        foreach ($cart as $row) {
-            $pid = $row['produk_id'] ?? null;
-            if ($pid) {
-                $aggregateQtyByProduct[$pid] = ($aggregateQtyByProduct[$pid] ?? 0) + max(1, (int) ($row['quantity'] ?? 1));
-            }
-        }
-
         $items = [];
         $subtotal = 0;
         $totalQty = 0;
@@ -124,36 +325,69 @@ class CustomerOrderService
             $qty = max(1, (int) ($row['quantity'] ?? 1));
             $selectedOptions = is_array($row['selected_options'] ?? null) ? $row['selected_options'] : [];
             $selectedOptionIds = is_array($row['selected_option_ids'] ?? null) ? $row['selected_option_ids'] : [];
+            $rawSpecs = is_array($row['specs'] ?? null) ? $row['specs'] : [];
             $optionsDelta = 0;
+            $orderDelta = 0;
             $optionsValid = true;
+            $specsValid = true;
+            $resolved = [
+                'option_ids' => [],
+                'snapshot' => [],
+                'price_delta' => 0,
+                'measure_delta' => 0,
+                'unit_delta' => 0,
+                'order_delta' => 0,
+            ];
+
+            $pricingMode = $produk ? $produk->pricingMode() : 'unit';
+            $unitLabel = $produk ? $produk->unitLabel() : 'item';
+            $basePrice = $produk ? (int) $produk->harga : 0;
+            $unitPrice = $basePrice;
+            $lineSubtotal = $basePrice * $qty;
+            $billableQty = $qty;
+            $measure = 1.0;
+            $pcsPerSheet = null;
+            $normalizedSpecs = $rawSpecs;
+            $specSummary = null;
 
             if ($produk) {
                 try {
                     $resolved = $this->resolveSelectedOptions($produk, $selectedOptionIds);
-                    $selectedOptions = $resolved['snapshot'];
                     $selectedOptionIds = $resolved['option_ids'];
                     $optionsDelta = $resolved['price_delta'];
+                    $orderDelta = $resolved['order_delta'];
                 } catch (ValidationException) {
                     $optionsValid = false;
                 }
-            }
 
-            $basePrice = $produk ? (int) $produk->harga : 0;
-            $unitPrice = $produk ? ($basePrice + $optionsDelta) : 0;
-            $lineSubtotal = $unitPrice * $qty;
-            $available = $produk
-                && $optionsValid
-                && $produk->is_active
-                && $produk->harga > 0
-                && ($produk->isService() || $produk->stock >= $qty);
+                try {
+                    $pricing = $this->calculateItemPricing($produk, $qty, $resolved, $rawSpecs, false);
+                    $pricingMode = $pricing['pricing_mode'];
+                    $unitLabel = $pricing['unit_label'];
+                    $basePrice = $pricing['base_rate'];
+                    $unitPrice = $pricing['unit_price'];
+                    $lineSubtotal = $pricing['subtotal'];
+                    $billableQty = $pricing['billable_qty'];
+                    $measure = $pricing['measure'];
+                    $pcsPerSheet = $pricing['pcs_per_sheet'];
+                    $normalizedSpecs = $pricing['specs'];
+                    $specSummary = $pricing['spec_summary'];
+                    $selectedOptions = array_merge($pricing['spec_snapshot'], $resolved['snapshot']);
+                } catch (ValidationException) {
+                    $specsValid = false;
+                }
 
-            $aggregateQty = $produk ? ($aggregateQtyByProduct[$produk->id] ?? $qty) : $qty;
-            $exceedsAggregateStock = $produk && $produk->isProduct() && $aggregateQty > $produk->stock;
-
-            if ($produk) {
+                $aggregateQtyByProduct[$produk->id] = ($aggregateQtyByProduct[$produk->id] ?? 0) + $billableQty;
                 $subtotal += $lineSubtotal;
                 $totalQty += $qty;
             }
+
+            $available = $produk
+                && $optionsValid
+                && $specsValid
+                && $produk->is_active
+                && $produk->harga > 0
+                && ($produk->isService() || $produk->stock >= $billableQty);
 
             $items[] = [
                 'key' => (string) ($row['key'] ?? $key),
@@ -162,9 +396,17 @@ class CustomerOrderService
                 'product_name' => $produk?->nama_produk ?? 'Produk tidak ditemukan',
                 'base_price' => $basePrice,
                 'options_price_delta' => $optionsDelta,
+                'order_delta' => $orderDelta,
                 'unit_price' => $unitPrice,
                 'quantity' => $qty,
+                'billable_qty' => $billableQty,
                 'subtotal' => $lineSubtotal,
+                'pricing_mode' => $pricingMode,
+                'unit_label' => $unitLabel,
+                'measure' => $measure,
+                'pcs_per_sheet' => $pcsPerSheet,
+                'specs' => $normalizedSpecs,
+                'spec_summary' => $specSummary,
                 'notes' => $row['notes'] ?? null,
                 'selected_option_ids' => $selectedOptionIds,
                 'selected_options' => $selectedOptions,
@@ -172,9 +414,18 @@ class CustomerOrderService
                 'design_link' => $row['design_link'] ?? null,
                 'is_available' => $available,
                 'product_stock' => $produk?->stock ?? 0,
-                'exceeds_aggregate_stock' => $exceedsAggregateStock,
+                'exceeds_aggregate_stock' => false,
             ];
         }
+
+        foreach ($items as &$item) {
+            $produk = $item['produk'];
+            if ($produk && $produk->isProduct()) {
+                $aggregateQty = $aggregateQtyByProduct[$produk->id] ?? $item['billable_qty'];
+                $item['exceeds_aggregate_stock'] = $aggregateQty > $produk->stock;
+            }
+        }
+        unset($item);
 
         return [
             'items' => $items,
@@ -215,8 +466,19 @@ class CustomerOrderService
                     ]);
                 }
 
+                try {
+                    $resolvedOptions = $this->resolveSelectedOptions($produk, $row['selected_option_ids'] ?? []);
+                    $specs = is_array($row['specs'] ?? null) ? $row['specs'] : [];
+                    $pricing = $this->calculateItemPricing($produk, $qty, $resolvedOptions, $specs, true);
+                } catch (ValidationException $e) {
+                    $firstMessage = collect($e->errors())->flatten()->first() ?? 'Spesifikasi item di keranjang tidak valid.';
+                    throw ValidationException::withMessages([
+                        'cart' => $firstMessage,
+                    ]);
+                }
+
                 if ($produk->isProduct()) {
-                    $requestedQtyByProduct[$produk->id] = ($requestedQtyByProduct[$produk->id] ?? 0) + $qty;
+                    $requestedQtyByProduct[$produk->id] = ($requestedQtyByProduct[$produk->id] ?? 0) + $pricing['billable_qty'];
                     if ($produk->stock < $requestedQtyByProduct[$produk->id]) {
                         throw ValidationException::withMessages([
                             'cart' => "Stok untuk {$produk->nama_produk} tidak mencukupi (tersisa {$produk->stock}).",
@@ -224,30 +486,25 @@ class CustomerOrderService
                     }
                 }
 
-                $resolvedOptions = $this->resolveSelectedOptions($produk, $row['selected_option_ids'] ?? []);
-                $unitPrice = (int) $produk->harga + $resolvedOptions['price_delta'];
-                if ($unitPrice > 2000000000) {
-                    throw ValidationException::withMessages([
-                        'cart' => 'Harga satuan item melebihi batas maksimum transaksi.',
-                    ]);
-                }
-                $lineSubtotal = $unitPrice * $qty;
-                if ($lineSubtotal > 2000000000 || ($subtotal + $lineSubtotal) > 2000000000) {
+                $lineSubtotal = $pricing['subtotal'];
+                if (($subtotal + $lineSubtotal) > 2000000000) {
                     throw ValidationException::withMessages([
                         'cart' => 'Total nominal pesanan melebihi batas maksimum transaksi.',
                     ]);
                 }
                 $subtotal += $lineSubtotal;
 
+                $combinedSnapshot = array_merge($pricing['spec_snapshot'], $resolvedOptions['snapshot']);
+
                 $preparedItems[] = [
                     'produk_id' => $produk->id,
                     'item_type' => $produk->type ?? 'product',
                     'product_name' => $produk->nama_produk,
-                    'unit_price' => $unitPrice,
-                    'quantity' => $qty,
+                    'unit_price' => $pricing['unit_price'],
+                    'quantity' => $pricing['billable_qty'],
                     'subtotal' => $lineSubtotal,
                     'notes' => $row['notes'] ?? null,
-                    'selected_options' => !empty($resolvedOptions['snapshot']) ? $resolvedOptions['snapshot'] : null,
+                    'selected_options' => !empty($combinedSnapshot) ? $combinedSnapshot : null,
                     'design_file_path' => $row['design_file_path'] ?? null,
                     'design_link' => $row['design_link'] ?? null,
                 ];
