@@ -39,10 +39,9 @@ return [
         'cloud_name' => env('EXTERNAL_S3_CLOUDINARY_NAME', 'wetpkzmj'),
     ],
 
-    'callmebot' => [
-        'phone' => env('CALLMEBOT_PHONE'),
-        'apikey' => env('CALLMEBOT_APIKEY'),
-        'endpoint' => env('CALLMEBOT_ENDPOINT', 'https://api.callmebot.com/whatsapp.php'),
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
     ],
 
 ];

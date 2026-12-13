@@ -1023,7 +1023,7 @@ test('admin can resend order invoice email via dropdown action and handles missi
     \Illuminate\Support\Facades\Mail::assertSentCount(2);
 });
 
-test('checkout and proof reupload notify admin emails and callmebot whatsapp safely', function () {
+test('checkout and proof reupload notify admin emails and telegram bot safely', function () {
     Storage::fake('cloudinary');
     Mail::fake();
 
@@ -1044,7 +1044,7 @@ test('checkout and proof reupload notify admin emails and callmebot whatsapp saf
 
     $katPrinting = Kategori::firstOrCreate(['nama_kategori' => 'Digital Printing']);
     $spanduk = Produk::create([
-        'nama_produk' => 'Spanduk Banner',
+        'nama_produk' => 'Spanduk & Banner',
         'kategori_id' => $katPrinting->id,
         'type' => 'service',
         'harga' => 40000,
@@ -1055,10 +1055,10 @@ test('checkout and proof reupload notify admin emails and callmebot whatsapp saf
     $finGroup = $spanduk->optionGroups()->create(['name' => 'Finishing', 'is_required' => true, 'sort_order' => 0]);
     $mataAyam = $finGroup->values()->create(['label' => 'Mata Ayam', 'price_delta' => 5000, 'sort_order' => 0]);
 
-    // 1. Jika CallMeBot belum diisi -> tidak ada HTTP keluar, checkout & email notif tetap sukses
+    // 1. Jika Telegram bot belum diisi -> tidak ada HTTP keluar, checkout & email notif tetap sukses
     config([
-        'services.callmebot.phone' => '',
-        'services.callmebot.apikey' => '',
+        'services.telegram.bot_token' => '',
+        'services.telegram.chat_id' => '',
     ]);
     \Illuminate\Support\Facades\Http::fake();
 
@@ -1100,24 +1100,23 @@ test('checkout and proof reupload notify admin emails and callmebot whatsapp saf
         ->toContain('MENUNGGU VERIFIKASI')
         ->toContain($order->order_number)
         ->toContain('Siti Pembeli')
-        ->toContain('Spanduk Banner')
+        ->toContain('Spanduk &amp; Banner')
         ->toContain('Finishing: Mata Ayam (+Rp 5.000)')
         ->toContain('Lihat Foto Bukti Bayar')
         ->toContain(route('admin.orders.show', $order));
 
-    // 2. Uji CallMeBot aktif + normalisasi 08... -> 628... saat reupload bukti bayar
+    // 2. Uji Telegram Bot aktif (termasuk group chat ID negatif) saat reupload bukti bayar
     $proof = $order->paymentProofs->firstOrFail();
     $this->actingAs($admin1)->post(route('admin.orders.proofs.reject', [$order, $proof]), [
         'rejection_reason' => 'Foto buram',
     ])->assertRedirect();
 
     config([
-        'services.callmebot.phone' => '08112890087',
-        'services.callmebot.apikey' => 'cbkey123',
-        'services.callmebot.endpoint' => 'https://api.callmebot.com/whatsapp.php',
+        'services.telegram.bot_token' => '123456:ABC-DEF',
+        'services.telegram.chat_id' => '-100987654321',
     ]);
     \Illuminate\Support\Facades\Http::fake([
-        'https://api.callmebot.com/whatsapp.php*' => \Illuminate\Support\Facades\Http::response('Message queued', 200),
+        'https://api.telegram.org/bot123456:ABC-DEF/sendMessage' => \Illuminate\Support\Facades\Http::response(['ok' => true], 200),
     ]);
 
     $this->actingAs($customer)->post(route('customer.orders.proof.store', $order), [
@@ -1128,11 +1127,12 @@ test('checkout and proof reupload notify admin emails and callmebot whatsapp saf
     Mail::assertSent(\App\Mail\AdminOrderNotificationMail::class, fn ($m) => $m->event === 'proof_reuploaded' && $m->order->is($order));
 
     \Illuminate\Support\Facades\Http::assertSent(function (\Illuminate\Http\Client\Request $req) use ($order) {
-        return $req->method() === 'GET'
-            && str_starts_with($req->url(), 'https://api.callmebot.com/whatsapp.php')
-            && $req['phone'] === '628112890087'
-            && $req['apikey'] === 'cbkey123'
+        return $req->method() === 'POST'
+            && $req->url() === 'https://api.telegram.org/bot123456:ABC-DEF/sendMessage'
+            && $req['chat_id'] === '-100987654321'
+            && $req['parse_mode'] === 'HTML'
             && str_contains((string) $req['text'], 'BUKTI BAYAR BARU DIUNGGAH')
+            && str_contains((string) $req['text'], 'Spanduk &amp; Banner')
             && str_contains((string) $req['text'], $order->order_number)
             && str_contains((string) $req['text'], route('admin.orders.show', $order));
     });
