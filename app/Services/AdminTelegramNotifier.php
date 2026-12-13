@@ -110,7 +110,12 @@ class AdminTelegramNotifier
             }
 
             try {
-                $response = Http::timeout(4)->post($endpoint, $payload);
+                $client = Http::timeout(4);
+                if (PHP_OS_FAMILY === 'Windows' && file_exists(base_path('cacert.pem'))) {
+                    $client = $client->withOptions(['verify' => base_path('cacert.pem')]);
+                }
+
+                $response = $client->post($endpoint, $payload);
 
                 if (!$response->successful()) {
                     Log::warning('Telegram Bot mengembalikan status gagal saat kirim notifikasi admin', [
