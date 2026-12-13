@@ -491,6 +491,7 @@ test('redesigned order receipt renders invoice and thermal 80mm views with store
         ->assertSee('id="btnModeThermal"', false)
         ->assertSee('brand-logo-img', false)
         ->assertSee('logo_oscar_old.png', false)
+        ->assertSee('logo_oscar_old.ico', false)
         ->assertSee('Jl. Merdeka No. 45 Solo')
         ->assertSee('toko@oscar.test')
         ->assertSee('Oscar Multimedia')

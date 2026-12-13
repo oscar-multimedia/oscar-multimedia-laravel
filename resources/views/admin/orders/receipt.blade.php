@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nota {{ $order->order_number }} - {{ \Illuminate\Support\Str::before($profile?->judul ?? 'Oscar Multimedia', ' - ') }}</title>
+    <link rel="icon" href="{{ !empty($profile?->logo) ? cloudinary_url($profile->logo) : asset('logo_oscar_old.ico') }}">
     <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/bootstrap-icons.min.css') }}">
     <style id="dynamicPagePrintStyle">@page { size: auto; margin: 10mm; }</style>
