@@ -217,3 +217,25 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         ->assertStatus(200)
         ->assertSee('alert-danger', false);
 });
+
+test('admin sidebar renders Oscar logo when profile has logo and falls back to OM when empty', function () {
+    $this->seed(AdminDemoSeeder::class);
+    $admin = User::where('role', 'admin')->firstOrFail();
+
+    \Illuminate\Support\Facades\Cache::forget('site_profile');
+    $this->actingAs($admin)
+        ->get(route('dashboard'))
+        ->assertStatus(200)
+        ->assertSee('sidebar-brand-mark', false)
+        ->assertDontSee('sidebar-brand-logo', false);
+
+    \App\Models\Profile::query()->update(['logo' => 'logo/oscar-sidebar-test.png']);
+    \Illuminate\Support\Facades\Cache::forget('site_profile');
+
+    $this->actingAs($admin)
+        ->get(route('dashboard'))
+        ->assertStatus(200)
+        ->assertSee('sidebar-brand-logo', false)
+        ->assertSee('logo/oscar-sidebar-test.png', false)
+        ->assertDontSee('sidebar-brand-mark', false);
+});

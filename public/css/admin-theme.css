@@ -172,6 +172,18 @@ body.admin-body {
     flex-shrink: 0;
 }
 
+.sidebar-brand-logo {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    border-radius: 7px;
+    background-color: #ffffff;
+    border: 1px solid var(--admin-border);
+    padding: 2px;
+    flex-shrink: 0;
+    display: block;
+}
+
 .sidebar-section-label {
     font-size: 0.72rem;
     font-weight: 600;

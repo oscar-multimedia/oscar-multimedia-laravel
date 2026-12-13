@@ -7,7 +7,13 @@
     {{-- Brand --}}
     <div class="sidebar-brand">
         <a href="{{ route('dashboard') }}" class="d-flex align-items-center gap-2 text-decoration-none min-w-0">
-            <span class="sidebar-brand-mark">OM</span>
+            @if(!empty($profileData?->logo))
+                <img src="{{ cloudinary_url($profileData->logo, 'w_120,h_120,c_limit,f_webp,q_auto:eco') }}"
+                     alt="Oscar Multimedia"
+                     class="sidebar-brand-logo">
+            @else
+                <span class="sidebar-brand-mark">OM</span>
+            @endif
             <span class="sidebar-brand-title fw-semibold text-truncate" style="color: var(--admin-text); font-size: 0.875rem;">
                 Oscar Multimedia
             </span>

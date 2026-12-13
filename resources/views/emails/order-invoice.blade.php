@@ -1,80 +1,248 @@
+@php
+    $rawTitle = trim((string) ($profile?->judul ?? ''));
+    if (str_contains($rawTitle, ' - ')) {
+        [$storeName, $storeSlogan] = array_map('trim', explode(' - ', $rawTitle, 2));
+    } else {
+        $storeName = $rawTitle !== '' ? $rawTitle : 'Oscar Multimedia';
+        $storeSlogan = 'Mau Cetak Apa Saja Bisa';
+    }
+
+    $payStampText = match (true) {
+        $order->status === 'cancelled' => 'DIBATALKAN',
+        $order->payment_status === 'paid' => 'LUNAS',
+        $order->payment_status === 'partial' => 'BELUM LUNAS (DP)',
+        default => 'BELUM BAYAR',
+    };
+
+    [$stampBg, $stampBorder, $stampColor] = match (true) {
+        $order->status === 'cancelled' => ['#FDECEC', '#F2BABA', '#B93232'],
+        $order->payment_status === 'paid' => ['#E8F6EE', '#A8DFBE', '#1B7A46'],
+        default => ['#FDF6E4', '#E9CE8B', '#8C6310'],
+    };
+
+    $kasirLabel = $order->creator?->name ?? ($order->channel === 'website' ? 'Website' : 'Admin');
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nota {{ $order->order_number }}</title>
 </head>
-<body style="margin:0; padding:24px; background-color:#f5f2eb; font-family:Arial, Helvetica, sans-serif; color:#1e1b16; font-size:14px; line-height:1.5;">
-    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px; margin:0 auto; background-color:#ffffff; border:1px solid #e2d9cb; border-radius:10px; overflow:hidden;">
+<body style="margin:0; padding:24px 12px; background-color:#ECE7DE; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color:#1E1B16; font-size:13.5px; line-height:1.5;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
         <tr>
-            <td style="background-color:#e8b535; padding:18px 24px; color:#1e1b16;">
-                <strong style="font-size:18px;">Oscar Multimedia</strong><br>
-                <span style="font-size:12px;">Mau Cetak Apa Saja Bisa</span>
-            </td>
-        </tr>
-        <tr>
-            <td style="padding:24px;">
-                <p style="margin:0 0 12px;">Halo <strong>{{ $order->customer_name }}</strong>,</p>
-                <p style="margin:0 0 16px;">
-                    @if($mailType === 'payment_approved')
-                        Pembayaran Anda untuk pesanan <strong>{{ $order->order_number }}</strong> telah diverifikasi oleh tim kami.
-                    @else
-                        Terima kasih telah memesan di Oscar Multimedia. Berikut ringkasan pesanan Anda dengan nomor <strong>{{ $order->order_number }}</strong>:
-                    @endif
-                </p>
+            <td align="center">
+                <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:640px; width:100%; background-color:#FFFFFF; border:1px solid #E2D9CB; border-radius:12px; overflow:hidden;">
+                    {{-- Aksen Emas Atas --}}
+                    <tr>
+                        <td colspan="2" style="height:6px; background-color:#D9A426; font-size:0; line-height:0;">&nbsp;</td>
+                    </tr>
 
-                <table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse; border:1px solid #ece7dd; margin-bottom:16px; font-size:13px;">
-                    <thead>
-                        <tr style="background-color:#faf7f2; text-align:left;">
-                            <th style="border-bottom:1px solid #e2d9cb;">Item</th>
-                            <th style="border-bottom:1px solid #e2d9cb; text-align:center;">Qty</th>
-                            <th style="border-bottom:1px solid #e2d9cb; text-align:right;">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($order->items as $item)
-                            <tr>
-                                <td style="border-bottom:1px solid #f1ede4;">
-                                    <strong>{{ $item->product_name }}</strong>
-                                    @if(!empty($item->selected_options))
-                                        <br><span style="color:#8c6310; font-size:12px;">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</span>
-                                    @endif
-                                    @if($item->notes)
-                                        <br><span style="color:#6e665b; font-size:12px;">{{ $item->notes }}</span>
-                                    @endif
-                                </td>
-                                <td style="border-bottom:1px solid #f1ede4; text-align:center;">{{ $item->quantity }}</td>
-                                <td style="border-bottom:1px solid #f1ede4; text-align:right;">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
+                    {{-- Header Nota 2 Kolom --}}
+                    <tr>
+                        <td style="padding:22px 24px 16px; border-bottom:1px solid #EFE9DF; vertical-align:top;">
+                            <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                                <tr>
+                                    <td style="width:62%; vertical-align:top; padding-right:12px;">
+                                        <table cellpadding="0" cellspacing="0" role="presentation">
+                                            <tr>
+                                                <td style="vertical-align:top; padding-right:12px;">
+                                                    @if(!empty($profile?->logo))
+                                                        <img src="{{ cloudinary_url($profile->logo, 'w_140,h_140,c_limit,f_png,q_auto:eco') }}"
+                                                             alt="{{ $storeName }}"
+                                                             width="48"
+                                                             height="48"
+                                                             style="display:block; width:48px; height:48px; object-fit:contain; border-radius:10px; border:1px solid #E2D9CB; background-color:#FCFBF8; padding:3px;">
+                                                    @else
+                                                        <div style="width:48px; height:48px; line-height:48px; text-align:center; border-radius:10px; background-color:#1E1B16; color:#D9A426; border:1px solid #E9CE8B; font-weight:800; font-size:16px;">OM</div>
+                                                    @endif
+                                                </td>
+                                                <td style="vertical-align:top;">
+                                                    <div style="font-size:18px; font-weight:800; color:#1E1B16; line-height:1.25;">{{ $storeName }}</div>
+                                                    <div style="font-size:12px; color:#6E665B; margin-top:2px;">{{ $storeSlogan }}</div>
+                                                    @if(!empty($kontak) && ($kontak->alamat || $kontak->email))
+                                                        <div style="font-size:11.5px; color:#6E665B; margin-top:4px;">
+                                                            {{ $kontak->alamat }}{{ $kontak->alamat && $kontak->email ? ' | ' : '' }}{{ $kontak->email }}
+                                                        </div>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                    <td style="width:38%; vertical-align:top; text-align:right;">
+                                        <div style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:#6E665B;">Nota Transaksi</div>
+                                        <div style="font-family:Consolas, 'Courier New', monospace; font-size:14.5px; font-weight:700; color:#1E1B16; margin-top:2px;">{{ $order->order_number }}</div>
+                                        <div style="font-size:11.5px; color:#6E665B; margin-top:2px; margin-bottom:8px;">
+                                            {{ $order->created_at?->format('d M Y, H:i') }} WIB
+                                        </div>
+                                        <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:0.3px; background-color:{{ $stampBg }}; border:1px solid {{ $stampBorder }}; color:{{ $stampColor }};">
+                                            {{ $payStampText }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    {{-- Banner Sapaan Kontekstual --}}
+                    <tr>
+                        <td style="padding:12px 24px; background-color:#FAF7F2; border-bottom:1px solid #EFE9DF; font-size:13px; color:#1E1B16;">
+                            Halo <strong>{{ $order->customer_name }}</strong>,
+                            @if($mailType === 'payment_approved')
+                                pembayaran Anda untuk pesanan <strong>{{ $order->order_number }}</strong> telah diverifikasi dan disetujui tim kami.
+                            @else
+                                terima kasih telah memesan di <strong>{{ $storeName }}</strong>. Berikut nota ringkasan pesanan Anda.
+                            @endif
+                        </td>
+                    </tr>
+
+                    {{-- Grid Informasi 2 Kolom --}}
+                    <tr>
+                        <td style="padding:14px 24px; background-color:#FCFBF8; border-bottom:1px solid #EFE9DF;">
+                            <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                                <tr>
+                                    <td style="width:52%; vertical-align:top; padding-right:12px; font-size:12.5px;">
+                                        <div style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6E665B; margin-bottom:4px;">Kepada Pelanggan</div>
+                                        <div style="font-weight:700; color:#1E1B16;">{{ $order->customer_name }}</div>
+                                        <div style="color:#6E665B;">No. WA / HP {{ $order->customer_phone ?: '-' }}</div>
+                                        @if($order->isDelivery() && $order->shipping_address)
+                                            <div style="color:#6E665B; margin-top:2px;">Alamat {{ $order->shipping_address }}</div>
+                                        @endif
+                                    </td>
+                                    <td style="width:48%; vertical-align:top; text-align:right; font-size:12.5px;">
+                                        <div style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6E665B; margin-bottom:4px;">Detail Transaksi</div>
+                                        <div style="color:#1E1B16;">Layanan <strong>{{ $order->isPickup() ? 'Di Toko' : 'Diantar' }}</strong></div>
+                                        <div style="color:#6E665B;">Sumber {{ $order->channelLabel() }}</div>
+                                        <div style="color:#6E665B;">Kasir {{ $kasirLabel }}</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    {{-- Tabel Rincian Item 4 Kolom --}}
+                    <tr>
+                        <td style="padding:18px 24px 8px;">
+                            <table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse; font-size:12.5px;">
+                                <thead>
+                                    <tr style="background-color:#FAF7F2;">
+                                        <th align="left" style="width:46%; border-top:1px solid #E2D9CB; border-bottom:1px solid #E2D9CB; font-size:11px; text-transform:uppercase; color:#6E665B;">Item &amp; Keterangan</th>
+                                        <th align="right" style="border-top:1px solid #E2D9CB; border-bottom:1px solid #E2D9CB; font-size:11px; text-transform:uppercase; color:#6E665B; white-space:nowrap;">Harga</th>
+                                        <th align="center" style="border-top:1px solid #E2D9CB; border-bottom:1px solid #E2D9CB; font-size:11px; text-transform:uppercase; color:#6E665B; white-space:nowrap;">Qty</th>
+                                        <th align="right" style="border-top:1px solid #E2D9CB; border-bottom:1px solid #E2D9CB; font-size:11px; text-transform:uppercase; color:#6E665B; white-space:nowrap;">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($order->items as $item)
+                                        <tr>
+                                            <td style="border-bottom:1px solid #EFE9DF; vertical-align:top;">
+                                                <div style="font-weight:600; color:#1E1B16;">{{ $item->product_name }}</div>
+                                                @if(!empty($item->selected_options))
+                                                    <div style="font-size:11.5px; color:#8C6310; margin-top:2px;">{{ \App\Models\OrderItem::formatOptionsList($item->selected_options) }}</div>
+                                                @endif
+                                                @if($item->notes)
+                                                    <div style="font-size:11.5px; color:#6E665B; margin-top:2px;">{{ $item->notes }}</div>
+                                                @endif
+                                            </td>
+                                            <td align="right" style="border-bottom:1px solid #EFE9DF; vertical-align:top; white-space:nowrap;">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
+                                            <td align="center" style="border-bottom:1px solid #EFE9DF; vertical-align:top; white-space:nowrap;">{{ $item->quantity }}</td>
+                                            <td align="right" style="border-bottom:1px solid #EFE9DF; vertical-align:top; font-weight:600; white-space:nowrap;">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+
+                    {{-- Bagian Bawah 2 Kolom: Catatan & Riwayat Pembayaran + Ringkasan Total --}}
+                    <tr>
+                        <td style="padding:12px 24px 20px;">
+                            <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                                <tr>
+                                    <td style="width:52%; vertical-align:top; padding-right:16px; font-size:12px; color:#6E665B;">
+                                        @if($order->notes)
+                                            <div style="background-color:#FAF7F2; border:1px solid #E2D9CB; border-radius:8px; padding:9px 11px; margin-bottom:10px;">
+                                                <div style="font-weight:700; color:#1E1B16; margin-bottom:2px;">Catatan Pesanan</div>
+                                                <div>{{ $order->notes }}</div>
+                                            </div>
+                                        @endif
+
+                                        <div>
+                                            <div style="font-weight:700; color:#1E1B16; margin-bottom:4px;">Riwayat Pembayaran</div>
+                                            @forelse($order->payments as $payment)
+                                                @php
+                                                    $payTypeLabel = match ($payment->type) {
+                                                        'full' => 'Lunas',
+                                                        'down_payment' => 'DP',
+                                                        'settlement' => 'Pelunasan',
+                                                        default => $payment->type,
+                                                    };
+                                                @endphp
+                                                <div style="margin-bottom:3px;">
+                                                    &bull; {{ $payment->paid_at?->format('d/m H:i') }} ({{ strtoupper($payment->method) }})
+                                                    <strong style="color:#1E1B16;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</strong> ({{ $payTypeLabel }})
+                                                </div>
+                                            @empty
+                                                <div>Belum ada pembayaran yang tercatat.</div>
+                                            @endforelse
+                                        </div>
+                                    </td>
+                                    <td style="width:48%; vertical-align:top;">
+                                        <table width="100%" cellpadding="4" cellspacing="0" role="presentation" style="font-size:12.5px; background-color:#FCFBF8; border:1px solid #EFE9DF; border-radius:8px; padding:8px 12px;">
+                                            <tr>
+                                                <td style="color:#6E665B;">Subtotal</td>
+                                                <td align="right" style="white-space:nowrap;">Rp {{ number_format($order->subtotal, 0, ',', '.') }}</td>
+                                            </tr>
+                                            @if($order->discount > 0)
+                                                <tr>
+                                                    <td style="color:#1B7A46;">Diskon</td>
+                                                    <td align="right" style="color:#1B7A46; white-space:nowrap;">- Rp {{ number_format($order->discount, 0, ',', '.') }}</td>
+                                                </tr>
+                                            @endif
+                                            @if($order->shipping_cost > 0)
+                                                <tr>
+                                                    <td style="color:#6E665B;">Ongkos Kirim</td>
+                                                    <td align="right" style="white-space:nowrap;">Rp {{ number_format($order->shipping_cost, 0, ',', '.') }}</td>
+                                                </tr>
+                                            @endif
+                                            <tr>
+                                                <td style="border-top:1px solid #E2D9CB; padding-top:8px; font-weight:700; color:#1E1B16;">Total Tagihan</td>
+                                                <td align="right" style="border-top:1px solid #E2D9CB; padding-top:8px; font-weight:800; color:#1E1B16; white-space:nowrap;">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color:#6E665B;">Sudah Dibayar</td>
+                                                <td align="right" style="white-space:nowrap;">Rp {{ number_format($order->paid_amount, 0, ',', '.') }}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="font-weight:700; color:#8C6310;">Sisa Tagihan</td>
+                                                <td align="right" style="font-weight:700; color:#8C6310; white-space:nowrap;">Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}</td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    {{-- CTA & Footer Nota --}}
+                    <tr>
+                        <td style="padding:18px 24px; background-color:#FAF7F2; border-top:1px solid #EFE9DF; text-align:center;">
+                            <div style="margin-bottom:14px;">
+                                <a href="{{ route('customer.orders.show', $order) }}"
+                                   style="display:inline-block; background-color:#D9A426; border:1px solid #C4921E; color:#1E1B16; text-decoration:none; font-weight:700; font-size:13px; padding:10px 22px; border-radius:8px;">
+                                    Lihat Status &amp; Detail Pesanan
+                                </a>
+                            </div>
+                            <div style="font-size:11.5px; color:#6E665B; margin-bottom:4px;">
+                                Terima kasih atas kepercayaan Anda. Nota ini merupakan bukti transaksi resmi <strong>{{ $storeName }}</strong>.
+                            </div>
+                            <div style="font-size:11.5px; color:#6E665B;">
+                                Jika ada pertanyaan, Anda dapat membalas email ini atau menghubungi admin melalui WhatsApp pada halaman detail pesanan.
+                            </div>
+                        </td>
+                    </tr>
                 </table>
-
-                <table width="100%" cellpadding="4" cellspacing="0" style="font-size:13px; margin-bottom:20px;">
-                    <tr>
-                        <td style="color:#6e665b;">Total Tagihan</td>
-                        <td style="text-align:right;"><strong>Rp {{ number_format($order->total, 0, ',', '.') }}</strong></td>
-                    </tr>
-                    <tr>
-                        <td style="color:#6e665b;">Sudah Dibayar</td>
-                        <td style="text-align:right;">Rp {{ number_format($order->paid_amount, 0, ',', '.') }}</td>
-                    </tr>
-                    <tr>
-                        <td style="color:#8c6310;"><strong>Sisa Tagihan</strong></td>
-                        <td style="text-align:right; color:#8c6310;"><strong>Rp {{ number_format($order->remaining_amount, 0, ',', '.') }}</strong></td>
-                    </tr>
-                </table>
-
-                <p style="margin:0 0 20px; text-align:center;">
-                    <a href="{{ route('customer.orders.show', $order) }}"
-                       style="display:inline-block; background-color:#e8b535; color:#1e1b16; text-decoration:none; font-weight:bold; padding:10px 20px; border-radius:6px;">
-                        Lihat Status &amp; Detail Pesanan
-                    </a>
-                </p>
-
-                <p style="margin:0; font-size:12px; color:#6e665b;">
-                    Jika ada pertanyaan, Anda dapat membalas email ini atau menghubungi admin melalui WhatsApp pada halaman detail pesanan.
-                </p>
             </td>
         </tr>
     </table>

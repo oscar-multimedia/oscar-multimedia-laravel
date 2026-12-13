@@ -848,3 +848,87 @@ test('multi-variant physical product enforces aggregate stock guard across selec
     expect(Order::latest('id')->firstOrFail()->total)->toBe(90000)
         ->and(session('customer_cart', []))->toHaveCount(1);
 });
+
+test('invoice email renders official receipt layout with store profile, stamps, options, and payment history', function () {
+    $customer = User::factory()->customer()->create(['name' => 'Rani Invoice', 'phone' => '081234567890']);
+
+    \App\Models\Profile::updateOrCreate(['id' => 1], [
+        'judul' => 'Oscar Multimedia - Mau Cetak Apa Saja Bisa',
+        'konten' => 'Profil toko',
+        'logo' => 'logo/oscar-invoice-test.png',
+    ]);
+    \App\Models\Kontak::updateOrCreate(['id' => 1], [
+        'alamat' => 'Jl. Majapahit No. 123',
+        'email' => 'toko@oscarmultimedia.id',
+        'telepon' => '081234567890',
+    ]);
+
+    $order = Order::create([
+        'order_number' => 'ORD-EMAIL-001',
+        'customer_id' => $customer->id,
+        'channel' => 'website',
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'customer_email' => $customer->email,
+        'delivery_method' => 'delivery',
+        'shipping_address' => 'Jl. Pandanaran No. 45',
+        'status' => 'new',
+        'payment_status' => 'unpaid',
+        'subtotal' => 60000,
+        'discount' => 5000,
+        'shipping_cost' => 10000,
+        'total' => 65000,
+        'paid_amount' => 0,
+        'notes' => 'Mohon dipacking rapi',
+    ]);
+
+    $order->items()->create([
+        'item_type' => 'service',
+        'product_name' => 'Cetak Stiker Vinyl',
+        'unit_price' => 30000,
+        'quantity' => 2,
+        'subtotal' => 60000,
+        'selected_options' => [
+            ['group' => 'Laminasi', 'label' => 'Doff', 'price_delta' => 5000],
+        ],
+        'notes' => 'Potong bulat',
+    ]);
+
+    $createdHtml = (new \App\Mail\OrderInvoiceMail($order, 'created'))->render();
+
+    expect($createdHtml)
+        ->toContain('Nota Transaksi')
+        ->toContain('ORD-EMAIL-001')
+        ->toContain('logo/oscar-invoice-test.png')
+        ->toContain('Jl. Majapahit No. 123')
+        ->toContain('BELUM BAYAR')
+        ->toContain('Item &amp; Keterangan')
+        ->toContain('Harga')
+        ->toContain('Qty')
+        ->toContain('Subtotal')
+        ->toContain('Laminasi: Doff (+Rp 5.000)')
+        ->toContain('Mohon dipacking rapi')
+        ->toContain('Belum ada pembayaran yang tercatat.')
+        ->toContain('Diskon')
+        ->toContain('Ongkos Kirim')
+        ->toContain('Lihat Status &amp; Detail Pesanan');
+
+    $order->payments()->create([
+        'type' => 'full',
+        'method' => 'qris',
+        'amount' => 65000,
+        'paid_at' => now(),
+    ]);
+    $order->update([
+        'payment_status' => 'paid',
+        'paid_amount' => 65000,
+    ]);
+
+    $approvedHtml = (new \App\Mail\OrderInvoiceMail($order->fresh(), 'payment_approved'))->render();
+
+    expect($approvedHtml)
+        ->toContain('LUNAS')
+        ->toContain('(QRIS)')
+        ->toContain('(Lunas)')
+        ->toContain('telah diverifikasi dan disetujui tim kami');
+});

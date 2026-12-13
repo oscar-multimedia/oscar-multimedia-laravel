@@ -126,4 +126,11 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
 });
 
+if (app()->environment('local')) {
+    Route::middleware(['auth', 'admin'])->get('/dev/preview-invoice/{order}/{type?}', function (\App\Models\Order $order, ?string $type = 'created') {
+        $resolvedType = in_array($type, ['created', 'payment_approved'], true) ? $type : 'created';
+        return new \App\Mail\OrderInvoiceMail($order, $resolvedType);
+    })->name('dev.preview-invoice');
+}
+
 require __DIR__.'/auth.php';

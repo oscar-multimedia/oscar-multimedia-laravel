@@ -2,7 +2,9 @@
 
 namespace App\Mail;
 
+use App\Models\Kontak;
 use App\Models\Order;
+use App\Models\Profile;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -19,7 +21,7 @@ class OrderInvoiceMail extends Mailable
         public Order $order,
         public string $mailType = 'created',
     ) {
-        $this->order->loadMissing('items');
+        $this->order->loadMissing(['items', 'payments', 'creator']);
     }
 
     public function envelope(): Envelope
@@ -33,8 +35,20 @@ class OrderInvoiceMail extends Mailable
 
     public function content(): Content
     {
+        try {
+            $profile = Profile::first();
+            $kontak = Kontak::first();
+        } catch (\Throwable) {
+            $profile = null;
+            $kontak = null;
+        }
+
         return new Content(
             view: 'emails.order-invoice',
+            with: [
+                'profile' => $profile,
+                'kontak' => $kontak,
+            ],
         );
     }
 
