@@ -48,15 +48,14 @@
                                         <table cellpadding="0" cellspacing="0" role="presentation">
                                             <tr>
                                                 <td style="vertical-align:top; padding-right:12px;">
-                                                    @if(!empty($profile?->logo))
-                                                        <img src="{{ cloudinary_url($profile->logo, 'w_140,h_140,c_limit,f_png,q_auto:eco') }}"
-                                                             alt="{{ $storeName }}"
-                                                             width="48"
-                                                             height="48"
-                                                             style="display:block; width:48px; height:48px; object-fit:contain; border-radius:10px; border:1px solid #E2D9CB; background-color:#FCFBF8; padding:3px;">
-                                                    @else
-                                                        <div style="width:48px; height:48px; line-height:48px; text-align:center; border-radius:10px; background-color:#1E1B16; color:#D9A426; border:1px solid #E9CE8B; font-weight:800; font-size:16px;">OM</div>
-                                                    @endif
+                                                    @php
+                                                        $emailLogoUrl = !empty($profile?->logo)
+                                                            ? cloudinary_url($profile->logo, 'w_240,h_100,c_limit,f_png,q_auto:eco')
+                                                            : asset('logo_oscar_old.png');
+                                                    @endphp
+                                                    <img src="{{ $emailLogoUrl }}"
+                                                         alt="{{ $storeName }}"
+                                                         style="display:block; height:42px; width:auto; max-width:130px; object-fit:contain;">
                                                 </td>
                                                 <td style="vertical-align:top;">
                                                     <div style="font-size:18px; font-weight:800; color:#1E1B16; line-height:1.25;">{{ $storeName }}</div>

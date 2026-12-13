@@ -70,6 +70,11 @@ body.admin-body {
         padding: 1rem 0.5rem;
     }
 
+    .admin-sidebar.collapsed .sidebar-brand-logo {
+        width: 32px;
+        height: 32px;
+    }
+
     .admin-sidebar.collapsed .admin-nav-link {
         justify-content: center;
         padding: 0.55rem 0.4rem;
@@ -149,11 +154,11 @@ body.admin-body {
 }
 
 .sidebar-brand {
-    padding: 1rem 1rem;
+    padding: 0.9rem 1rem;
     border-bottom: 1px solid var(--admin-border);
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 0.5rem;
 }
 
@@ -175,11 +180,11 @@ body.admin-body {
 .sidebar-brand-logo {
     width: 34px;
     height: 34px;
-    object-fit: contain;
-    border-radius: 7px;
+    border-radius: 50%;
     background-color: #ffffff;
     border: 1px solid var(--admin-border);
-    padding: 2px;
+    padding: 3px;
+    object-fit: contain;
     flex-shrink: 0;
     display: block;
 }

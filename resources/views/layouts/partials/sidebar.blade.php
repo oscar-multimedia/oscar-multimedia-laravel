@@ -5,18 +5,24 @@
     </button>
 
     {{-- Brand --}}
+    @php
+        $sidebarLogoUrl = !empty($profileData?->logo)
+            ? cloudinary_url($profileData->logo, 'w_160,h_160,c_limit,f_webp,q_auto:eco')
+            : asset('logo_oscar_old.png');
+    @endphp
     <div class="sidebar-brand">
-        <a href="{{ route('dashboard') }}" class="d-flex align-items-center gap-2 text-decoration-none min-w-0">
-            @if(!empty($profileData?->logo))
-                <img src="{{ cloudinary_url($profileData->logo, 'w_120,h_120,c_limit,f_webp,q_auto:eco') }}"
-                     alt="Oscar Multimedia"
-                     class="sidebar-brand-logo">
-            @else
-                <span class="sidebar-brand-mark">OM</span>
-            @endif
-            <span class="sidebar-brand-title fw-semibold text-truncate" style="color: var(--admin-text); font-size: 0.875rem;">
-                Oscar Multimedia
-            </span>
+        <a href="{{ route('dashboard') }}" class="d-flex align-items-center gap-2 text-decoration-none min-w-0" title="Oscar Multimedia">
+            <img src="{{ $sidebarLogoUrl }}"
+                 alt="Oscar Multimedia"
+                 class="sidebar-brand-logo">
+            <div class="sidebar-brand-title min-w-0">
+                <div class="fw-bold text-truncate" style="color: var(--admin-text); font-size: 0.875rem; line-height: 1.2;">
+                    Oscar Multimedia
+                </div>
+                <div class="text-truncate" style="color: var(--admin-muted); font-size: 0.7rem; line-height: 1.2; margin-top: 1px;">
+                    Admin Panel
+                </div>
+            </div>
         </a>
     </div>
 
