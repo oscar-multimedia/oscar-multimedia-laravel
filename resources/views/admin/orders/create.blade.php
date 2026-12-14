@@ -68,13 +68,12 @@
                                 <div class="col-12 col-sm-6 col-md-4 d-none" id="shippingZonePresetBox">
                                     <label for="shippingZonePresetSelect" class="form-label small fw-medium mb-1">Area / Tarif Ongkir</label>
                                     <select id="shippingZonePresetSelect" class="admin-input form-select w-100">
-                                        <option value="flat">Tarif Flat (Rp {{ number_format($shippingFlatRate ?? 0, 0, ',', '.') }})</option>
                                         @foreach($shippingZones as $zIdx => $zone)
                                             <option value="{{ $zIdx }}" data-cost="{{ (int) $zone['cost'] }}" data-name="{{ $zone['name'] }}">
                                                 {{ $zone['name'] }} (Rp {{ number_format($zone['cost'], 0, ',', '.') }})
                                             </option>
                                         @endforeach
-                                        <option value="manual" @selected(old('shipping_cost') !== null)>Tarif Khusus (Input Manual)</option>
+                                        <option value="manual" @selected(old('shipping_cost') !== null && old('delivery_method') === 'delivery')>Tarif Khusus (Input Manual)</option>
                                     </select>
                                     @if(($freeShippingMin ?? 0) > 0)
                                         <div class="form-text mt-1" style="font-size: 0.72rem; color: var(--admin-muted);">
@@ -86,9 +85,9 @@
                             <div class="col-12 col-sm-6 col-md-4 d-none" id="shippingCostBox">
                                 <label class="form-label small fw-medium mb-1">Ongkos Kirim (Rp)</label>
                                 <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100 @error('shipping_cost') is-invalid @enderror" min="0" max="1000000000" value="{{ old('shipping_cost', 0) }}">
-                                @if(empty($shippingZones) && (($shippingFlatRate ?? 0) > 0 || ($freeShippingMin ?? 0) > 0))
+                                @if(empty($shippingZones) && ($freeShippingMin ?? 0) > 0)
                                     <div class="form-text mt-1" id="shippingPresetHint" style="font-size: 0.72rem; color: var(--admin-muted);">
-                                        Flat Rp {{ number_format($shippingFlatRate ?? 0, 0, ',', '.') }}@if(($freeShippingMin ?? 0) > 0), gratis min. Rp {{ number_format($freeShippingMin, 0, ',', '.') }}@endif
+                                        Gratis ongkir min. Rp {{ number_format($freeShippingMin, 0, ',', '.') }}
                                     </div>
                                 @endif
                                 @error('shipping_cost')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -292,9 +291,8 @@
     (function () {
         const catalog = @json($catalogItems);
         const oldItems = @json(old('items', []));
-        const shippingFlatRate = {{ (int) ($shippingFlatRate ?? 0) }};
         const freeShippingMin = {{ (int) ($freeShippingMin ?? 0) }};
-        let shippingTouchedManually = {{ old('shipping_cost') !== null ? 'true' : 'false' }};
+        let shippingTouchedManually = {{ (old('shipping_cost') !== null && old('delivery_method') === 'delivery') ? 'true' : 'false' }};
         const PAGE_SIZE = 5;
 
         let rowIdx = 0;
@@ -700,12 +698,12 @@
                 shippingCostInput.value = 0;
                 return;
             }
-            if (shippingZonePresetSelect && shippingZonePresetSelect.value !== '' && shippingZonePresetSelect.value !== 'flat') {
+            if (shippingZonePresetSelect && shippingZonePresetSelect.value !== '') {
                 const opt = shippingZonePresetSelect.options[shippingZonePresetSelect.selectedIndex];
                 shippingCostInput.value = Math.max(0, parseInt(opt?.dataset?.cost || 0, 10));
                 return;
             }
-            shippingCostInput.value = shippingFlatRate;
+            shippingCostInput.value = 0;
         }
 
         function syncShippingBoxVisibility(isDelivery) {

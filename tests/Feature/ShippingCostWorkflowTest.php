@@ -36,33 +36,34 @@ test('admin can manage shipping settings without overwriting kontak bank or qris
         ->assertStatus(403);
 
     $this->actingAs($customer)
-        ->post(route('admin.shipping.save'), ['shipping_flat_rate' => 15000])
+        ->post(route('admin.shipping.save'), ['free_shipping_min_subtotal' => 150000])
         ->assertStatus(403);
 
     $this->actingAs($admin)
         ->get(route('admin.shipping.index'))
         ->assertStatus(200)
-        ->assertSee('Pengaturan Ongkos Kirim');
+        ->assertSee('Pengaturan Ongkos Kirim')
+        ->assertSee('Daftar Area & Tarif Pengiriman')
+        ->assertDontSee('shipping_flat_rate', false);
 
     // Validasi nilai negatif dan overflow ditolak dengan pesan Bahasa Indonesia
     $this->actingAs($admin)
         ->post(route('admin.shipping.save'), [
-            'shipping_flat_rate' => -5000,
             'free_shipping_min_subtotal' => 2000000000,
             'shipping_zones' => [
                 ['name' => '', 'cost' => 10000],
+                ['name' => 'Semarang Barat', 'cost' => -5000],
             ],
         ])
         ->assertSessionHasErrors([
-            'shipping_flat_rate',
             'free_shipping_min_subtotal',
             'shipping_zones.0.name',
+            'shipping_zones.1.cost',
         ]);
 
-    // Simpan pengaturan flat, gratis ongkir, dan zona tanpa menimpa data rekening / QRIS
+    // Simpan pengaturan area dan gratis ongkir tanpa menimpa data rekening / QRIS
     $this->actingAs($admin)
         ->post(route('admin.shipping.save'), [
-            'shipping_flat_rate' => 15000,
             'free_shipping_min_subtotal' => 250000,
             'shipping_zones' => [
                 ['name' => 'Dalam Kota Semarang', 'cost' => 12000],
@@ -73,7 +74,7 @@ test('admin can manage shipping settings without overwriting kontak bank or qris
         ->assertSessionHas('success');
 
     $kontak = Kontak::firstOrFail();
-    expect($kontak->shipping_flat_rate)->toBe(15000)
+    expect($kontak->shipping_flat_rate)->toBe(0)
         ->and($kontak->free_shipping_min_subtotal)->toBe(250000)
         ->and($kontak->shippingZonesList())->toBe([
             ['name' => 'Dalam Kota Semarang', 'cost' => 12000],
@@ -83,18 +84,18 @@ test('admin can manage shipping settings without overwriting kontak bank or qris
         ->and($kontak->bank_account_number)->toBe('1234567890')
         ->and($kontak->qris_image_path)->toBe('qris/existing.png');
 
-    // Admin POS Input Pesanan memuat preset ongkir flat, min gratis ongkir, dan daftar zona
+    // Admin POS Input Pesanan hanya memuat daftar area + Tarif Khusus (Input Manual), tanpa Tarif Flat
     $this->actingAs($admin)
         ->get(route('admin.orders.create'))
         ->assertStatus(200)
         ->assertSee('shippingZonePresetSelect', false)
         ->assertSee('Dalam Kota Semarang (Rp 12.000)')
         ->assertSee('Ungaran dan Sekitarnya (Rp 25.000)')
-        ->assertSee('Tarif Flat (Rp 15.000)')
-        ->assertSee('Tarif Khusus (Input Manual)');
+        ->assertSee('Tarif Khusus (Input Manual)')
+        ->assertDontSee('Tarif Flat');
 });
 
-test('checkout applies pickup zero, flat shipping, free threshold, and rejects client shipping tampering', function () {
+test('checkout applies pickup zero, zero shipping when no zones configured, and rejects client shipping tampering', function () {
     Storage::fake('cloudinary');
     Mail::fake();
 
@@ -114,7 +115,7 @@ test('checkout applies pickup zero, flat shipping, free threshold, and rejects c
     Kontak::updateOrCreate(['id' => 1], [
         'alamat' => 'Jl. Majapahit No. 10',
         'email' => 'toko@oscar.test',
-        'shipping_flat_rate' => 15000,
+        'shipping_flat_rate' => 0,
         'free_shipping_min_subtotal' => 250000,
         'shipping_zones' => null,
     ]);
@@ -127,7 +128,7 @@ test('checkout applies pickup zero, flat shipping, free threshold, and rejects c
 
     $this->actingAs($customer)->get(route('customer.checkout'))
         ->assertStatus(200)
-        ->assertSee('Ongkir Rp 15.000')
+        ->assertSee('Gratis kirim ke alamat Anda')
         ->assertSee('Ongkos Kirim');
 
     $this->actingAs($customer)->post(route('customer.checkout.store'), [
@@ -145,7 +146,7 @@ test('checkout applies pickup zero, flat shipping, free threshold, and rejects c
         ->and($pickupOrder->total)->toBe(100000)
         ->and($pickupOrder->paymentProofs->firstOrFail()->claimed_amount)->toBe(100000);
 
-    // 2. Delivery di bawah threshold gratis ongkir -> flat Rp 15.000 otoritatif (abaikan tampering)
+    // 2. Delivery saat daftar area kosong -> shipping_cost = 0 otoritatif (abaikan tampering)
     $this->actingAs($customer)->post(route('customer.cart.add'), [
         'produk_id' => $item->id,
         'quantity' => 2,
@@ -158,43 +159,18 @@ test('checkout applies pickup zero, flat shipping, free threshold, and rejects c
         'shipping_address' => 'Jl. Pandanaran No. 50',
         'payment_method' => 'qris',
         'proof_image' => shippingFakePng('bukti-2.png'),
-        'shipping_cost' => 0,
-        'total' => 200000,
+        'shipping_cost' => 25000,
+        'total' => 225000,
     ])->assertRedirect();
 
-    $flatOrder = Order::with('paymentProofs')->latest('id')->firstOrFail();
-    expect($flatOrder->shipping_cost)->toBe(15000)
-        ->and($flatOrder->subtotal)->toBe(200000)
-        ->and($flatOrder->total)->toBe(215000)
-        ->and($flatOrder->paymentProofs->firstOrFail()->claimed_amount)->toBe(215000);
-
-    // 3. Delivery memenuhi minimal gratis ongkir (300.000 >= 250.000) -> shipping_cost = 0
-    $this->actingAs($customer)->post(route('customer.cart.add'), [
-        'produk_id' => $item->id,
-        'quantity' => 3,
-    ])->assertRedirect();
-
-    $this->actingAs($customer)->get(route('customer.checkout'))
-        ->assertStatus(200)
-        ->assertSee('Gratis Ongkir');
-
-    $this->actingAs($customer)->post(route('customer.checkout.store'), [
-        'customer_name' => $customer->name,
-        'customer_phone' => $customer->phone,
-        'delivery_method' => 'delivery',
-        'shipping_address' => 'Jl. Pandanaran No. 50',
-        'payment_method' => 'transfer',
-        'proof_image' => shippingFakePng('bukti-3.png'),
-    ])->assertRedirect();
-
-    $freeOrder = Order::with('paymentProofs')->latest('id')->firstOrFail();
-    expect($freeOrder->shipping_cost)->toBe(0)
-        ->and($freeOrder->subtotal)->toBe(300000)
-        ->and($freeOrder->total)->toBe(300000)
-        ->and($freeOrder->paymentProofs->firstOrFail()->claimed_amount)->toBe(300000);
+    $zeroZoneOrder = Order::with('paymentProofs')->latest('id')->firstOrFail();
+    expect($zeroZoneOrder->shipping_cost)->toBe(0)
+        ->and($zeroZoneOrder->subtotal)->toBe(200000)
+        ->and($zeroZoneOrder->total)->toBe(200000)
+        ->and($zeroZoneOrder->paymentProofs->firstOrFail()->claimed_amount)->toBe(200000);
 });
 
-test('checkout requires valid shipping zone when zones configured and applies selected zone rate', function () {
+test('checkout requires valid shipping zone when zones configured, applies selected zone rate, and honors free threshold', function () {
     Storage::fake('cloudinary');
     Mail::fake();
 
@@ -213,8 +189,8 @@ test('checkout requires valid shipping zone when zones configured and applies se
     Kontak::updateOrCreate(['id' => 1], [
         'alamat' => 'Jl. Majapahit No. 10',
         'email' => 'toko@oscar.test',
-        'shipping_flat_rate' => 10000,
-        'free_shipping_min_subtotal' => null,
+        'shipping_flat_rate' => 0,
+        'free_shipping_min_subtotal' => 200000,
         'shipping_zones' => [
             ['name' => 'Semarang Tengah', 'cost' => 12000],
             ['name' => 'Ungaran Barat', 'cost' => 28000],
@@ -228,6 +204,7 @@ test('checkout requires valid shipping zone when zones configured and applies se
 
     $this->actingAs($customer)->get(route('customer.checkout'))
         ->assertStatus(200)
+        ->assertSee('Mulai Rp 12.000')
         ->assertSee('Area / Kurir Pengiriman')
         ->assertSee('Semarang Tengah (Rp 12.000)')
         ->assertSee('Ungaran Barat (Rp 28.000)');
@@ -252,7 +229,7 @@ test('checkout requires valid shipping zone when zones configured and applies se
         'proof_image' => shippingFakePng('bukti-z2.png'),
     ])->assertSessionHasErrors('shipping_zone');
 
-    // Pilih zona index 1 (Ungaran Barat Rp 28.000) -> sukses
+    // Pilih zona index 1 (Ungaran Barat Rp 28.000) di bawah min gratis -> sukses dengan ongkir 28.000
     $this->actingAs($customer)->post(route('customer.checkout.store'), [
         'customer_name' => $customer->name,
         'customer_phone' => $customer->phone,
@@ -269,4 +246,31 @@ test('checkout requires valid shipping zone when zones configured and applies se
         ->and($order->total)->toBe(78000)
         ->and($order->shipping_address)->toBe('[Area Ungaran Barat] Jl. Ahmad Yani No. 7')
         ->and($order->paymentProofs->firstOrFail()->claimed_amount)->toBe(78000);
+
+    // Delivery memenuhi minimal gratis ongkir (200.000 >= 200.000) -> tetap pilih zona, namun shipping_cost = 0
+    $this->actingAs($customer)->post(route('customer.cart.add'), [
+        'produk_id' => $banner->id,
+        'quantity' => 4,
+    ])->assertRedirect();
+
+    $this->actingAs($customer)->get(route('customer.checkout'))
+        ->assertStatus(200)
+        ->assertSee('Gratis Ongkir');
+
+    $this->actingAs($customer)->post(route('customer.checkout.store'), [
+        'customer_name' => $customer->name,
+        'customer_phone' => $customer->phone,
+        'delivery_method' => 'delivery',
+        'shipping_zone' => 1,
+        'shipping_address' => 'Jl. Ahmad Yani No. 7',
+        'payment_method' => 'transfer',
+        'proof_image' => shippingFakePng('bukti-z4.png'),
+    ])->assertRedirect();
+
+    $freeZoneOrder = Order::with('paymentProofs')->latest('id')->firstOrFail();
+    expect($freeZoneOrder->shipping_cost)->toBe(0)
+        ->and($freeZoneOrder->subtotal)->toBe(200000)
+        ->and($freeZoneOrder->total)->toBe(200000)
+        ->and($freeZoneOrder->shipping_address)->toBe('[Area Ungaran Barat] Jl. Ahmad Yani No. 7')
+        ->and($freeZoneOrder->paymentProofs->firstOrFail()->claimed_amount)->toBe(200000);
 });

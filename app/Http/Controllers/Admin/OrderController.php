@@ -43,7 +43,6 @@ class OrderController extends Controller
 
         $catalogCategories = $catalogItems->pluck('kategori')->filter()->unique()->values();
         $kontak = Kontak::first();
-        $shippingFlatRate = (int) ($kontak->shipping_flat_rate ?? 0);
         $shippingZones = $kontak ? $kontak->shippingZonesList() : [];
         $freeShippingMin = (int) ($kontak->free_shipping_min_subtotal ?? 0);
 
@@ -51,7 +50,6 @@ class OrderController extends Controller
             'produks',
             'catalogItems',
             'catalogCategories',
-            'shippingFlatRate',
             'shippingZones',
             'freeShippingMin'
         ));

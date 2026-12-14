@@ -3,7 +3,7 @@
 @section('title', 'Ongkos Kirim')
 
 @section('content')
-    <x-admin.page-header title="Pengaturan Ongkos Kirim" subtitle="Atur tarif flat pengiriman, gratis ongkir minimal belanja, dan zona kurir opsional untuk layanan Diantar" />
+    <x-admin.page-header title="Pengaturan Ongkos Kirim" subtitle="Atur daftar area pengiriman beserta tarifnya dan promo gratis ongkir minimal belanja untuk layanan Diantar" />
 
     @if($errors->any())
         <div class="alert alert-danger py-2 small mb-3">
@@ -19,56 +19,19 @@
         <form method="POST" action="{{ route('admin.shipping.save') }}" class="d-flex flex-column gap-4">
             @csrf
 
-            <div class="row g-3">
-                <div class="col-12 col-md-6">
-                    <label for="shipping_flat_rate" class="form-label small fw-medium mb-1">Ongkir Flat Standar (Rp) *</label>
-                    <input type="number"
-                           id="shipping_flat_rate"
-                           name="shipping_flat_rate"
-                           min="0"
-                           max="10000000"
-                           required
-                           class="admin-input tabular-nums w-100 @error('shipping_flat_rate') is-invalid @enderror"
-                           value="{{ old('shipping_flat_rate', $kontak->shipping_flat_rate ?? 0) }}"
-                           placeholder="0">
-                    <div class="form-text small" style="color: var(--admin-muted);">
-                        Berlaku otomatis saat pelanggan memilih layanan Diantar jika daftar zona di bawah dikosongkan. Isi 0 untuk gratis ongkir.
-                    </div>
-                    @error('shipping_flat_rate')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-
-                <div class="col-12 col-md-6">
-                    <label for="free_shipping_min_subtotal" class="form-label small fw-medium mb-1">Minimal Belanja Gratis Ongkir (Rp, Opsional)</label>
-                    <input type="number"
-                           id="free_shipping_min_subtotal"
-                           name="free_shipping_min_subtotal"
-                           min="0"
-                           max="1000000000"
-                           class="admin-input tabular-nums w-100 @error('free_shipping_min_subtotal') is-invalid @enderror"
-                           value="{{ old('free_shipping_min_subtotal', $kontak->free_shipping_min_subtotal ?? '') }}"
-                           placeholder="Kosongkan jika tidak ada promo gratis ongkir">
-                    <div class="form-text small" style="color: var(--admin-muted);">
-                        Jika subtotal belanja mencapai nominal ini, ongkos kirim otomatis menjadi Rp 0.
-                    </div>
-                    @error('free_shipping_min_subtotal')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-            </div>
-
-            <hr class="my-1" style="border-color: var(--admin-divider);">
-
             <div>
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <div>
-                        <h2 class="h6 fw-semibold mb-0" style="color: var(--admin-text);">
-                            <i class="bi bi-truck me-1" style="color: var(--admin-gold-text);"></i>Daftar Zona atau Area Pengiriman (Opsional)
+                        <h2 class="h6 fw-semibold mb-1" style="color: var(--admin-text);">
+                            <i class="bi bi-truck me-1" style="color: var(--admin-gold-text);"></i>Daftar Area &amp; Tarif Pengiriman
                         </h2>
                         <p class="small mb-0" style="color: var(--admin-muted);">
-                            Kosongkan semua baris jika hanya memakai tarif flat standar. Jika diisi, pelanggan akan memilih area tujuan saat checkout layanan Diantar.
+                            Tambahkan area tujuan dan tarif ongkirnya. Jika hanya memakai satu tarif untuk semua wilayah, cukup isi satu baris saja. Kosongkan semua baris bila ongkos kirim digratiskan.
                         </p>
                     </div>
                     <button type="button" id="addShippingZoneBtn" class="btn-admin-secondary btn-admin-sm">
                         <i class="bi bi-plus-lg"></i>
-                        <span>Tambah Zona</span>
+                        <span>Tambah Area</span>
                     </button>
                 </div>
 
@@ -115,7 +78,27 @@
                 </div>
             </div>
 
-            <div>
+            <hr class="my-1" style="border-color: var(--admin-divider);">
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label for="free_shipping_min_subtotal" class="form-label small fw-medium mb-1">Minimal Belanja Gratis Ongkir (Rp, Opsional)</label>
+                    <input type="number"
+                           id="free_shipping_min_subtotal"
+                           name="free_shipping_min_subtotal"
+                           min="0"
+                           max="1000000000"
+                           class="admin-input tabular-nums w-100 @error('free_shipping_min_subtotal') is-invalid @enderror"
+                           value="{{ old('free_shipping_min_subtotal', $kontak->free_shipping_min_subtotal ?? '') }}"
+                           placeholder="Kosongkan jika tidak ada promo gratis ongkir">
+                    <div class="form-text small" style="color: var(--admin-muted);">
+                        Jika subtotal belanja mencapai nominal ini, ongkos kirim otomatis menjadi Rp 0 untuk semua area.
+                    </div>
+                    @error('free_shipping_min_subtotal')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            </div>
+
+            <div class="pt-3 border-top" style="border-color: var(--admin-divider) !important;">
                 <button type="submit" class="btn-admin-primary w-100 w-sm-auto">
                     <i class="bi bi-check2"></i>
                     <span>Simpan Pengaturan Ongkir</span>

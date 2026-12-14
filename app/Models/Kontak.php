@@ -86,7 +86,7 @@ class Kontak extends Model
             $baseCost = (int) $zones[$zoneIndex]['cost'];
             $zoneName = (string) $zones[$zoneIndex]['name'];
         } else {
-            $baseCost = max(0, (int) ($this->shipping_flat_rate ?? 0));
+            $baseCost = 0;
             $zoneName = null;
         }
 

@@ -38,26 +38,19 @@ class ShippingSettingController extends Controller
             }
         }
 
-        $cleanFlat = $request->input('shipping_flat_rate');
         $cleanMinFree = $request->input('free_shipping_min_subtotal');
 
         $request->merge([
-            'shipping_flat_rate' => ($cleanFlat === '' || $cleanFlat === null) ? 0 : $cleanFlat,
             'free_shipping_min_subtotal' => ($cleanMinFree === '' || $cleanMinFree === null) ? null : $cleanMinFree,
             'shipping_zones' => $normalizedZones,
         ]);
 
         $data = $request->validate([
-            'shipping_flat_rate' => 'required|integer|min:0|max:10000000',
             'free_shipping_min_subtotal' => 'nullable|integer|min:0|max:1000000000',
             'shipping_zones' => 'nullable|array|max:20',
             'shipping_zones.*.name' => 'required|string|max:100',
             'shipping_zones.*.cost' => 'required|integer|min:0|max:10000000',
         ], [
-            'shipping_flat_rate.required' => 'Tarif ongkos kirim flat wajib diisi.',
-            'shipping_flat_rate.integer' => 'Tarif ongkos kirim flat harus berupa angka bulat.',
-            'shipping_flat_rate.min' => 'Tarif ongkos kirim flat tidak boleh bernilai negatif.',
-            'shipping_flat_rate.max' => 'Tarif ongkos kirim flat maksimal Rp 10.000.000.',
             'free_shipping_min_subtotal.integer' => 'Minimal belanja gratis ongkir harus berupa angka bulat.',
             'free_shipping_min_subtotal.min' => 'Minimal belanja gratis ongkir tidak boleh bernilai negatif.',
             'free_shipping_min_subtotal.max' => 'Minimal belanja gratis ongkir melebihi batas maksimum.',
@@ -79,7 +72,7 @@ class ShippingSettingController extends Controller
             ->all();
 
         $payload = [
-            'shipping_flat_rate' => (int) $data['shipping_flat_rate'],
+            'shipping_flat_rate' => 0,
             'free_shipping_min_subtotal' => isset($data['free_shipping_min_subtotal']) && (int) $data['free_shipping_min_subtotal'] > 0
                 ? (int) $data['free_shipping_min_subtotal']
                 : null,

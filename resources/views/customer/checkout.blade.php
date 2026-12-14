@@ -68,7 +68,7 @@
 
                             @php
                                 $shippingZones = $kontak ? $kontak->shippingZonesList() : [];
-                                $shippingFlatRate = (int) ($kontak->shipping_flat_rate ?? 0);
+                                $minZoneCost = !empty($shippingZones) ? (int) collect($shippingZones)->min('cost') : 0;
                                 $freeShippingMin = (int) ($kontak->free_shipping_min_subtotal ?? 0);
                                 $qualifiesFreeShipping = $freeShippingMin > 0 && $subtotal >= $freeShippingMin;
                                 $oldDelivery = old('delivery_method', 'pickup');
@@ -77,12 +77,8 @@
                                     ? (int) $oldZoneRaw
                                     : null;
                                 $initialShippingCost = 0;
-                                if ($oldDelivery === 'delivery' && !$qualifiesFreeShipping) {
-                                    if (!empty($shippingZones)) {
-                                        $initialShippingCost = $initialZoneIdx !== null ? (int) $shippingZones[$initialZoneIdx]['cost'] : 0;
-                                    } else {
-                                        $initialShippingCost = $shippingFlatRate;
-                                    }
+                                if ($oldDelivery === 'delivery' && !$qualifiesFreeShipping && !empty($shippingZones)) {
+                                    $initialShippingCost = $initialZoneIdx !== null ? (int) $shippingZones[$initialZoneIdx]['cost'] : 0;
                                 }
                                 $initialGrandTotal = $subtotal + $initialShippingCost;
                             @endphp
@@ -109,9 +105,11 @@
                                                     @if($qualifiesFreeShipping)
                                                         Gratis ongkir memenuhi min. belanja
                                                     @elseif(!empty($shippingZones))
-                                                        Pilih area pengiriman
-                                                    @elseif($shippingFlatRate > 0)
-                                                        Ongkir Rp {{ number_format($shippingFlatRate, 0, ',', '.') }}
+                                                        @if($minZoneCost > 0)
+                                                            Mulai Rp {{ number_format($minZoneCost, 0, ',', '.') }}
+                                                        @else
+                                                            Pilih area pengiriman
+                                                        @endif
                                                     @else
                                                         Gratis kirim ke alamat Anda
                                                     @endif
@@ -316,7 +314,6 @@
         const cardAmountEl = document.getElementById('paymentCardTargetAmount');
 
         const baseSubtotal = {{ (int) $subtotal }};
-        const flatRate = {{ (int) $shippingFlatRate }};
         const hasZones = {{ !empty($shippingZones) ? 'true' : 'false' }};
         const qualifiesFreeShipping = {{ $qualifiesFreeShipping ? 'true' : 'false' }};
 
@@ -332,7 +329,7 @@
                 if (!selectedOpt || zoneSelect.value === '') return 0;
                 return Math.max(0, Number(selectedOpt.dataset.cost || 0));
             }
-            return flatRate;
+            return 0;
         }
 
         function syncDeliveryField() {
