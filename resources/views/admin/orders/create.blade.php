@@ -64,9 +64,33 @@
                                 <input type="datetime-local" name="due_date" id="dueDateInput" class="admin-input w-100 @error('due_date') is-invalid @enderror" value="{{ old('due_date') }}">
                                 @error('due_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
+                            @if(!empty($shippingZones))
+                                <div class="col-12 col-sm-6 col-md-4 d-none" id="shippingZonePresetBox">
+                                    <label for="shippingZonePresetSelect" class="form-label small fw-medium mb-1">Area / Tarif Ongkir</label>
+                                    <select id="shippingZonePresetSelect" class="admin-input form-select w-100">
+                                        <option value="flat">Tarif Flat (Rp {{ number_format($shippingFlatRate ?? 0, 0, ',', '.') }})</option>
+                                        @foreach($shippingZones as $zIdx => $zone)
+                                            <option value="{{ $zIdx }}" data-cost="{{ (int) $zone['cost'] }}" data-name="{{ $zone['name'] }}">
+                                                {{ $zone['name'] }} (Rp {{ number_format($zone['cost'], 0, ',', '.') }})
+                                            </option>
+                                        @endforeach
+                                        <option value="manual" @selected(old('shipping_cost') !== null)>Tarif Khusus (Input Manual)</option>
+                                    </select>
+                                    @if(($freeShippingMin ?? 0) > 0)
+                                        <div class="form-text mt-1" style="font-size: 0.72rem; color: var(--admin-muted);">
+                                            Gratis ongkir otomatis min. Rp {{ number_format($freeShippingMin, 0, ',', '.') }}
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
                             <div class="col-12 col-sm-6 col-md-4 d-none" id="shippingCostBox">
                                 <label class="form-label small fw-medium mb-1">Ongkos Kirim (Rp)</label>
                                 <input type="number" name="shipping_cost" id="shippingCostInput" class="admin-input tabular-nums w-100 @error('shipping_cost') is-invalid @enderror" min="0" max="1000000000" value="{{ old('shipping_cost', 0) }}">
+                                @if(empty($shippingZones) && (($shippingFlatRate ?? 0) > 0 || ($freeShippingMin ?? 0) > 0))
+                                    <div class="form-text mt-1" id="shippingPresetHint" style="font-size: 0.72rem; color: var(--admin-muted);">
+                                        Flat Rp {{ number_format($shippingFlatRate ?? 0, 0, ',', '.') }}@if(($freeShippingMin ?? 0) > 0), gratis min. Rp {{ number_format($freeShippingMin, 0, ',', '.') }}@endif
+                                    </div>
+                                @endif
                                 @error('shipping_cost')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-12 col-md-6 d-none" id="shippingAddressBox">
@@ -268,6 +292,9 @@
     (function () {
         const catalog = @json($catalogItems);
         const oldItems = @json(old('items', []));
+        const shippingFlatRate = {{ (int) ($shippingFlatRate ?? 0) }};
+        const freeShippingMin = {{ (int) ($freeShippingMin ?? 0) }};
+        let shippingTouchedManually = {{ old('shipping_cost') !== null ? 'true' : 'false' }};
         const PAGE_SIZE = 5;
 
         let rowIdx = 0;
@@ -291,6 +318,8 @@
         const customerPhoneInput = document.getElementById('customerPhoneInput');
         const deliverySelect = document.getElementById('deliveryMethodSelect');
         const dueDateInput = document.getElementById('dueDateInput');
+        const shippingZonePresetBox = document.getElementById('shippingZonePresetBox');
+        const shippingZonePresetSelect = document.getElementById('shippingZonePresetSelect');
         const shippingCostBox = document.getElementById('shippingCostBox');
         const shippingAddressBox = document.getElementById('shippingAddressBox');
         const notesColWrap = document.getElementById('notesColWrap');
@@ -617,6 +646,9 @@
 
             const discount = Math.max(0, parseInt(discountInput.value || 0, 10));
             const isDelivery = deliverySelect.value === 'delivery';
+            if (isDelivery) {
+                applyAutoShippingPreset(subtotal);
+            }
             const shipping = isDelivery ? Math.max(0, parseInt(shippingCostInput.value || 0, 10)) : 0;
             const total = Math.max(0, subtotal - discount + shipping);
             const paid = Math.max(0, parseInt(initialPaymentInput.value || 0, 10));
@@ -647,14 +679,56 @@
             return total;
         }
 
+        function computeCurrentItemsSubtotal() {
+            let sub = 0;
+            receiptItemsContainer.querySelectorAll('.admin-receipt-line').forEach(line => {
+                const qty = Math.max(1, parseInt(line.querySelector('.row-qty').value || 1, 10));
+                const price = Math.max(0, parseInt(line.querySelector('.row-price').value || 0, 10));
+                sub += qty * price;
+            });
+            return sub;
+        }
+
+        function applyAutoShippingPreset(subtotal) {
+            if (deliverySelect.value !== 'delivery' || shippingTouchedManually) {
+                return;
+            }
+            if (shippingZonePresetSelect && shippingZonePresetSelect.value === 'manual') {
+                return;
+            }
+            if (freeShippingMin > 0 && subtotal >= freeShippingMin) {
+                shippingCostInput.value = 0;
+                return;
+            }
+            if (shippingZonePresetSelect && shippingZonePresetSelect.value !== '' && shippingZonePresetSelect.value !== 'flat') {
+                const opt = shippingZonePresetSelect.options[shippingZonePresetSelect.selectedIndex];
+                shippingCostInput.value = Math.max(0, parseInt(opt?.dataset?.cost || 0, 10));
+                return;
+            }
+            shippingCostInput.value = shippingFlatRate;
+        }
+
+        function syncShippingBoxVisibility(isDelivery) {
+            const hasPresets = Boolean(shippingZonePresetSelect);
+            const isManualPreset = hasPresets && shippingZonePresetSelect.value === 'manual';
+            const showManualInput = isDelivery && (!hasPresets || isManualPreset);
+            shippingCostBox.classList.toggle('d-none', !showManualInput);
+        }
+
         function toggleDelivery() {
             const isDelivery = deliverySelect.value === 'delivery';
-            shippingCostBox.classList.toggle('d-none', !isDelivery);
+            if (shippingZonePresetBox) {
+                shippingZonePresetBox.classList.toggle('d-none', !isDelivery);
+            }
+            syncShippingBoxVisibility(isDelivery);
             shippingAddressBox.classList.toggle('d-none', !isDelivery);
             notesColWrap.classList.toggle('col-md-6', isDelivery);
             notesColWrap.classList.toggle('col-12', !isDelivery);
             shippingAddressInput.required = isDelivery;
-            if (isDelivery) autoGrowTextarea(shippingAddressInput);
+            if (isDelivery) {
+                applyAutoShippingPreset(computeCurrentItemsSubtotal());
+                autoGrowTextarea(shippingAddressInput);
+            }
             syncNotaCustomer();
             recalc();
         }
@@ -713,7 +787,23 @@
             });
 
         deliverySelect.addEventListener('change', toggleDelivery);
-        shippingCostInput.addEventListener('input', recalc);
+        if (shippingZonePresetSelect) {
+            shippingZonePresetSelect.addEventListener('change', () => {
+                const isManual = shippingZonePresetSelect.value === 'manual';
+                shippingTouchedManually = isManual;
+                syncShippingBoxVisibility(deliverySelect.value === 'delivery');
+                if (!isManual) {
+                    applyAutoShippingPreset(computeCurrentItemsSubtotal());
+                } else {
+                    shippingCostInput.focus();
+                }
+                recalc();
+            });
+        }
+        shippingCostInput.addEventListener('input', () => {
+            shippingTouchedManually = true;
+            recalc();
+        });
         discountInput.addEventListener('input', recalc);
         initialPaymentInput.addEventListener('input', recalc);
 

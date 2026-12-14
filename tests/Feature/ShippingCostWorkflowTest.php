@@ -82,6 +82,16 @@ test('admin can manage shipping settings without overwriting kontak bank or qris
         ->and($kontak->bank_name)->toBe('BCA')
         ->and($kontak->bank_account_number)->toBe('1234567890')
         ->and($kontak->qris_image_path)->toBe('qris/existing.png');
+
+    // Admin POS Input Pesanan memuat preset ongkir flat, min gratis ongkir, dan daftar zona
+    $this->actingAs($admin)
+        ->get(route('admin.orders.create'))
+        ->assertStatus(200)
+        ->assertSee('shippingZonePresetSelect', false)
+        ->assertSee('Dalam Kota Semarang (Rp 12.000)')
+        ->assertSee('Ungaran dan Sekitarnya (Rp 25.000)')
+        ->assertSee('Tarif Flat (Rp 15.000)')
+        ->assertSee('Tarif Khusus (Input Manual)');
 });
 
 test('checkout applies pickup zero, flat shipping, free threshold, and rejects client shipping tampering', function () {

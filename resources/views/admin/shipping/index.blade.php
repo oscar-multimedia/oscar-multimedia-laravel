@@ -57,7 +57,7 @@
             <hr class="my-1" style="border-color: var(--admin-divider);">
 
             <div>
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <div>
                         <h2 class="h6 fw-semibold mb-0" style="color: var(--admin-text);">
                             <i class="bi bi-truck me-1" style="color: var(--admin-gold-text);"></i>Daftar Zona atau Area Pengiriman (Opsional)
@@ -82,10 +82,10 @@
                     }
                 @endphp
 
-                <div id="shippingZonesContainer" class="d-flex flex-column gap-2">
+                <div id="shippingZonesContainer" class="d-flex flex-column gap-3">
                     @foreach($zoneSeed as $idx => $zoneRow)
-                        <div class="row g-2 align-items-end p-2 rounded-3 border js-zone-row" style="background-color: var(--admin-bg); border-color: var(--admin-border) !important;">
-                            <div class="col-12 col-md-6">
+                        <div class="row g-3 align-items-end mx-0 p-3 rounded-3 border js-zone-row" style="background-color: var(--admin-bg); border-color: var(--admin-border) !important;">
+                            <div class="col-12 col-md-6 mt-0">
                                 <label class="form-label small fw-medium mb-1">Nama Area / Kurir</label>
                                 <input type="text"
                                        name="shipping_zones[{{ $idx }}][name]"
@@ -94,7 +94,7 @@
                                        value="{{ $zoneRow['name'] ?? '' }}"
                                        placeholder="Contoh Dalam Kota Semarang">
                             </div>
-                            <div class="col-8 col-md-4">
+                            <div class="col-8 col-md-4 mt-2 mt-md-0">
                                 <label class="form-label small fw-medium mb-1">Tarif Ongkir (Rp)</label>
                                 <input type="number"
                                        name="shipping_zones[{{ $idx }}][cost]"
@@ -104,8 +104,8 @@
                                        value="{{ $zoneRow['cost'] ?? '' }}"
                                        placeholder="15000">
                             </div>
-                            <div class="col-4 col-md-2 text-end">
-                                <button type="button" class="btn-admin-danger btn-admin-sm w-100 justify-content-center js-remove-zone">
+                            <div class="col-4 col-md-2 mt-2 mt-md-0 text-end">
+                                <button type="button" class="btn-admin-danger btn-admin-sm w-100 justify-content-center js-remove-zone" style="height: 38px;">
                                     <i class="bi bi-trash"></i>
                                     <span class="d-none d-lg-inline">Hapus</span>
                                 </button>

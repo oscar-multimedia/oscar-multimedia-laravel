@@ -42,8 +42,19 @@ class OrderController extends Controller
         ])->values();
 
         $catalogCategories = $catalogItems->pluck('kategori')->filter()->unique()->values();
+        $kontak = Kontak::first();
+        $shippingFlatRate = (int) ($kontak->shipping_flat_rate ?? 0);
+        $shippingZones = $kontak ? $kontak->shippingZonesList() : [];
+        $freeShippingMin = (int) ($kontak->free_shipping_min_subtotal ?? 0);
 
-        return view('admin.orders.create', compact('produks', 'catalogItems', 'catalogCategories'));
+        return view('admin.orders.create', compact(
+            'produks',
+            'catalogItems',
+            'catalogCategories',
+            'shippingFlatRate',
+            'shippingZones',
+            'freeShippingMin'
+        ));
     }
 
     public function store(Request $request, AdminOrderService $service)
