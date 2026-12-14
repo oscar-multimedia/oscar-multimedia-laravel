@@ -10,6 +10,7 @@ use App\Http\Controllers\CustomerCartController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProdukOptionController;
+use App\Http\Controllers\Admin\ShippingSettingController;
 use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\DashboardController;
@@ -84,6 +85,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     Route::get('/admin/kontak', [KontakController::class, 'form'])->name('admin.kontak.index');
     Route::post('/admin/kontak', [KontakController::class, 'storeOrUpdate'])->name('admin.kontak.save');
+
+    Route::get('/admin/ongkir', [ShippingSettingController::class, 'index'])->name('admin.shipping.index');
+    Route::post('/admin/ongkir', [ShippingSettingController::class, 'storeOrUpdate'])->name('admin.shipping.save');
 
     // Admin profil
     Route::get('/admin/profile', [ProfileController::class, 'form'])->name('admin.profile.index');

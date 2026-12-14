@@ -66,26 +66,56 @@
                                 <div class="form-text small">Salinan nota pesanan akan dikirim ke email ini sebagai cadangan kontak selain WhatsApp.</div>
                             </div>
 
+                            @php
+                                $shippingZones = $kontak ? $kontak->shippingZonesList() : [];
+                                $shippingFlatRate = (int) ($kontak->shipping_flat_rate ?? 0);
+                                $freeShippingMin = (int) ($kontak->free_shipping_min_subtotal ?? 0);
+                                $qualifiesFreeShipping = $freeShippingMin > 0 && $subtotal >= $freeShippingMin;
+                                $oldDelivery = old('delivery_method', 'pickup');
+                                $oldZoneRaw = old('shipping_zone');
+                                $initialZoneIdx = ($oldZoneRaw !== null && $oldZoneRaw !== '' && isset($shippingZones[(int) $oldZoneRaw]))
+                                    ? (int) $oldZoneRaw
+                                    : null;
+                                $initialShippingCost = 0;
+                                if ($oldDelivery === 'delivery' && !$qualifiesFreeShipping) {
+                                    if (!empty($shippingZones)) {
+                                        $initialShippingCost = $initialZoneIdx !== null ? (int) $shippingZones[$initialZoneIdx]['cost'] : 0;
+                                    } else {
+                                        $initialShippingCost = $shippingFlatRate;
+                                    }
+                                }
+                                $initialGrandTotal = $subtotal + $initialShippingCost;
+                            @endphp
                             <div class="col-12">
                                 <label class="form-label small fw-semibold">Layanan Pengambilan *</label>
                                 <div class="row g-2">
                                     <div class="col-6">
                                         <label class="border rounded-3 p-3 w-100 h-100 d-flex align-items-center gap-2 bg-light-subtle" style="cursor: pointer;">
                                             <input type="radio" name="delivery_method" value="pickup" class="form-check-input mt-0"
-                                                   @checked(old('delivery_method', 'pickup') === 'pickup')>
+                                                   @checked($oldDelivery === 'pickup')>
                                             <span>
                                                 <strong class="d-block small">Ambil di Toko</strong>
-                                                <span class="text-muted" style="font-size: 0.74rem;">Ambil langsung di Oscar Multimedia</span>
+                                                <span class="text-muted" style="font-size: 0.74rem;">Gratis, ambil di Oscar Multimedia</span>
                                             </span>
                                         </label>
                                     </div>
                                     <div class="col-6">
                                         <label class="border rounded-3 p-3 w-100 h-100 d-flex align-items-center gap-2 bg-light-subtle" style="cursor: pointer;">
                                             <input type="radio" name="delivery_method" value="delivery" class="form-check-input mt-0"
-                                                   @checked(old('delivery_method') === 'delivery')>
+                                                   @checked($oldDelivery === 'delivery')>
                                             <span>
                                                 <strong class="d-block small">Diantar</strong>
-                                                <span class="text-muted" style="font-size: 0.74rem;">Kirim ke alamat Anda</span>
+                                                <span class="text-muted" style="font-size: 0.74rem;">
+                                                    @if($qualifiesFreeShipping)
+                                                        Gratis ongkir memenuhi min. belanja
+                                                    @elseif(!empty($shippingZones))
+                                                        Pilih area pengiriman
+                                                    @elseif($shippingFlatRate > 0)
+                                                        Ongkir Rp {{ number_format($shippingFlatRate, 0, ',', '.') }}
+                                                    @else
+                                                        Gratis kirim ke alamat Anda
+                                                    @endif
+                                                </span>
                                             </span>
                                         </label>
                                     </div>
@@ -93,7 +123,25 @@
                                 @error('delivery_method')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                             </div>
 
-                            <div class="col-12 {{ old('delivery_method', 'pickup') === 'delivery' ? '' : 'd-none' }}" id="shippingAddressWrap">
+                            <div class="col-12 {{ $oldDelivery === 'delivery' ? '' : 'd-none' }}" id="shippingAddressWrap">
+                                @if(!empty($shippingZones))
+                                    <div class="mb-3">
+                                        <label for="shipping_zone" class="form-label small fw-semibold">Area / Kurir Pengiriman *</label>
+                                        <select id="shipping_zone"
+                                                name="shipping_zone"
+                                                class="form-select @error('shipping_zone') is-invalid @enderror">
+                                            <option value="">Pilih area pengiriman</option>
+                                            @foreach($shippingZones as $zIdx => $zone)
+                                                <option value="{{ $zIdx }}"
+                                                        data-cost="{{ (int) $zone['cost'] }}"
+                                                        @selected((string) $oldZoneRaw === (string) $zIdx)>
+                                                    {{ $zone['name'] }} (Rp {{ number_format($zone['cost'], 0, ',', '.') }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @error('shipping_zone')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                    </div>
+                                @endif
                                 <label for="shipping_address" class="form-label small fw-semibold">Alamat Pengiriman *</label>
                                 <textarea id="shipping_address" name="shipping_address" rows="3" maxlength="1000"
                                           class="form-control @error('shipping_address') is-invalid @enderror"
@@ -126,7 +174,7 @@
                         <div class="mb-3">
                             @include('customer.partials.payment-card', [
                                 'kontak' => $kontak,
-                                'targetAmount' => $subtotal,
+                                'targetAmount' => $initialGrandTotal,
                             ])
                         </div>
 
@@ -143,8 +191,8 @@
 
                                 <div class="col-12 col-sm-6">
                                     <span class="form-label small fw-semibold d-block">Nominal Pembayaran (Lunas)</span>
-                                    <div class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-danger" style="height: 38px;">
-                                        Rp {{ number_format($subtotal, 0, ',', '.') }}
+                                    <div id="checkoutPaymentAmount" class="bg-light border rounded-3 px-3 d-flex align-items-center fw-bold text-danger" style="height: 38px;">
+                                        Rp {{ number_format($initialGrandTotal, 0, ',', '.') }}
                                     </div>
                                 </div>
 
@@ -204,9 +252,21 @@
                             @endforeach
                         </div>
 
+                        <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                            <span>Subtotal Item</span>
+                            <span>Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center small text-muted mb-2 pb-2 border-bottom" id="checkoutShippingRow">
+                            <span>
+                                Ongkos Kirim
+                                <span id="checkoutFreeShippingBadge" class="badge bg-success-subtle text-success border border-success-subtle ms-1 {{ ($oldDelivery === 'delivery' && $qualifiesFreeShipping) ? '' : 'd-none' }}" style="font-size: 0.68rem;">Gratis Ongkir</span>
+                            </span>
+                            <span id="checkoutShippingAmount">Rp {{ number_format($initialShippingCost, 0, ',', '.') }}</span>
+                        </div>
+
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="fw-bold">Total Tagihan</span>
-                            <span class="fs-4 fw-bold text-danger">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
+                            <span id="checkoutGrandTotal" class="fs-4 fw-bold text-danger">Rp {{ number_format($initialGrandTotal, 0, ',', '.') }}</span>
                         </div>
 
                         @if($hasDesignItems ?? false)
@@ -248,6 +308,33 @@
         const deliveryRadios = document.querySelectorAll('input[name="delivery_method"]');
         const shippingWrap = document.getElementById('shippingAddressWrap');
         const shippingInput = document.getElementById('shipping_address');
+        const zoneSelect = document.getElementById('shipping_zone');
+        const shippingAmountEl = document.getElementById('checkoutShippingAmount');
+        const freeBadgeEl = document.getElementById('checkoutFreeShippingBadge');
+        const grandTotalEl = document.getElementById('checkoutGrandTotal');
+        const paymentAmountEl = document.getElementById('checkoutPaymentAmount');
+        const cardAmountEl = document.getElementById('paymentCardTargetAmount');
+
+        const baseSubtotal = {{ (int) $subtotal }};
+        const flatRate = {{ (int) $shippingFlatRate }};
+        const hasZones = {{ !empty($shippingZones) ? 'true' : 'false' }};
+        const qualifiesFreeShipping = {{ $qualifiesFreeShipping ? 'true' : 'false' }};
+
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function computeShippingCost(isDelivery) {
+            if (!isDelivery) return 0;
+            if (qualifiesFreeShipping) return 0;
+            if (hasZones && zoneSelect) {
+                const selectedOpt = zoneSelect.options[zoneSelect.selectedIndex];
+                if (!selectedOpt || zoneSelect.value === '') return 0;
+                return Math.max(0, Number(selectedOpt.dataset.cost || 0));
+            }
+            return flatRate;
+        }
+
         function syncDeliveryField() {
             const selected = document.querySelector('input[name="delivery_method"]:checked');
             const isDelivery = Boolean(selected && selected.value === 'delivery');
@@ -257,10 +344,37 @@
             if (shippingInput) {
                 shippingInput.required = isDelivery;
             }
+            if (zoneSelect) {
+                zoneSelect.required = isDelivery;
+            }
+
+            const shippingCost = computeShippingCost(isDelivery);
+            const grandTotal = baseSubtotal + shippingCost;
+            const formattedGrand = formatRupiah(grandTotal);
+
+            if (shippingAmountEl) {
+                shippingAmountEl.textContent = formatRupiah(shippingCost);
+            }
+            if (freeBadgeEl) {
+                freeBadgeEl.classList.toggle('d-none', !(isDelivery && qualifiesFreeShipping));
+            }
+            if (grandTotalEl) {
+                grandTotalEl.textContent = formattedGrand;
+            }
+            if (paymentAmountEl) {
+                paymentAmountEl.textContent = formattedGrand;
+            }
+            if (cardAmountEl) {
+                cardAmountEl.textContent = formattedGrand;
+            }
         }
+
         deliveryRadios.forEach((radio) => {
             radio.addEventListener('change', syncDeliveryField);
         });
+        if (zoneSelect) {
+            zoneSelect.addEventListener('change', syncDeliveryField);
+        }
         syncDeliveryField();
     })();
 </script>

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Kontak;
 use App\Models\Order;
 use App\Models\OrderPaymentProof;
 use App\Models\Produk;
@@ -511,7 +512,31 @@ class CustomerOrderService
             }
 
             $deliveryMethod = $payload['delivery_method'] ?? 'pickup';
-            $total = $subtotal;
+            $zoneIndex = isset($payload['shipping_zone']) && $payload['shipping_zone'] !== ''
+                ? (int) $payload['shipping_zone']
+                : null;
+            $kontak = Kontak::first();
+            $shippingInfo = $kontak
+                ? $kontak->resolveShippingCost($deliveryMethod, $subtotal, $zoneIndex)
+                : ['cost' => 0, 'base_cost' => 0, 'zone_name' => null, 'is_free' => false];
+
+            $shippingCost = (int) $shippingInfo['cost'];
+            if (($subtotal + $shippingCost) > 2000000000) {
+                throw ValidationException::withMessages([
+                    'cart' => 'Total nominal pesanan melebihi batas maksimum transaksi.',
+                ]);
+            }
+            $total = $subtotal + $shippingCost;
+
+            $shippingAddress = null;
+            if ($deliveryMethod === 'delivery') {
+                $rawAddress = trim((string) ($payload['shipping_address'] ?? ''));
+                if ($rawAddress !== '' && !empty($shippingInfo['zone_name'])) {
+                    $shippingAddress = mb_substr("[Area {$shippingInfo['zone_name']}] {$rawAddress}", 0, 1000, 'UTF-8');
+                } else {
+                    $shippingAddress = $rawAddress !== '' ? $rawAddress : null;
+                }
+            }
 
             $order = Order::create([
                 'order_number' => $this->adminOrderService->generateOrderNumber(),
@@ -522,12 +547,12 @@ class CustomerOrderService
                 'customer_phone' => $payload['customer_phone'],
                 'customer_email' => $payload['customer_email'] ?? $customer->email,
                 'delivery_method' => $deliveryMethod,
-                'shipping_address' => $deliveryMethod === 'delivery' ? ($payload['shipping_address'] ?? null) : null,
+                'shipping_address' => $shippingAddress,
                 'status' => 'new',
                 'payment_status' => 'unpaid',
                 'subtotal' => $subtotal,
                 'discount' => 0,
-                'shipping_cost' => 0,
+                'shipping_cost' => $shippingCost,
                 'total' => $total,
                 'paid_amount' => 0,
                 'stock_deducted_at' => null,

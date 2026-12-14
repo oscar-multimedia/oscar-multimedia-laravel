@@ -106,6 +106,12 @@
         <div>
             <div class="sidebar-section-label">Pengaturan</div>
             <div class="d-flex flex-column gap-1">
+                <a href="{{ route('admin.shipping.index') }}" title="Ongkos Kirim" class="admin-nav-link {{ request()->routeIs('admin.shipping.*') ? 'active' : '' }}">
+                    <div class="admin-nav-inner">
+                        <i class="bi bi-truck"></i>
+                        <span class="sidebar-text">Ongkos Kirim</span>
+                    </div>
+                </a>
                 <a href="{{ route('admin.kontak.index') }}" title="Kontak" class="admin-nav-link {{ request()->routeIs('admin.kontak.*') ? 'active' : '' }}">
                     <div class="admin-nav-inner">
                         <i class="bi bi-telephone"></i>

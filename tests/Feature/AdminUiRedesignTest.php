@@ -80,6 +80,7 @@ test('all admin pages render cleanly without blade errors, double escaping, inva
         route('admin.stock-movements.index'),
         route('admin.stock-opnames.index'),
         route('admin.stock-opnames.show', $opname),
+        route('admin.shipping.index'),
         route('admin.kontak.index'),
         route('admin.profile.index'),
         route('admin.popup.index'),
