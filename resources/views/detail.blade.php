@@ -900,20 +900,12 @@
                                                             $isOptSelected = $oldOpt !== null
                                                                 ? (string) $oldOpt === (string) $val->id
                                                                 : ($group->is_required && $loop->first);
-                                                            $basisSuffix = '';
-                                                            if ($val->price_delta > 0) {
-                                                                $basisSuffix = match ($basis) {
-                                                                    'per_measure' => $pricingMode === 'pages' ? ' / halaman' : ($pricingMode === 'area_m2' ? ' / m2' : ''),
-                                                                    'per_order' => ' sekali bayar',
-                                                                    default => '',
-                                                                };
-                                                            }
                                                         @endphp
                                                         <option value="{{ $val->id }}"
                                                                 data-price-delta="{{ (int) $val->price_delta }}"
                                                                 data-price-basis="{{ $basis }}"
                                                                 @selected($isOptSelected)>
-                                                            {{ $val->label }}{{ $val->price_delta > 0 ? ' (+Rp ' . number_format($val->price_delta, 0, ',', '.') . $basisSuffix . ')' : '' }}
+                                                            {{ $val->label }}
                                                         </option>
                                                     @endforeach
                                                 </select>

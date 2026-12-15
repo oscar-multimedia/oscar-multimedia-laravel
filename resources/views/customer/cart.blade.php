@@ -495,20 +495,12 @@
                                                         $selectedValId = $isOldForThis
                                                             ? old('options.' . $group->id)
                                                             : ($item['selected_option_ids'][$group->id] ?? null);
-                                                        $basisSuffix = '';
-                                                        if ($val->price_delta > 0) {
-                                                            $basisSuffix = match ($basis) {
-                                                                'per_measure' => $editMode === 'pages' ? ' / halaman' : ($editMode === 'area_m2' ? ' / m2' : ''),
-                                                                'per_order' => ' sekali bayar',
-                                                                default => '',
-                                                            };
-                                                        }
                                                     @endphp
                                                     <option value="{{ $val->id }}"
                                                             data-price-delta="{{ (int) $val->price_delta }}"
                                                             data-price-basis="{{ $basis }}"
                                                             @selected((string) $selectedValId === (string) $val->id)>
-                                                        {{ $val->label }}{{ $val->price_delta > 0 ? ' (+Rp ' . number_format($val->price_delta, 0, ',', '.') . $basisSuffix . ')' : '' }}
+                                                        {{ $val->label }}
                                                     </option>
                                                 @endforeach
                                             </select>
